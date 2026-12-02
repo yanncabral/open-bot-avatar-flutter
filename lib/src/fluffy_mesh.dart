@@ -63,10 +63,9 @@ class FluffyMesh {
         eyes: volume.eyePlanes, eyeScale: eyeScale);
   }
 
-  /// Builds numeric mesh data on a worker while keeping engine paths local.
+  /// Shares the volume grid with the shader and builds numeric mesh data.
   static Future<FluffyMesh> bakeOffThread(AvatarVolume volume,
       {required double cell, double? eyeScale}) async {
-    if (kIsWeb) return FluffyMesh.bake(volume, cell: cell, eyeScale: eyeScale);
     final last = _lastSource;
     final cached = last != null && identical(last.$1, volume) ? last.$2 : null;
     final (source, mesh) = await compute(_runMeshJob, (

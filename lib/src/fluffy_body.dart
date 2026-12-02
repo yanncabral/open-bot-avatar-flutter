@@ -96,7 +96,9 @@ Future<FluffyBodyImage?> renderFluffyBody(
       () => loadInRenderZone(() async {
             final mesh = await FluffyMesh.bakeOffThread(volume,
                 cell: cell, eyeScale: cell <= 2 ? geometry.eyeScale : null);
-            return FluffyStrands(volume, mesh)..prepareGeometry();
+            final strands = FluffyStrands(volume, mesh);
+            if (!kIsWeb) strands.prepareGeometry();
+            return strands;
           }));
   final (mesh, error, stack) = await pending;
   if (mesh == null) {
