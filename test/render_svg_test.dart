@@ -119,6 +119,27 @@ void main() {
     }
   });
 
+  test('vector frames can select the live slice detail for a display size', () {
+    final mug = getAvatarExample('mug')!;
+    // Upstream liveFrame at yaw offset .65 adds two eye draws to each stack.
+    for (final (size, paths) in <(double?, int)>[
+      (null, 54),
+      (24, 13),
+      (48, 20),
+      (96, 36),
+      (160, 42),
+    ]) {
+      final frame = buildAvatarFrame(
+        definition: mug,
+        view: (yaw: .65, pitch: 0),
+        reducedMotion: true,
+        size: size,
+      );
+      expect(frame.commands.whereType<AvatarPathCommand>(), hasLength(paths),
+          reason: 'size: $size');
+    }
+  });
+
   test('captured vector frames replay gradients and opacity layers', () async {
     final pose = computeAvatarPose(
         avatarId: definition.id, state: AvatarState.working, time: 2.8);

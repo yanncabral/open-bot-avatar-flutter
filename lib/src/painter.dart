@@ -325,8 +325,8 @@ class AvatarPainter extends CustomPainter {
             cp: project.cp,
             sp: project.sp);
       } else {
-        _flatVolume(
-            canvas, project, volume, pose, canvas is _SvgCanvas ? null : side);
+        _flatVolume(canvas, project, volume, pose,
+            canvas is _SvgCanvas ? canvas.sliceSize : side);
       }
       canvas.restore();
     }

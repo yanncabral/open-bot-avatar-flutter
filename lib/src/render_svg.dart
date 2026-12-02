@@ -54,6 +54,7 @@ String renderAvatarSvg({
 
 /// Captures a flat avatar as ordered drawing commands in its 100 × 100
 /// coordinate space. Custom renderers can replay or inspect this frame.
+/// Supply [size] in logical pixels to use the live widget's slice detail.
 AvatarVectorFrame buildAvatarFrame({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -69,11 +70,12 @@ AvatarVectorFrame buildAvatarFrame({
   Color eyeColor = const Color(0xff151515),
   double depth = avatarDefaultDepth,
   double time = 0,
+  double? size,
   bool reducedMotion = false,
 }) {
   final commands = <AvatarDrawCommand>[];
   _paintFlatFrame(
-      _SvgCanvas(commands),
+      _SvgCanvas(commands, size),
       definition,
       pose,
       state,
@@ -254,9 +256,10 @@ typedef AvatarAffineTransform = ({
 /// Records the affine transforms and filled geometry emitted by the flat
 /// painter. The other Canvas operations are outside this vector export path.
 class _SvgCanvas implements Canvas {
-  _SvgCanvas([this.commands]);
+  _SvgCanvas([this.commands, this.sliceSize]);
 
   final List<AvatarDrawCommand>? commands;
+  final double? sliceSize;
   static const _identity = (a: 1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0);
   final _defs = StringBuffer();
   final _draws = StringBuffer();

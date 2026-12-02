@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Allow vector frame captures to choose the live slice detail for a display size.
 - Clamp finite depth values and use the default for non-finite values, matching the reference.
 
 ## 0.4.0
