@@ -11,13 +11,25 @@ import 'dye_ramp.dart';
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
 typedef _SurfaceRaster = ({Image image, List<double> uniforms});
 typedef _AtlasData = ({Image image, SurfaceField field});
+typedef _LoadResult<T> = (T?, Object?, StackTrace?);
+
+// Shared engine callbacks outlive the first caller's zone. Carry failures as
+// values so callers in other error zones can still handle them.
+Future<_LoadResult<T>> _loadInRoot<T>(Future<T> Function() load) =>
+    Zone.root.run(() async {
+      try {
+        return (await load(), null, null);
+      } catch (error, stack) {
+        return (null, error, stack);
+      }
+    });
 
 class _SurfaceAtlas {
   _SurfaceAtlas(this.key);
 
   static final _live = <_AtlasKey, _SurfaceAtlas>{};
   final _AtlasKey key;
-  late final Future<_AtlasData> data = Zone.root.run(_upload);
+  late final Future<_LoadResult<_AtlasData>> data = _loadInRoot(_upload);
   Image? _image;
   int _users = 0;
 
@@ -32,12 +44,23 @@ class _SurfaceAtlas {
     final field = fluffy
         ? await SurfaceField.bakeFluffyOffThread(volume)
         : SurfaceField.bake(volume, highQuality: highQuality);
-    final decoded = Completer<Image>();
-    decodeImageFromPixels(field.takeBytes(), field.textureWidth,
-        field.textureHeight, PixelFormat.rgba8888, decoded.complete);
-    final image = await decoded.future;
-    _image = image;
-    return (image: image, field: field);
+    final buffer = await ImmutableBuffer.fromUint8List(field.takeBytes());
+    ImageDescriptor? descriptor;
+    Codec? codec;
+    try {
+      descriptor = ImageDescriptor.raw(buffer,
+          width: field.textureWidth,
+          height: field.textureHeight,
+          pixelFormat: PixelFormat.rgba8888);
+      codec = await descriptor.instantiateCodec();
+      final image = (await codec.getNextFrame()).image;
+      _image = image;
+      return (image: image, field: field);
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
+    }
   }
 
   void release() {
@@ -66,8 +89,7 @@ class SurfaceRenderer {
   DyeRamp? _dye;
   Color? _dyeColor;
 
-  static final _programs =
-      <bool, Future<(FragmentProgram?, Object?, StackTrace?)>>{};
+  static final _programs = <bool, Future<_LoadResult<FragmentProgram>>>{};
 
   static Future<FragmentProgram> _loadProgram(bool fluffy) async {
     final asset = fluffy ? 'shaders/fluffy.frag' : 'shaders/glass.frag';
@@ -80,17 +102,8 @@ class SurfaceRenderer {
 
   static Future<SurfaceRenderer> load(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) async {
-    // Shared engine callbacks must outlive the first caller's async zone.
-    final pending = _programs.putIfAbsent(fluffy, () {
-      // Errors crossing async error zones would bypass the caller's fallback.
-      return Zone.root.run(() async {
-        try {
-          return (await _loadProgram(fluffy), null, null);
-        } catch (error, stack) {
-          return (null, error, stack);
-        }
-      });
-    });
+    final pending = _programs.putIfAbsent(
+        fluffy, () => _loadInRoot(() => _loadProgram(fluffy)));
     final (program, error, stack) = await pending;
     if (program == null) {
       if (identical(_programs[fluffy], pending)) _programs.remove(fluffy);
@@ -100,7 +113,8 @@ class SurfaceRenderer {
     final atlas =
         _SurfaceAtlas.acquire((volume, !fluffy && highQuality, fluffy));
     try {
-      final data = await atlas.data;
+      final (data, atlasError, atlasStack) = await atlas.data;
+      if (data == null) Error.throwWithStackTrace(atlasError!, atlasStack!);
       return SurfaceRenderer._(
           program, data.image, data.field, volume, fibers, atlas);
     } catch (_) {
