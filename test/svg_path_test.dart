@@ -1,0 +1,53 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
+
+void main() {
+  test('JSON import closes contours and preserves nonzero holes', () {
+    final definition = AvatarDefinition.fromJson({
+      'version': 1,
+      'id': 'frame',
+      'name': 'Frame',
+      'body': {'path': 'm15 15 h70 v70 h-70 M30 33 v45 h40 v-45'},
+      'eyes': {'x': 50, 'y': 23.5, 'spacing': 15, 'scale': 1},
+    });
+    final outline = parseAvatarPath(definition.path);
+    expect(outline.contains(const Offset(20, 50)), isTrue);
+    expect(outline.contains(const Offset(50, 50)), isFalse);
+    expect(outline.computeMetrics().every((metric) => metric.isClosed), isTrue);
+  });
+
+  test('quadratic, smooth cubic, relative and explicit curve commands agree',
+      () {
+    final short = parseAvatarPath(
+        'M20 50 q-5-30 30-30 t30 30 c0 14-13 30-30 30 s-30-16-30-30z');
+    final long = parseAvatarPath(
+        'M20 50 Q15 20 50 20 Q85 20 80 50 C80 64 67 80 50 80 C33 80 20 64 20 50Z');
+    expect(short.getBounds(), long.getBounds());
+    expect(short.computeMetrics().single.length,
+        closeTo(long.computeMetrics().single.length, 1e-8));
+  });
+
+  test('v1 arcs require separate valid flags and bounded nonnegative radii',
+      () {
+    for (final data in [
+      'M20 50A30 30 0 011 80 50Z',
+      'M20 50A-30 30 0 0 1 80 50Z',
+      'M20 50A121 30 0 0 1 80 50Z',
+      'M20 50A30 30 0 2 1 80 50Z',
+      'M20 50 L1e999 70Z',
+      'M20 50 Z 80 80',
+    ]) {
+      expect(() => parseAvatarPath(data), throwsFormatException, reason: data);
+    }
+    final circle =
+        parseAvatarPath('M20 50A30 30 0 0 1 80 50A30 30 0 0 1 20 50Z');
+    expect(circle.contains(const Offset(50, 22)), isTrue);
+    expect(circle.contains(const Offset(50, 18)), isFalse);
+    expect(() => parseAvatarPath('M-60 -60H60V60H-60Z'), throwsFormatException);
+    expect(
+        parseAvatarPath('M-60 -60H60V60H-60Z', centered: true)
+            .contains(Offset.zero),
+        isTrue);
+  });
+}

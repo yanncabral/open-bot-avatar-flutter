@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:path_parsing/path_parsing.dart';
+part 'svg_path.dart';
 
 /// Eye placement in the 100 × 100 coordinate space.
 class AvatarEyes {
@@ -195,70 +195,4 @@ Rect _outlineBounds(Path path) {
     }
   }
   return Rect.fromLTRB(left, top, right, bottom);
-}
-
-Path parseAvatarPath(String data, {bool centered = false}) {
-  if (data.length > 6000 || RegExp('[Mm]').allMatches(data).length > 16) {
-    throw const FormatException('The outline exceeds the v1 SVG path limits.');
-  }
-  if (!RegExp(r'^\s*[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+[Zz]\s*$')
-      .hasMatch(data)) {
-    throw const FormatException('Expected a closed SVG path.');
-  }
-  final proxy = _PathBuilder(centered ? -120 : -20);
-  try {
-    writeSvgPathDataToPath(data, proxy);
-  } catch (_) {
-    throw const FormatException('Malformed SVG path.');
-  }
-  if (proxy.open || proxy.invalid)
-    throw const FormatException('Expected finite, closed contours.');
-  return proxy.path;
-}
-
-class _PathBuilder implements PathProxy {
-  _PathBuilder(this.minimum);
-
-  final double minimum;
-  final path = Path();
-  bool open = false;
-  bool invalid = false;
-  int _commands = 0;
-
-  void _check(List<double> values) {
-    _commands++;
-    if (_commands > 400 ||
-        values.any(
-            (value) => !value.isFinite || value < minimum || value > 120)) {
-      throw const FormatException(
-          'The outline exceeds the v1 SVG path limits.');
-    }
-  }
-
-  @override
-  void moveTo(double x, double y) {
-    invalid |= open;
-    open = true;
-    _check([x, y]);
-    path.moveTo(x, y);
-  }
-
-  @override
-  void lineTo(double x, double y) {
-    _check([x, y]);
-    path.lineTo(x, y);
-  }
-
-  @override
-  void cubicTo(
-      double x1, double y1, double x2, double y2, double x3, double y3) {
-    _check([x1, y1, x2, y2, x3, y3]);
-    path.cubicTo(x1, y1, x2, y2, x3, y3);
-  }
-
-  @override
-  void close() {
-    open = false;
-    path.close();
-  }
 }

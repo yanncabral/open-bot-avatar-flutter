@@ -1,6 +1,6 @@
 # Open Bot Avatar for Flutter
 
-Display interactive avatars from the [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) JSON v1 format. The widget renders with Flutter's Canvas and uses a Dart-only SVG path parser. It runs wherever Flutter runs.
+Display interactive avatars from the [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) JSON v1 format. The widget renders with Flutter's Canvas and includes its own Dart parser for the JSON v1 path format. It requires only the Flutter SDK. It runs wherever Flutter runs.
 
 ```sh
 flutter pub add open_bot_avatar
