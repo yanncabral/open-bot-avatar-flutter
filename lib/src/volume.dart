@@ -35,7 +35,8 @@ class AvatarVolume {
     for (var row = 0; row < rows; row++) {
       final y = bounds.top + (row + .5) * step;
       for (var col = 0; col < columns; col++) {
-        final x = bounds.left + (col + .5) * step;
+        // Use the reference row scan's strict comparison at crossings.
+        final x = bounds.left + (col + .5 - .0001) * step;
         if (outline.contains(Offset(x, y))) filled++;
       }
     }

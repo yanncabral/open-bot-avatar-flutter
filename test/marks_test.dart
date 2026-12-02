@@ -21,6 +21,13 @@ void main() {
     builder: (context) => context.base..showMark(diamond),
   );
 
+  test('diamond stroke scale matches the reference scanline convention', () {
+    final outline =
+        diamond.parts((unit: 50, time: 0, still: true)).single.outline!;
+    final volume = AvatarVolume.forMark(outline)!;
+    expect(volume.markPlacement!.scale, closeTo(2.12132034, .0001));
+  });
+
   test('blend orders marks by ID and uses the destination definition', () {
     final other = AvatarMarkDefinition(id: 'diamond', builder: (_) => []);
     final first = AvatarPose()
