@@ -306,6 +306,13 @@ void main() {
     vec3 n = calcNormal(p);
     vec3 local;
     vec3 foot = p - 3.05 * layer * n;
+    if (layer > 0.) {
+      // The sampled field describes the body but is not a unit distance
+      // everywhere. Correct the root along its normal before sampling pile.
+      float residual = mapSDF(foot);
+      float gradient = mapSDF(foot + .5 * n) - mapSDF(foot - .5 * n);
+      foot -= n * clamp(residual / max(.25, gradient), -2., 2.);
+    }
     float socket = socketDistance(foot, n, local);
     if (layer <= 0. && socket < 3.6) {
       t = seatedHit(ro, rd, n, t, stop);
