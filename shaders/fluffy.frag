@@ -111,15 +111,18 @@ float strandProgress(float rise) {
 // coat as it turns. The grid orientations are blended near a planar seam.
 vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
                    vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket, float loft) {
-  // The mesh scatters 3.3 roots per unit of surface area. A planar grid
-  // needs more roots per projected unit when the surface tilts away.
+  // Keep the grid fixed in model space and vary how many roots survive
+  // the projection. Near a seam, three grids share the coverage.
   float facing = abs(surface == 11. ? normal.x :
                     surface == 21. ? normal.y : normal.z);
-  float density = sqrt(3.3 / max(.58, facing));
+  const float minimumFacing = .58;
+  const float density = 2.3854; // sqrt(3.3 / minimumFacing)
+  float projectedFraction = minimumFacing / max(minimumFacing, facing);
   float detail = min(1., 1. / (2.56 * pixelSize));
   float rootFraction = max(2., ceil(8. * sqrt(detail))) / 8.;
   // The shader samples round sections, so preserve area as roots are culled.
   float widthScale = inversesqrt(rootFraction);
+  float activeFraction = rootFraction * projectedFraction;
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
   // Fur is packed down against the socket rim.
@@ -136,7 +139,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   // estimated footprint, including the corners.
   for (int i = 0; i < 9; i++) {
     vec2 id = cell + vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.);
-    if (rootFraction < 1. && hash(vec3(id, surface + 47.)) >= rootFraction) continue;
+    if (activeFraction < 1. && hash(vec3(id, surface + 47.)) >= activeFraction) continue;
     float variation = hash(vec3(id, surface));
     if (socket < .10 - .08 * variation) continue;
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
