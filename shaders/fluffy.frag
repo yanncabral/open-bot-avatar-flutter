@@ -45,6 +45,7 @@ float sampleRootLevel(vec3 position, float level) {
   vec4 corners = mod(vec4(cell.xy, cell.xy + 1.), side);
   float lo = sampleRootSlice(origin + rootSlice(mod(cell.z, side), side),
                              corners, f.xy, level);
+  if (f.z == 0.) return lo;
   float hi = sampleRootSlice(origin + rootSlice(mod(cell.z + 1., side), side),
                              corners, f.xy, level);
   return mix(lo, hi, f.z);
@@ -72,19 +73,25 @@ float brushedHeight(vec3 root, vec3 lean, vec3 screenNormal) {
   float lod = log2(64. * footprint / 15.);
   float level = clamp(lod, 0., 6.);
   vec3 stepUV = lean * .019;
-  float locks = 4. * roots(p, level);
+  float base = roots(p, level);
+  float locks = 16. * base;
   // At small sizes the two inner taps on either side resolve into one.
-  if (pixelSize >= 1. / 1.28) {
-    locks += 5. * (roots(p + 1.4 * stepUV, level) + roots(p - 1.4 * stepUV, level));
-    locks += roots(p + 3. * stepUV, level) + roots(p - 3. * stepUV, level);
-  } else {
-    for (int i = 1; i <= 3; i++) {
-      vec3 delta = float(i) * stepUV;
-      locks += (4. - float(i)) * (roots(p + delta, level) + roots(p - delta, level));
+  // The last level has one texel, so all of its brush taps are identical.
+  if (level < 6.) {
+    locks = 4. * base;
+    if (pixelSize >= 1. / 1.28) {
+      locks += 5. * (roots(p + 1.4 * stepUV, level) + roots(p - 1.4 * stepUV, level));
+      locks += roots(p + 3. * stepUV, level) + roots(p - 3. * stepUV, level);
+    } else {
+      for (int i = 1; i <= 3; i++) {
+        vec3 delta = float(i) * stepUV;
+        locks += (4. - float(i)) * (roots(p + delta, level) + roots(p - delta, level));
+      }
     }
   }
   // Scaling the texture coordinates also scales their pixel footprint.
-  float tuft = roots(.42 * p, clamp(lod + log2(.42), 0., 6.));
+  float tuftLevel = clamp(lod + log2(.42), 0., 6.);
+  float tuft = tuftLevel == 6. ? base : roots(.42 * p, tuftLevel);
   return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (tuft - .5), 0., 1.);
 }
 
