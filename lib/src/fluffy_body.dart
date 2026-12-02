@@ -73,7 +73,10 @@ Future<FluffyBodyImage?> renderFluffyBody(
   bool Function()? isObsolete,
 }) async {
   final bodyScale = AvatarPainter.scaleForBody(pose);
-  if (bodyScale <= .001 || !pixelsPerUnit.isFinite || pixelsPerUnit <= 0) {
+  if (bodyScale <= .001 ||
+      !pixelsPerUnit.isFinite ||
+      pixelsPerUnit <= 0 ||
+      isObsolete?.call() == true) {
     return null;
   }
   final depth = math.max(.55, volume.maxDepth / 2);
@@ -100,15 +103,27 @@ Future<FluffyBodyImage?> renderFluffyBody(
             if (!kIsWeb) strands.prepareGeometry();
             return strands;
           }));
+  // Texture decoding and mesh preparation are independent. Keep both alive
+  // for other avatars even when this frame is superseded.
+  final fiberTexture =
+      sockets.isEmpty ? null : loadInRenderZone(() => FiberTexture.socket);
   final (mesh, error, stack) = await pending;
   if (mesh == null) {
     if (identical(variants[cell], pending)) variants.remove(cell);
     Error.throwWithStackTrace(error!, stack!);
   }
+  if (isObsolete?.call() == true) return null;
+  SocketFibers? fibers;
+  if (fiberTexture != null) {
+    final (texture, error, stack) = await fiberTexture;
+    if (texture == null) Error.throwWithStackTrace(error!, stack!);
+    fibers = texture;
+    if (isObsolete?.call() == true) return null;
+  }
   return _renderImage((
     geometry: mesh,
     sockets: sockets,
-    fibers: sockets.isEmpty ? null : await FiberTexture.socket,
+    fibers: fibers,
     frame: (
       view: (yaw: pose.yaw, pitch: pose.pitch),
       color: color,

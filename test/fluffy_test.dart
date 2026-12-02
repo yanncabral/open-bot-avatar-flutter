@@ -8,6 +8,7 @@ import 'package:open_bot_avatar/src/definition.dart';
 import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/fiber_texture.dart';
 import 'package:open_bot_avatar/src/fluffy_strands.dart';
+import 'package:open_bot_avatar/src/fluffy_body.dart';
 import 'package:open_bot_avatar/src/fluffy_raster.dart';
 import 'package:open_bot_avatar/src/fluffy_lighting.dart';
 import 'package:open_bot_avatar/src/fluffy_frame.dart';
@@ -18,6 +19,27 @@ import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('obsolete coat exits before rasterizing the prepared mesh', () async {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final volume = geometry.volume(6);
+    var checks = 0;
+    final coat = await renderFluffyBody(
+      geometry,
+      volume,
+      AvatarPose(),
+      const Color(0xffff6a1a),
+      const Color(0xff151515),
+      .64,
+      isObsolete: () => ++checks > 1,
+    );
+    try {
+      expect(coat, isNull);
+      expect(checks, 2);
+    } finally {
+      coat?.image.dispose();
+    }
+  });
 
   test('pigment ramps match reference values across the color range', () async {
     const reference = {

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Prepare fluffy meshes and socket textures concurrently and skip rasterization for superseded frames.
 - Preserve curved SVG edges when composing flat silhouettes with reversed contours.
 
 ## 0.2.0
