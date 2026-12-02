@@ -254,12 +254,17 @@ class AvatarFrame {
       time: still ? 0.0 : time + noise(seed, 9) * 10,
       still: still
     );
-    return [
-      for (final entry in pose.marks)
-        if (entry.weight > .45)
-          for (final part in entry.mark.parts(context))
-            (part: part, growth: smooth((entry.weight - .45) / .55)),
-    ];
+    final placed = <PlacedMarkPart>[];
+    for (final entry in pose.marks) {
+      if (entry.weight <= .45) continue;
+      final growth = smooth((entry.weight - .45) / .55);
+      for (final part in entry.mark.parts(context)) {
+        final bounds = part.capsule ?? part.outline?.getBounds();
+        if (bounds == null || !bounds.isFinite || bounds.isEmpty) continue;
+        placed.add((part: part, growth: growth));
+      }
+    }
+    return placed;
   }
 
   final AvatarPose pose;

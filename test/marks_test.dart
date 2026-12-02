@@ -77,6 +77,19 @@ void main() {
     expect(pose.marks, isEmpty);
   });
 
+  test('mark layout skips zero-area parts and keeps drawable siblings', () {
+    final line = AvatarMarkPart.svg('M0 0L10 0Z');
+    final dot = AvatarMarkPart.capsule(width: 4, height: 4);
+    final mark =
+        AvatarMarkDefinition(id: 'mixed-outline', builder: (_) => [line, dot]);
+    final frame = AvatarFrame(AvatarPose()..showMark(mark), 0, true);
+    final placed = frame.layoutMarks(const Rect.fromLTWH(0, 0, 100, 100), 0);
+
+    expect(placed, hasLength(1));
+    expect(placed.single.part, same(dot));
+    expect(placed.single.growth, 1);
+  });
+
   testWidgets('controller switches the body to a custom SVG mark',
       (tester) async {
     final controller = AvatarController();
