@@ -76,6 +76,10 @@ float brushedHeight(vec3 root, vec3 lean) {
 }
 
 // Interpolate between the four sections of the reference ribbon.
+float socketLoft(float distance) {
+  return mix(.07, 1., smoothstep(.75, 3.7, distance));
+}
+
 float strandProgress(float rise) {
   if (rise < .12) return rise / .36;
   if (rise < .28) return 1. / 3. + (rise - .12) / .48;
@@ -95,7 +99,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
   // Fur is packed down against the socket rim.
-  float loft = mix(.07, 1., smoothstep(.75, 3.7, socket));
+  float loft = socketLoft(socket);
   float rise = max(0., altitude - (.52 * loft + .065));
   float middleProgress = strandProgress(rise / (2.7 * loft));
   vec2 footprint = position - density * middleProgress * 2.7 * loft * lean * .86;
@@ -407,7 +411,7 @@ vec4 traceCoat(vec2 xy) {
     float socket = socketDistance(foot, n, local, outward);
     if (layer > 0. && !fiberOnly && socket < 3.6) {
       // Raised pile packs down at the eye rim, just like individual fibers.
-      float loft = mix(.07, 1., smoothstep(.75, 3.7, socket));
+      float loft = socketLoft(socket);
       altitude *= loft;
       t = surfaceHit(ro, rd, start, stop, altitude, layerCoverage);
       if (t < 0.) continue;
@@ -429,8 +433,6 @@ vec4 traceCoat(vec2 xy) {
     float angle = .22 + .94 * (view * roundedNormal(foot, n)).x + wave;
     vec3 sweep = inv * vec3(sin(angle),cos(angle),.18);
     vec3 lean = sweep - n * dot(n,sweep);
-    vec3 root = foot - 1.05 * layer * lean;
-    float height = brushedHeight(root, lean);
     float alpha = layerCoverage * wispCoverage;
     // Keep the lateral component after recomputing the normal at the root.
     float fiberAltitude = max(0., dot(p - foot, n));
@@ -438,6 +440,14 @@ vec4 traceCoat(vec2 xy) {
     vec4 fibers = socket > .02
       ? strands(fiberSample, foot, n, lean, fiberAltitude, socket, local.xy)
       : vec4(0.);
+    vec3 root = foot - (1.05 / 3.05) * altitude * lean;
+    if (fiberOnly && fibers.x > .001) {
+      float tip = fibers.z / fibers.x;
+      float rise = max(0., fiberAltitude - (.52 * socketLoft(socket) + .065));
+      float reach = rise / (.30 + .18 * tip);
+      root = foot + .7 * reach * lean;
+    }
+    float height = brushedHeight(root, lean);
     // Farther strands occupy less area than the shorter backing fibers.
     if (layer > 0.) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
