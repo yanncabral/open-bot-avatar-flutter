@@ -23,12 +23,20 @@ class FluffySocket {
           metric.getTangentForOffset(metric.length * i / 48)!.position - center;
       return Offset(p.dx, p.dy * exposure);
     });
+    final edges = [
+      for (var i = 0; i < outline.length; i++)
+        outline[i] - outline[(i + outline.length - 1) % outline.length],
+    ];
+    final edgeLengths = [
+      for (final edge in edges) math.max(.00001, edge.distanceSquared),
+    ];
 
     // Rasterize the warped contour, then propagate its subpixel boundary
     // distances. The atlas is small enough to rebuild as the eyelids move.
     final coverage = Float32List(_side * _side);
     final unit = span / _side;
     final cap = math.min(1.0, width / bounds.height);
+    final crossings = Float64List(outline.length);
     for (var y = 0; y < _side; y++) {
       final py = (y + .5 - _side / 2) * unit;
       if (py.abs() > height / 2 + unit) continue;
@@ -38,25 +46,34 @@ class FluffySocket {
       final oval = math.pow(1 - math.pow(v, 2.2), 1 / 2.2);
       final taper = ratio > 1 ? math.min(1.0, oval / stadium) : 1.0;
       final cant = .04 * (1 - cap) * py;
+      var crossingCount = 0;
+      var start = outline.last;
+      for (final end in outline) {
+        if ((start.dy > py) != (end.dy > py)) {
+          final edge = end - start;
+          crossings[crossingCount++] =
+              start.dx + edge.dx * (py - start.dy) / edge.dy;
+        }
+        start = end;
+      }
       for (var x = 0; x < _side; x++) {
         final px = (x + .5 - _side / 2) * unit;
         if (px.abs() > width / 2 + 2 * unit + cant.abs()) continue;
         final point = Offset((px - cant) / taper, py);
         var inside = false;
+        for (var i = 0; i < crossingCount; i++) {
+          if (point.dx < crossings[i]) inside = !inside;
+        }
         var nearest = double.infinity;
         var a = outline.last;
-        for (final b in outline) {
-          final edge = b - a;
+        for (var i = 0; i < outline.length; i++) {
+          final b = outline[i], edge = edges[i];
           final delta = point - a;
-          final progress = ((delta.dx * edge.dx + delta.dy * edge.dy) /
-                  math.max(.00001, edge.distanceSquared))
-              .clamp(0.0, 1.0);
+          final progress =
+              ((delta.dx * edge.dx + delta.dy * edge.dy) / edgeLengths[i])
+                  .clamp(0.0, 1.0);
           nearest =
               math.min(nearest, (delta - edge * progress).distanceSquared);
-          if ((a.dy > py) != (b.dy > py) &&
-              point.dx < a.dx + edge.dx * (py - a.dy) / edge.dy) {
-            inside = !inside;
-          }
           a = b;
         }
         final distance = math.sqrt(nearest) * (inside ? 1 : -1);
