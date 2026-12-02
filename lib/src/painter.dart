@@ -19,16 +19,24 @@ class AvatarGeometry {
       : path = parseAvatarPath(definition.path),
         eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
-    eyeScale = eyes.scale * 1.45;
-    while (eyeScale > eyes.scale && !_fits(eyeScale, Offset.zero, 3)) {
-      eyeScale = math.max(eyes.scale, eyeScale - .025);
+    var scale = eyes.scale;
+    for (final boost in [1.45, 1.38, 1.3, 1.22, 1.15, 1.08]) {
+      if (_fits(eyes.scale * boost, Offset.zero, 3)) {
+        scale = eyes.scale * boost;
+        break;
+      }
     }
+    eyeScale = scale;
   }
 
   final Path path;
   final AvatarEyes eyes;
   final int seed;
   late final double eyeScale;
+  late final _left = _reach(const Offset(-1, 0));
+  late final _right = _reach(const Offset(1, 0));
+  late final _up = _reach(const Offset(0, -1));
+  late final _down = _reach(const Offset(0, 1));
   double? _depth;
   AvatarVolume? _volume;
   RibbonRim? _rim;
@@ -54,25 +62,22 @@ class AvatarGeometry {
     return _volume!;
   }
 
-  bool _fits(double scale, Offset gaze, double margin) {
-    for (final side in [-1, 1]) {
-      final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
-      for (var i = 0; i < 16; i++) {
-        final a = tau * i / 16;
-        final sample = Offset((2.9 * scale + margin) * math.cos(a),
-            (5.5 * scale + margin) * math.sin(a));
-        if (!path.contains(center + sample)) return false;
-      }
+  bool _fits(double scale, Offset gaze, double margin) =>
+      eyeOutlinesFit(path, eyes, scale, gaze, margin, includeArc: true);
+
+  double _reach(Offset direction) {
+    for (final strength in [1.0, .8, .6, .4, .2]) {
+      final offset = Offset(direction.dx * 1.5, direction.dy * 1.1) *
+          (eyeScale * strength);
+      if (_fits(eyeScale, offset, 1.5)) return strength;
     }
-    return true;
+    return 0;
   }
 
-  Offset fitGaze(Offset gaze) {
-    for (final strength in [1.0, .75, .5, .25]) {
-      if (_fits(eyeScale, gaze * strength, 2)) return gaze * strength;
-    }
-    return Offset.zero;
-  }
+  Offset eyeOffset(Offset gaze) => Offset(
+        gaze.dx * (gaze.dx >= 0 ? _right : _left) * 1.5 * eyeScale,
+        gaze.dy * (gaze.dy >= 0 ? _down : _up) * 1.1 * eyeScale,
+      );
 }
 
 class AvatarFrame {
@@ -246,8 +251,7 @@ class AvatarPainter extends CustomPainter {
   Iterable<Path> _eyeShapes(AvatarPose pose) sync* {
     final scale = geometry.eyeScale;
     final eyes = geometry.eyes;
-    final gaze = geometry
-        .fitGaze(Offset(pose.gaze.dx * 1.5, pose.gaze.dy * 1.1) * scale);
+    final gaze = geometry.eyeOffset(pose.gaze);
     for (final side in [-1, 1]) {
       final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
       final squint = side < 0 ? pose.squintLeft : pose.squintRight;
@@ -449,6 +453,14 @@ Path _eyeShape(double w, double h, double open, double arc, double slit) {
       ...sweep(Offset(-x, y + dy), r, q, q, 6),
       ...sweep(Offset(-x, y - dy), r, 2 * q, q, 6),
     ];
+  }
+
+  if (arc == 0 && slit == 0) {
+    final box = Rect.fromCenter(
+        center: Offset(0, (h - open) * .18), width: w, height: open);
+    return Path()
+      ..addRRect(
+          RRect.fromRectAndRadius(box, Radius.circular(math.min(w, open) / 2)));
   }
 
   final outline = List<Offset>.filled(36, Offset.zero);

@@ -113,22 +113,9 @@ AvatarValidation validateAvatar(Object? input) {
       throw const FormatException(
           'Eye spacing must be between seven times the scale and 40.');
     }
-    for (final side in [-1, 1]) {
-      final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y);
-      if (!path.contains(center))
-        throw const FormatException(
-            'Both eyes must fit inside the silhouette.');
-      for (var i = 0; i < 16; i++) {
-        final angle = i * math.pi / 8;
-        final sine = math.sin(angle);
-        final radius = 2 * eyes.scale + 1.2;
-        final sample = Offset(math.cos(angle) * radius,
-            sine * radius + sine.sign * 3.5 * eyes.scale);
-        if (!path.contains(center + sample)) {
-          throw const FormatException(
-              'Both eyes need 1.2 units of margin inside the silhouette.');
-        }
-      }
+    if (!eyeOutlinesFit(path, eyes, eyes.scale, Offset.zero, 1.2)) {
+      throw const FormatException(
+          'Both eyes need 1.2 units of margin inside the silhouette.');
     }
     return AvatarValidation._(
         AvatarDefinition(id: id, name: name.trim(), path: data, eyes: eyes),
@@ -136,6 +123,44 @@ AvatarValidation validateAvatar(Object? input) {
   } on FormatException catch (error) {
     return AvatarValidation._(null, [error.message]);
   }
+}
+
+/// Test the stadium perimeter including its straight sides, and optionally
+/// the wider happy arc that can be displayed at the same eye settings.
+bool eyeOutlinesFit(
+    Path path, AvatarEyes eyes, double scale, Offset gaze, double margin,
+    {bool includeArc = false}) {
+  final radius = 2 * scale + margin;
+  final flank = 3.5 * scale;
+  final arcRadius = 1.2 * scale + margin;
+  for (final side in [-1, 1]) {
+    final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
+    bool outside(Offset point) => !path.contains(center + point);
+    if (outside(Offset.zero)) return false;
+    for (var i = 0; i < 16; i++) {
+      final angle = i * math.pi / 8;
+      final sine = math.sin(angle);
+      if (outside(
+          Offset(math.cos(angle) * radius, sine * radius + sine.sign * flank)))
+        return false;
+    }
+    for (final y in [-flank / 2, 0.0, flank / 2]) {
+      if (outside(Offset(-radius, y)) || outside(Offset(radius, y)))
+        return false;
+    }
+    if (includeArc) {
+      for (var i = 0; i <= 8; i++) {
+        final t = i / 8, m = 1 - t;
+        final point = Offset(2.88 * scale * (2 * t - 1),
+            11 * scale * (.1 * (m * m + t * t) - .84 * m * t));
+        for (var k = 0; k < 8; k++) {
+          if (outside(point + Offset.fromDirection(k * math.pi / 4, arcRadius)))
+            return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 Map<Object?, Object?> _object(Object? value, String field, Set<String> keys) {
