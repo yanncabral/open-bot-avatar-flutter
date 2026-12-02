@@ -327,7 +327,7 @@ void main() {
     if (pass < 4) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
         * (.54 + .27 * layer);
-      alpha = (pile + (1. - pile) * fibers.x * .72) * smoothstep(.1, 1.2, socket);
+      alpha = pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
     }
     if (alpha < .001) continue;
     vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local,
