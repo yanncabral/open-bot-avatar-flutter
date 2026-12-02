@@ -169,7 +169,6 @@ Future<Image> renderAvatarImage({
           bodyImage: bodyImage,
           markSurfaces: markSurfaces,
           markImages: markImages,
-          combineFlatSlices: true,
         ),
         logicalSize);
     try {

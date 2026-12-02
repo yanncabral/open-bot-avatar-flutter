@@ -900,7 +900,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                     : null,
                 markSurfaces: _markSurfaces,
                 markImages: _markImages,
-                combineFlatSlices: widget.still,
                 devicePixelRatio: _devicePixelRatio,
               ),
             );

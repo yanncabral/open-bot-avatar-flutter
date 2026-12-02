@@ -10,7 +10,7 @@ import 'package:open_bot_avatar/src/render_resources.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('flat slice union preserves through-holes and the eyes', () async {
+  test('flat image export preserves through-holes and the eyes', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('mug')!,
       size: 100,
