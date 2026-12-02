@@ -209,7 +209,8 @@ float seatedHit(vec3 ro, vec3 rd, vec3 n, float hit, float stop) {
 }
 
 vec3 roundedNormal(vec3 p, vec3 n) {
-  vec3 extent = max(vec3((boxSpan.xy - 9.) * .5, halfDepth), vec3(1.));
+  // The volume grid begins three cells before the outline bounds.
+  vec3 extent = max(vec3(pivot.xy - boxMin.xy - 3. * voxelStep.x, halfDepth), vec3(.001));
   if (isCapsule > .5) extent = vec3(capsuleDims.x, capsuleDims.x + capsuleDims.y, capsuleDims.x);
   return normalize(n + .78 * (p - pivot) / extent);
 }
