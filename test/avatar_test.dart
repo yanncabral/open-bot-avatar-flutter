@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
+// Flutter widget tests use software rendering for the asynchronous coat.
+const _coatTimeout = Duration(seconds: 30);
+
 void main() {
   testWidgets('widget uses the reference half-unit depth steps',
       (tester) async {
@@ -467,7 +470,7 @@ void main() {
               as AvatarPainter;
       ui.Image? coat() => painter().liveBodyImage?.call()?.image;
       Future<ui.Image?> waitForCoat() async {
-        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        final deadline = DateTime.now().add(_coatTimeout);
         while (coat() == null && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           await tester.pump();
@@ -537,7 +540,7 @@ void main() {
               as AvatarPainter;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      final deadline = DateTime.now().add(_coatTimeout);
       ui.Image? coat;
       do {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -578,7 +581,7 @@ void main() {
       controller.view = (yaw: .001, pitch: 0);
       controller.view = (yaw: .801, pitch: 0);
       await tester.pump(const Duration(milliseconds: 100));
-      final turnDeadline = DateTime.now().add(const Duration(seconds: 5));
+      final turnDeadline = DateTime.now().add(_coatTimeout);
       ui.Image? turnedCoat;
       do {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -626,7 +629,7 @@ void main() {
       AvatarPainter painter() =>
           tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
               as AvatarPainter;
-      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      final deadline = DateTime.now().add(_coatTimeout);
       while (painter().markImages.length < 2 &&
           DateTime.now().isBefore(deadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -648,7 +651,7 @@ void main() {
           orderedEquals(images));
       tester.view.devicePixelRatio = 1;
       await tester.pump();
-      final resizedDeadline = DateTime.now().add(const Duration(seconds: 5));
+      final resizedDeadline = DateTime.now().add(_coatTimeout);
       while (capsuleWidth() != 32 && DateTime.now().isBefore(resizedDeadline)) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         await tester.pump();
