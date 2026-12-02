@@ -115,8 +115,30 @@ class SurfaceField {
         halfDepth: halfDepth);
   }
 
-  static Future<SurfaceField> bakeFluffyOffThread(AvatarVolume volume) =>
-      compute(_bakeFluffy, _fluffyShape(volume));
+  static final _pendingFluffyGrids = Expando<Future<_FluffyGrid>>();
+  static (AvatarVolume, _FluffyGrid)? _recentFluffyGrid;
+
+  static Future<_FluffyGrid> _sharedFluffyGrid(AvatarVolume volume) {
+    final recent = _recentFluffyGrid;
+    if (recent != null && identical(recent.$1, volume)) {
+      return Future.value(recent.$2);
+    }
+    return _pendingFluffyGrids[volume] ??=
+        Zone.root.run<Future<_FluffyGrid>>(() async {
+      try {
+        final grid = await compute(_fluffyGrid, _fluffyShape(volume));
+        _recentFluffyGrid = (volume, grid);
+        return grid;
+      } finally {
+        _pendingFluffyGrids[volume] = null;
+      }
+    });
+  }
+
+  static Future<SurfaceField> bakeFluffyOffThread(AvatarVolume volume) async {
+    final grid = await _sharedFluffyGrid(volume);
+    return compute(_packFluffy, (grid, volume.bounds));
+  }
 
   static _FluffyShape _fluffyShape(AvatarVolume volume) => (
         bounds: volume.bounds,
@@ -133,10 +155,13 @@ class SurfaceField {
         ],
       );
 
-  static SurfaceField _bakeFluffy(_FluffyShape shape) {
-    final (:field, :origin, :z0, :step, :nx, :ny, :nz, :half) =
-        _fluffyGrid(shape);
-    return _pack(field, shape.bounds,
+  static SurfaceField _bakeFluffy(_FluffyShape shape) =>
+      _packFluffy((_fluffyGrid(shape), shape.bounds));
+
+  static SurfaceField _packFluffy((_FluffyGrid, Rect) job) {
+    final (grid, bounds) = job;
+    final (:field, :origin, :z0, :step, :nx, :ny, :nz, :half) = grid;
+    return _pack(field, bounds,
         origin: origin,
         z0: z0,
         stepXY: step,

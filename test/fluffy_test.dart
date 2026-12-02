@@ -209,6 +209,17 @@ void main() {
     }
   });
 
+  test('the atlas and mesh can use the same in-flight distance grid', () async {
+    final mug = AvatarGeometry(getAvatarExample('mug')!);
+    final volume = mug.volume(6);
+    final pendingAtlas = SurfaceField.bakeFluffyOffThread(volume);
+    final mesh = await FluffyMesh.bakeOffThread(volume, cell: 3);
+    final atlas = await pendingAtlas;
+    final direct = SurfaceField.bake(volume, highQuality: false, fluffy: true);
+    expect(mesh.indices, isNotEmpty);
+    expect(atlas.takeBytes(), orderedEquals(direct.takeBytes()));
+  });
+
   test('capsule marks use the reference sphere and stem mesh', () {
     const counts = [(0.0, 2426, 4848, 5983), (12.0, 4438, 8872, 11936)];
     for (final (stem, vertices, triangles, roots) in counts) {

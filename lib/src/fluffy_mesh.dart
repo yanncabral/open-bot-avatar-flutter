@@ -15,7 +15,7 @@ typedef _FluffySource = ({
 });
 
 typedef _FluffyMeshJob = ({
-  _FluffyShape? shape,
+  _FluffyGrid? grid,
   _FluffySource? source,
   Float32List? roots,
   List<EyePlane> eyes,
@@ -70,7 +70,8 @@ class FluffyMesh {
     final last = _lastSource;
     final cached = last != null && identical(last.$1, volume) ? last.$2 : null;
     final (source, mesh) = await compute(_runMeshJob, (
-      shape: cached == null ? SurfaceField._fluffyShape(volume) : null,
+      grid:
+          cached == null ? await SurfaceField._sharedFluffyGrid(volume) : null,
       source: cached,
       roots: cached == null ? _volumeRoots[volume] : null,
       eyes: volume.eyePlanes,
@@ -85,8 +86,7 @@ class FluffyMesh {
   }
 
   static (_FluffySource?, FluffyMesh) _runMeshJob(_FluffyMeshJob job) {
-    final source = job.source ??
-        _sourceFromGrid(SurfaceField._fluffyGrid(job.shape!), job.roots);
+    final source = job.source ?? _sourceFromGrid(job.grid!, job.roots);
     return (
       job.source == null ? source : null,
       _fromSource(source, job.cell, eyes: job.eyes, eyeScale: job.eyeScale)
