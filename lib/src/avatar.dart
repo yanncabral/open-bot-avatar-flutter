@@ -24,13 +24,20 @@ export 'painter.dart' show AvatarMaterial;
 /// The caller owns its lifecycle and should call [dispose].
 class AvatarController extends ChangeNotifier {
   AvatarController({
-    AvatarBehavior state = AvatarState.idle,
-    AvatarMood mood = AvatarMood.neutral,
+    AvatarBehavior? state,
+    AvatarMood? mood,
+    AvatarMotion? motion,
     Offset? lookAt,
     bool holdGaze = false,
     AvatarView view = (yaw: 0, pitch: 0),
-  })  : _state = state,
-        _mood = mood,
+  })  : _state = state ??
+            (motion == AvatarMotion.thinking
+                ? AvatarState.thinking
+                : AvatarState.idle),
+        _mood = mood ??
+            (motion == AvatarMotion.happy
+                ? AvatarMood.happy
+                : AvatarMood.neutral),
         _lookAt = lookAt,
         _holdGaze = holdGaze,
         _view = view;
@@ -93,8 +100,9 @@ class OpenBotAvatar extends StatefulWidget {
     this.controller,
     this.color = const Color(0xffff6a1a),
     this.eyeColor = const Color(0xff151515),
-    this.state = AvatarState.idle,
-    this.mood = AvatarMood.neutral,
+    AvatarBehavior? state,
+    AvatarMood? mood,
+    AvatarMotion? motion,
     this.material = AvatarMaterial.flat,
     this.size = 100,
     this.depth = 6,
@@ -105,7 +113,15 @@ class OpenBotAvatar extends StatefulWidget {
     this.still = false,
     this.reducedMotion,
     this.label,
-  })  : assert(size >= 0 && size < double.infinity),
+  })  : state = state ??
+            (motion == AvatarMotion.thinking
+                ? AvatarState.thinking
+                : AvatarState.idle),
+        mood = mood ??
+            (motion == AvatarMotion.happy
+                ? AvatarMood.happy
+                : AvatarMood.neutral),
+        assert(size >= 0 && size < double.infinity),
         assert(depth >= 0 && depth <= 14);
 
   final AvatarDefinition definition;

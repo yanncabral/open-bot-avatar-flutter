@@ -26,6 +26,10 @@ controller.state = AvatarState.done;
 
 Create the controller in your owning widget's state and call `controller.dispose()` when the owner is disposed. The avatar can also take `state` and `mood` directly as widget properties.
 
+For callers migrating from the original presets, `motion: AvatarMotion.thinking`
+sets the initial state and `AvatarMotion.happy` sets the initial mood. An
+explicit `state` or `mood` takes precedence over its corresponding preset default.
+
 | State | Animation |
 | --- | --- |
 | `idle` | Breathes, blinks, and looks around. Hops when happy. |

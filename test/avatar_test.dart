@@ -7,6 +7,43 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 void main() {
+  testWidgets('legacy presets initialize widgets and controllers',
+      (tester) async {
+    final definition = getAvatarExample('mug')!;
+    final controller = AvatarController(
+      motion: AvatarMotion.happy,
+      state: AvatarState.waiting,
+    );
+    addTearDown(controller.dispose);
+    expect(controller.state, AvatarState.waiting);
+    expect(controller.mood, AvatarMood.happy);
+
+    Widget avatar(AvatarMotion motion, {AvatarController? controller}) =>
+        Center(
+          child: OpenBotAvatar(
+            definition: definition,
+            motion: motion,
+            controller: controller,
+            still: true,
+          ),
+        );
+
+    AvatarPose pose() {
+      final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      return (paint.painter! as AvatarPainter).frame.value.pose;
+    }
+
+    await tester.pumpWidget(avatar(AvatarMotion.thinking));
+    expect(pose().marks, isNotEmpty);
+    await tester
+        .pumpWidget(avatar(AvatarMotion.thinking, controller: controller));
+    expect(pose().marks, isEmpty);
+    expect(pose().arc, greaterThan(0));
+    controller.state = AvatarState.thinking;
+    expect(pose().marks, isNotEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('follows platform reduced motion without a MediaQuery',
       (tester) async {
     final dispatcher = tester.binding.platformDispatcher;
