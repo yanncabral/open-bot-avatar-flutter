@@ -96,7 +96,7 @@ final image = await renderAvatarImage(
 
 Use `renderAvatarSvg(definition: definition, pose: pose)` for a standalone
 vector export in the flat material. SVG output includes the pose's eyes, marks
-and ribbon gradients. Use `renderAvatarImage` to capture fluffy or glass.
+and ribbon gradients. Use `buildAvatarFrame(definition: definition, pose: pose)` to inspect the ordered vector commands or replay them on a Canvas with `frame.paint(canvas)`. Use `renderAvatarImage` to capture fluffy or glass.
 Pass `viewBox: avatarExtent(definition, depth: depth)` to either export to
 include room for wide turns and ribbons. For raster exports, also pass the
 finish as `avatarExtent`'s `material` to include its drawing margin. The default

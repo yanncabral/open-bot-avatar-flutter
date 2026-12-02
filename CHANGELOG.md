@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Expose flat frames as drawable and inspectable vector commands, including fills, gradients, and opacity layers.
+
 - Rasterize a depth-tested fluffy mesh with seeded strands, shell layers, and eye sockets for image exports and stable widget poses.
 - Render fluffy capsules and custom SVG marks with the same mesh in exports and widgets, and cache the widget sprites across animation.
 

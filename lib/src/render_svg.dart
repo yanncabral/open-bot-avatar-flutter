@@ -25,15 +25,71 @@ String renderAvatarSvg({
   double? size,
   Rect? viewBox,
 }) {
-  if (!depth.isFinite || depth < 0 || depth > 14) {
-    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
-  }
   final box = viewBox ?? const Rect.fromLTWH(0, 0, 100, 100);
   if (box.isEmpty || !box.isFinite)
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
-  final clock = time.isFinite ? time : 0.0;
   final sink = _SvgCanvas();
+  _paintFlatFrame(sink, definition, pose, state, mood, view, stateAge, lookAt,
+      gazeWeight, color, eyeColor, depth, time, reducedMotion);
+  return sink.finish(label ?? definition.name, size, box);
+}
+
+/// Captures a flat avatar as ordered drawing commands in its 100 × 100
+/// coordinate space. Custom renderers can replay or inspect this frame.
+AvatarVectorFrame buildAvatarFrame({
+  required AvatarDefinition definition,
+  AvatarPose? pose,
+  AvatarBehavior state = AvatarState.idle,
+  AvatarMood mood = AvatarMood.neutral,
+  AvatarView? view,
+  double? stateAge,
+  Offset? lookAt,
+  double gazeWeight = 1,
+  Color color = const Color(0xffff6a1a),
+  Color eyeColor = const Color(0xff151515),
+  double depth = 6,
+  double time = 0,
+  bool reducedMotion = false,
+}) {
+  final commands = <AvatarDrawCommand>[];
+  _paintFlatFrame(
+      _SvgCanvas(commands),
+      definition,
+      pose,
+      state,
+      mood,
+      view,
+      stateAge,
+      lookAt,
+      gazeWeight,
+      color,
+      eyeColor,
+      depth,
+      time,
+      reducedMotion);
+  return AvatarVectorFrame._(definition.name, List.unmodifiable(commands));
+}
+
+void _paintFlatFrame(
+    _SvgCanvas sink,
+    AvatarDefinition definition,
+    AvatarPose? pose,
+    AvatarBehavior state,
+    AvatarMood mood,
+    AvatarView? view,
+    double? stateAge,
+    Offset? lookAt,
+    double gazeWeight,
+    Color color,
+    Color eyeColor,
+    double depth,
+    double time,
+    bool reducedMotion) {
+  if (!depth.isFinite || depth < 0 || depth > 14) {
+    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
+  }
+  final clock = time.isFinite ? time : 0.0;
   final frame = ValueNotifier(AvatarFrame(
     pose ??
         computeAvatarPose(
@@ -51,20 +107,119 @@ String renderAvatarSvg({
   ));
   try {
     AvatarPainter(
-      geometry: AvatarGeometry(definition),
-      frame: frame,
-      color: color,
-      eyeColor: eyeColor,
-      depth: depth,
-      material: AvatarMaterial.flat,
-    ).paint(sink, const Size.square(100));
-    return sink.finish(label ?? definition.name, size, box);
+            geometry: AvatarGeometry(definition),
+            frame: frame,
+            color: color,
+            eyeColor: eyeColor,
+            depth: depth,
+            material: AvatarMaterial.flat)
+        .paint(sink, const Size.square(100));
   } finally {
     frame.dispose();
   }
 }
 
-typedef _Affine = ({
+/// An immutable sequence of drawing operations in avatar model coordinates.
+class AvatarVectorFrame {
+  AvatarVectorFrame._(this.name, this.commands);
+
+  final String name;
+  final List<AvatarDrawCommand> commands;
+
+  /// Draws the frame under the canvas's current transform and clip.
+  void paint(Canvas canvas) {
+    for (final command in commands) {
+      command._paint(canvas);
+    }
+  }
+}
+
+/// One operation in a captured frame, in paint order.
+sealed class AvatarDrawCommand {
+  const AvatarDrawCommand();
+
+  void _paint(Canvas canvas);
+}
+
+/// A filled path, with its local transformation and a color or gradient.
+final class AvatarPathCommand extends AvatarDrawCommand {
+  AvatarPathCommand._(Path path, this.transform, {this.color, this.gradient})
+      : _path = Path.from(path);
+
+  final Path _path;
+  Path get path => Path.from(_path);
+  final AvatarAffineTransform transform;
+  final Color? color;
+  final AvatarLinearGradient? gradient;
+
+  @override
+  void _paint(Canvas canvas) {
+    final (:a, :b, :c, :d, :x, :y) = transform;
+    final fill = gradient;
+    final paint = Paint();
+    if (fill == null) {
+      paint.color = color!;
+    } else {
+      paint.shader =
+          ui.Gradient.linear(fill.from, fill.to, fill.colors, fill.stops);
+    }
+    canvas.save();
+    canvas.transform(Float64List.fromList([
+      a,
+      b,
+      0,
+      0,
+      c,
+      d,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      x,
+      y,
+      0,
+      1,
+    ]));
+    canvas.drawPath(_path, paint);
+    canvas.restore();
+  }
+}
+
+/// The linear fill used by a confetti ribbon.
+final class AvatarLinearGradient {
+  AvatarLinearGradient._(this.from, this.to, List<Color> colors)
+      : colors = List.unmodifiable(colors),
+        stops = List.unmodifiable(
+            List.generate(colors.length, (i) => i / (colors.length - 1)));
+
+  final Offset from, to;
+  final List<Color> colors;
+  final List<double> stops;
+}
+
+/// Starts a layer whose accumulated content is composited at [opacity].
+final class AvatarOpacityLayer extends AvatarDrawCommand {
+  const AvatarOpacityLayer._(this.opacity);
+
+  final double opacity;
+
+  @override
+  void _paint(Canvas canvas) => canvas.saveLayer(null,
+      Paint()..color = Color.from(alpha: opacity, red: 1, green: 1, blue: 1));
+}
+
+/// Composites the most recent opacity layer.
+final class AvatarEndLayer extends AvatarDrawCommand {
+  const AvatarEndLayer._();
+
+  @override
+  void _paint(Canvas canvas) => canvas.restore();
+}
+
+/// A two-dimensional transform in canvas matrix order.
+typedef AvatarAffineTransform = ({
   double a,
   double b,
   double c,
@@ -76,12 +231,15 @@ typedef _Affine = ({
 /// Records the affine transforms and filled geometry emitted by the flat
 /// painter. The other Canvas operations are outside this vector export path.
 class _SvgCanvas implements Canvas {
+  _SvgCanvas([this.commands]);
+
+  final List<AvatarDrawCommand>? commands;
   static const _identity = (a: 1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0);
   final _defs = StringBuffer();
   final _draws = StringBuffer();
-  final _saved = <({_Affine matrix, bool layer})>[];
+  final _saved = <({AvatarAffineTransform matrix, bool layer})>[];
   final _paths = Map<Path, String>.identity();
-  _Affine _matrix = _identity;
+  AvatarAffineTransform _matrix = _identity;
   int _gradients = 0;
 
   @override
@@ -90,14 +248,24 @@ class _SvgCanvas implements Canvas {
   @override
   void saveLayer(Rect? bounds, Paint paint) {
     _saved.add((matrix: _matrix, layer: true));
-    _draws.write('<g opacity="${_svgNumber(paint.color.a)}">');
+    if (commands case final commands?) {
+      commands.add(AvatarOpacityLayer._(paint.color.a));
+    } else {
+      _draws.write('<g opacity="${_svgNumber(paint.color.a)}">');
+    }
   }
 
   @override
   void restore() {
     final saved = _saved.removeLast();
     _matrix = saved.matrix;
-    if (saved.layer) _draws.write('</g>');
+    if (saved.layer) {
+      if (commands case final commands?) {
+        commands.add(const AvatarEndLayer._());
+      } else {
+        _draws.write('</g>');
+      }
+    }
   }
 
   @override
@@ -130,14 +298,26 @@ class _SvgCanvas implements Canvas {
   }
 
   @override
-  void drawPath(Path path, Paint paint) =>
+  void drawPath(Path path, Paint paint) {
+    if (commands case final commands?) {
+      if (paint.color.a > 0) {
+        commands.add(AvatarPathCommand._(path, _matrix, color: paint.color));
+      }
+    } else {
       _drawPath(path, _svgColor(paint.color), paint.color.a);
+    }
+  }
 
   @override
   void drawRRect(RRect rect, Paint paint) =>
       drawPath(Path()..addRRect(rect), paint);
 
   void drawGradient(Path path, Offset from, Offset to, List<Color> colors) {
+    if (commands case final commands?) {
+      commands.add(AvatarPathCommand._(path, _matrix,
+          gradient: AvatarLinearGradient._(from, to, colors)));
+      return;
+    }
     final id = '@@g${_gradients++}';
     _defs.write('<linearGradient id="$id" gradientUnits="userSpaceOnUse" '
         'x1="${_svgNumber(from.dx)}" y1="${_svgNumber(from.dy)}" '

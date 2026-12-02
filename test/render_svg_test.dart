@@ -7,6 +7,44 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final definition = getAvatarExample('mug')!;
 
+  test('captured vector frames replay gradients and opacity layers', () async {
+    final pose = computeAvatarPose(
+        avatarId: definition.id, state: AvatarState.working, time: 2.8);
+    const color = Color(0x80ff6a1a);
+    final frame = buildAvatarFrame(
+        definition: definition, pose: pose, color: color, depth: 0);
+    expect(frame.name, definition.name);
+    expect(
+        frame.commands
+            .whereType<AvatarPathCommand>()
+            .any((command) => command.gradient != null),
+        isTrue);
+    expect(frame.commands.whereType<AvatarOpacityLayer>(), isNotEmpty);
+    expect(frame.commands.whereType<AvatarEndLayer>().length,
+        frame.commands.whereType<AvatarOpacityLayer>().length);
+    final firstPath = frame.commands.whereType<AvatarPathCommand>().first;
+    final bounds = firstPath.path.getBounds();
+    firstPath.path.reset();
+    expect(firstPath.path.getBounds(), bounds);
+
+    final recorder = PictureRecorder();
+    frame.paint(Canvas(recorder));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(100, 100);
+    final direct = await renderAvatarImage(
+        definition: definition, pose: pose, size: 100, depth: 0, color: color);
+    addTearDown(picture.dispose);
+    addTearDown(image.dispose);
+    addTearDown(direct.dispose);
+    final captured = (await image.toByteData(format: ImageByteFormat.rawRgba))!
+        .buffer
+        .asUint8List();
+    final raster = (await direct.toByteData(format: ImageByteFormat.rawRgba))!
+        .buffer
+        .asUint8List();
+    expect(captured, orderedEquals(raster));
+  });
+
   test('standalone SVG preserves material color, opacity, size, and label', () {
     final svg = renderAvatarSvg(
       definition: definition,
