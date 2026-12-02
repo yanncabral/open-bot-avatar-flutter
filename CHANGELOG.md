@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Write compact SVG commands for consecutive curves in volume slices.
 - Export capsule marks as rounded SVG arcs instead of sampled polygons.
 - Keep the original ribbon polygon vertices in exported SVG frames.
 - Export eye capsules and morph outlines as curved SVG paths.

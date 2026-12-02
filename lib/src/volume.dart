@@ -1112,9 +1112,12 @@ String svgSliceContours(List<List<Offset>> contours) {
   return svg.toString();
 }
 
+final _sliceDecimalTail = RegExp(r'\.?0+$');
+
 void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
-  String point(Offset p) =>
-      '${p.dx.toStringAsFixed(2)} ${p.dy.toStringAsFixed(2)}';
+  String number(double value) =>
+      value.toStringAsFixed(2).replaceFirst(_sliceDecimalTail, '');
+  String point(Offset p) => '${number(p.dx)} ${number(p.dy)}';
   final n = loop.length;
   final points = [
     for (final p in loop)
@@ -1123,6 +1126,7 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
   final first = (points.last + points.first) / 2;
   path?.moveTo(first.dx, first.dy);
   svg?.write('M${point(first)}');
+  var previousCurve = false;
   for (var i = 0; i < n; i++) {
     final a = loop[(i + n - 1) % n], p = loop[i], b = loop[(i + 1) % n];
     final before = p - a, after = b - p;
@@ -1134,11 +1138,15 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
     if (corner) {
       path?.lineTo(control.dx, control.dy);
       path?.lineTo(end.dx, end.dy);
-      svg?.write('L${point(control)}L${point(end)}');
+      svg?.write('L${point(control)} ${point(end)}');
     } else {
       path?.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
-      svg?.write('Q${point(control)} ${point(end)}');
+      // The next control reflects this one about their shared midpoint.
+      svg?.write(previousCurve
+          ? 'T${point(end)}'
+          : 'Q${point(control)} ${point(end)}');
     }
+    previousCurve = !corner;
   }
   path?.close();
   svg?.write('Z');

@@ -12,6 +12,24 @@ AvatarVolume volume(String id, [double depth = 6]) {
 }
 
 void main() {
+  test('compact SVG slice curves retain the Canvas contour geometry', () {
+    final controller = volume('controller');
+    for (final stack in [controller.depthSlices, controller.horizontalSlices]) {
+      final slice = stack.firstWhere((slice) =>
+          slice.contours != null &&
+          svgSliceContours(slice.contours!).contains('T'));
+      final source = svgSliceContours(slice.contours!);
+      final actual = parseAvatarPath(source, centered: true).computeMetrics();
+      final expected = slice.outline.computeMetrics();
+      final lengths = actual.map((path) => path.length).toList();
+      final reference = expected.map((path) => path.length).toList();
+      expect(lengths, hasLength(reference.length));
+      for (final (i, length) in lengths.indexed) {
+        expect(length, closeTo(reference[i], .001));
+      }
+    }
+  });
+
   test('split eyes use the first part when neither part hosts both', () {
     const left = 'M15 30H45V70H15Z';
     const right = 'M55 30H85V70H55Z';
