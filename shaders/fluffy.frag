@@ -260,8 +260,10 @@ void main() {
   float start = radius - span, stop = radius + span;
   vec4 acc = vec4(0.);
   for (int pass = 0; pass < 5; pass++) {
-    // Only individually sampled fibers can extend past the outer pile shell.
-    float layer = pass == 0 ? 1.18 : (4. - float(pass)) / 3.;
+    // Sample the longer strands between the middle pile layers. At the
+    // outermost layer the reference rise curve cannot reach the sample.
+    bool fiberOnly = pass == 2;
+    float layer = pass < 2 ? (3. - float(pass)) / 3. : fiberOnly ? 1.60 / 3.05 : (4. - float(pass)) / 3.;
     float t = surfaceHit(ro, rd, start, stop, 3.05 * layer);
     if (t < 0.) continue;
     start = max(start, t - .14);
@@ -288,7 +290,7 @@ void main() {
     vec2 fibers = socket > .1 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec2(0.);
     // Farther strands occupy less area than the shorter backing fibers.
     if (pass < 4) {
-      float pile = pass == 0 ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
+      float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
         * (.54 + .27 * layer);
       alpha = (pile + (1. - pile) * fibers.x * .72) * smoothstep(.1, 1.2, socket);
     }
