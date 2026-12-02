@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'definition.dart';
 import 'surface_renderer.dart';
 import 'motion.dart';
+import 'ribbons.dart';
 import 'volume.dart';
 
 /// Surface finish for the silhouette and state marks.
@@ -30,6 +32,20 @@ class AvatarGeometry {
   late final double eyeScale;
   double? _depth;
   AvatarVolume? _volume;
+  RibbonRim? _rim;
+  Color? _ribbonColor;
+  List<List<Color>>? _ribbonPalette;
+
+  List<RibbonPiece> ribbons(AvatarPose pose, Rect bounds) =>
+      (_rim ??= RibbonRim(path, bounds, seed)).pieces(pose);
+
+  List<List<Color>> colorsForRibbons(Color color) {
+    if (_ribbonColor != color) {
+      _ribbonPalette = ribbonPalette(color, seed);
+      _ribbonColor = color;
+    }
+    return _ribbonPalette!;
+  }
 
   AvatarVolume volume(double depth) {
     if (_depth != depth) {
@@ -104,12 +120,16 @@ class AvatarPainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
     canvas.scale(side / 100);
+    final ribbons = !current.still && pose.ribbons > .01
+        ? geometry.ribbons(pose, bounds)
+        : const <RibbonPiece>[];
+    _ribbons(canvas, ribbons, front: false);
+    canvas.save();
     canvas.translate(0, pose.lift);
     _about(canvas, Offset(bounds.center.dx, bounds.bottom), () {
       canvas.rotate(pose.roll * math.pi / 180);
       canvas.scale(pose.sx, pose.sy);
     });
-    _ribbons(canvas, project, pose, front: false);
     if (bodyScale > .001) {
       canvas.save();
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
@@ -130,11 +150,8 @@ class AvatarPainter extends CustomPainter {
       }
       canvas.restore();
     }
-    _ribbons(canvas, project, pose, front: true);
     canvas.restore();
-    canvas.save();
-    canvas.translate((size.width - side) / 2, (size.height - side) / 2);
-    canvas.scale(side / 100);
+    _ribbons(canvas, ribbons, front: true);
     _marks(canvas, current, pixelSize);
     canvas.restore();
   }
@@ -271,39 +288,26 @@ class AvatarPainter extends CustomPainter {
     });
   }
 
-  void _ribbons(Canvas canvas, _Projection project, AvatarPose pose,
+  void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
       {required bool front}) {
-    final strength = unit(pose.ribbons);
-    if (strength <= 0) return;
-    final bounds = geometry.bounds;
-    final radius = math.min(48.0, bounds.longestSide * .61);
-    final center = bounds.center;
-    for (var band = 0; band < 3; band++) {
-      final tilt = (band - 1) * (.19 + .64 * pose.cage);
-      final sweep = pose.sweep * (1 - band * .13) + band * 1.7;
-      final span = (.9 + pose.cage * 1.2) * smooth(strength);
-      Offset? previous;
-      for (var i = 0; i <= 32; i++) {
-        final f = i / 32;
-        final angle = sweep - f * span;
-        final x = math.cos(angle) * radius;
-        final y = Offset(x * math.cos(tilt), x * math.sin(tilt)) + center;
-        final z = math.sin(angle) * radius * .74;
-        final point = project.point(y, z);
-        final visible = (project.distance(y, z) >= 0) == front;
-        if (previous != null && visible) {
-          final taper = math.sin(math.pi * f);
-          canvas.drawLine(
-              previous,
-              point,
-              Paint()
-                ..color = _tone(color, 1.25 + band * .13)
-                    .withValues(alpha: color.a * strength * (.62 + .35 * taper))
-                ..strokeWidth = (.4 + 2.65 * taper) * strength
-                ..strokeCap = StrokeCap.round);
-        }
-        previous = visible ? point : null;
+    if (pieces.isEmpty) return;
+    final palette = geometry.colorsForRibbons(color);
+    for (final piece in pieces) {
+      if (piece.front != front) continue;
+      final run = palette[piece.lane];
+      Color colorAt(double t) {
+        final x = t * (run.length - 1);
+        final i = math.min(x.floor(), run.length - 2);
+        return Color.lerp(run[i], run[i + 1], x - i)!;
       }
+
+      final middle = colorAt((piece.from + piece.to) / 2);
+      final paint = Paint()..color = middle;
+      if ((piece.end - piece.start).distance > .01) {
+        paint.shader = ui.Gradient.linear(piece.start, piece.end,
+            [colorAt(piece.from), middle, colorAt(piece.to)], [0, .5, 1]);
+      }
+      canvas.drawPath(Path()..addPolygon(piece.points, true), paint);
     }
   }
 
@@ -325,15 +329,6 @@ void _about(Canvas canvas, Offset center, void Function() transform) {
   canvas.translate(-center.dx, -center.dy);
 }
 
-Color _tone(Color color, double value) {
-  double channel(double c) =>
-      value <= 1 ? c * value : c + (1 - c) * (value - 1);
-  return color.withValues(
-      red: unit(channel(color.r)),
-      green: unit(channel(color.g)),
-      blue: unit(channel(color.b)));
-}
-
 class _Projection {
   _Projection(AvatarPose pose, this.center)
       : cy = math.cos(pose.yaw),
@@ -343,15 +338,12 @@ class _Projection {
   final Offset center;
   final double cy, sy, cp, sp;
 
-  bool get front => cy * cp > 0;
   Offset point(Offset p, double z) => Offset(
       center.dx + cy * (p.dx - center.dx) + sy * z,
       center.dy +
           sy * sp * (p.dx - center.dx) +
           cp * (p.dy - center.dy) -
           cy * sp * z);
-  double distance(Offset p, double z) =>
-      sp * (p.dy - center.dy) + cp * (z * cy - sy * (p.dx - center.dx));
   double normalDepth(Offset normal) => normal.dy * sp - normal.dx * sy * cp;
 
   Float64List sideMatrix(double x) {
