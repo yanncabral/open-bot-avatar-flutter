@@ -26,8 +26,9 @@ class AvatarDefinition {
       required this.path,
       required this.eyes});
 
-  factory AvatarDefinition.fromJson(Object? json) {
-    final result = validateAvatar(json);
+  factory AvatarDefinition.fromJson(Object? json,
+      {bool normalizePath = false}) {
+    final result = validateAvatar(json, normalizePath: normalizePath);
     return result.value ?? (throw FormatException(result.errors.join('\n')));
   }
 
@@ -53,7 +54,8 @@ class AvatarValidation {
   bool get ok => value != null;
 }
 
-AvatarValidation validateAvatar(Object? input) {
+/// Checks a definition and optionally returns its path in canonical SVG form.
+AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
   final Object? json;
   try {
     json = input is String ? jsonDecode(input) : input;
@@ -125,6 +127,11 @@ AvatarValidation validateAvatar(Object? input) {
   if (data != null) {
     try {
       final polygons = <List<Offset>>[];
+      if (normalizePath) {
+        final canonical = StringBuffer();
+        parseAvatarPath(data, canonical: canonical);
+        data = canonical.toString();
+      }
       parseAvatarPath(data, polygons: polygons);
       _validateOutline(
           polygons.where((polygon) => polygon.length >= 3).toList(),

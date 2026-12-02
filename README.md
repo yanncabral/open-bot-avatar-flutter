@@ -41,7 +41,7 @@ On the web, `fluffy` can rasterize the body and mark meshes with WebGL2 when the
 
 ## Importing definitions
 
-`AvatarDefinition.fromJson` accepts JSON text or a decoded map. For user-provided JSON, use `validateAvatar(input)` to get the parsed value or validation errors. The seven starter definitions and the upstream gallery ship as `avatarExamples` and `avatarGallery`.
+`AvatarDefinition.fromJson` accepts JSON text or a decoded map. For user-provided JSON, use `validateAvatar(input)` to get the parsed value or validation errors. Both accept `normalizePath: true` to return the same absolute SVG path format as the reference validator. The seven starter definitions and the upstream gallery ship as `avatarExamples` and `avatarGallery`.
 
 ## Interaction and accessibility
 

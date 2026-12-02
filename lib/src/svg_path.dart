@@ -18,7 +18,9 @@ final _pathToken = RegExp(
 /// Reads the v1 SVG subset into a nonzero-fill Flutter path. Open contours are
 /// closed implicitly, as they are in the upstream definition renderer.
 Path parseAvatarPath(String data,
-    {bool centered = false, List<List<Offset>>? polygons}) {
+    {bool centered = false,
+    List<List<Offset>>? polygons,
+    StringBuffer? canonical}) {
   if (data.length > 6000) {
     throw const FormatException(
         'An avatar path can have at most 6000 characters.');
@@ -83,6 +85,7 @@ Path parseAvatarPath(String data,
       }
       countSegment();
       path.close();
+      canonical?.write('Z');
       current = start;
       cubicControl = quadraticControl = null;
       open = false;
@@ -112,6 +115,7 @@ Path parseAvatarPath(String data,
         if (open) {
           countSegment();
           path.close();
+          canonical?.write('Z');
         }
         if (++subpaths > 16) {
           throw const FormatException(
@@ -119,24 +123,28 @@ Path parseAvatarPath(String data,
         }
         current = start = point(0);
         path.moveTo(current.dx, current.dy);
+        canonical?.write('M${_pathPoint(current)}');
         if (polygons != null) polygons.add(polygon = [current]);
         open = true;
         command = command == 'M' ? 'L' : 'l';
       case 'L':
         current = point(0);
         path.lineTo(current.dx, current.dy);
+        canonical?.write('L${_pathPoint(current)}');
         polygon?.add(current);
       case 'H':
         final x = origin.dx + args[0];
         check(x);
         current = Offset(x, current.dy);
         path.lineTo(current.dx, current.dy);
+        canonical?.write('L${_pathPoint(current)}');
         polygon?.add(current);
       case 'V':
         final y = origin.dy + args[0];
         check(y);
         current = Offset(current.dx, y);
         path.lineTo(current.dx, current.dy);
+        canonical?.write('L${_pathPoint(current)}');
         polygon?.add(current);
       case 'C':
       case 'S':
@@ -163,6 +171,8 @@ Path parseAvatarPath(String data,
         }
         path.cubicTo(control.dx, control.dy, nextCubic.dx, nextCubic.dy,
             current.dx, current.dy);
+        canonical?.write(
+            'C${_pathPoint(control)} ${_pathPoint(nextCubic)} ${_pathPoint(current)}');
       case 'Q':
       case 'T':
         final control = upper == 'Q'
@@ -183,6 +193,7 @@ Path parseAvatarPath(String data,
           }
         }
         path.quadraticBezierTo(control.dx, control.dy, current.dx, current.dy);
+        canonical?.write('Q${_pathPoint(control)} ${_pathPoint(current)}');
       case 'A':
         final [rx, ry, rotation, large, sweep, _, _] = args;
         if (rx < 0 || ry < 0) {
@@ -198,12 +209,32 @@ Path parseAvatarPath(String data,
         _appendArc(path, polygon, current, end, rx, ry, rotation, large == 1,
             sweep == 1);
         current = end;
+        canonical?.write(
+            'A${_pathNumber(rx)} ${_pathNumber(ry)} ${_pathNumber(rotation)} '
+            '${large.toInt()} ${sweep.toInt()} ${_pathPoint(end)}');
     }
     cubicControl = nextCubic;
     quadraticControl = nextQuadratic;
   }
-  if (open) path.close();
+  if (open) {
+    path.close();
+    canonical?.write('Z');
+  }
   return path;
+}
+
+String _pathPoint(Offset point) =>
+    '${_pathNumber(point.dx)} ${_pathNumber(point.dy)}';
+
+String _pathNumber(double value) {
+  final scaled = value * 100;
+  if (!scaled.isFinite) {
+    throw const FormatException('Path number cannot be normalized.');
+  }
+  final rounded = (scaled + .5).floorToDouble() / 100;
+  if (rounded == 0) return '0';
+  if (rounded.abs() >= 1e21) return rounded.toString();
+  return rounded.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 }
 
 void _appendArc(Path path, List<Offset>? polygon, Offset a, Offset b, double rx,

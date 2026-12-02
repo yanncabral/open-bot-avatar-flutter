@@ -3,6 +3,23 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
 
 void main() {
+  test('optional JSON normalization follows the reference path syntax', () {
+    final input = {
+      'version': 1,
+      'id': 'rounded',
+      'name': ' Rounded ',
+      'body': {'path': 'm20.004 20 h40 q10 0 10 10 t0 20 v20 h-50'},
+      'eyes': {'x': 45, 'y': 45, 'spacing': 15, 'scale': 1},
+    };
+    final normalized = AvatarDefinition.fromJson(input, normalizePath: true);
+    expect(normalized.name, 'Rounded');
+    expect(
+        normalized.path, 'M20 20L60 20Q70 20 70 30Q70 40 70 50L70 70L20 70Z');
+    expect(validateAvatar(normalized.toJson(), normalizePath: true).value?.path,
+        normalized.path);
+    expect(validateAvatar(input).value?.path, (input['body'] as Map)['path']);
+  });
+
   test('JSON fill sampling uses the reference boundary at 600 units', () {
     AvatarValidation rectangle(double left) => validateAvatar({
           'version': 1,
