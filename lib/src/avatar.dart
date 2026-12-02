@@ -432,6 +432,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     bool fluffy
   })? _surfaceRequest;
   int _surfaceGeneration = 0;
+  bool _surfaceRequested = false;
   double _devicePixelRatio = 1;
   final _animator = AvatarAnimator();
   bool _reduce = false;
@@ -498,28 +499,37 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final pixelsPerUnit = logicalSize * _devicePixelRatio / 100;
     final resized = pixelsPerUnit != _surfacePixelsPerUnit;
     _surfacePixelsPerUnit = pixelsPerUnit;
-    final request = widget.customMaterial == null &&
-            widget.material != AvatarMaterial.flat &&
-            _depth > 0
-        ? (
-            geometry: _geometry,
-            depth: _depth,
-            highQuality: widget.material == AvatarMaterial.glass &&
-                logicalSize * _devicePixelRatio >= 140,
-            fluffy: widget.material == AvatarMaterial.fluffy
-          )
-        : null;
+    final request =
+        widget.customMaterial == null && widget.material != AvatarMaterial.flat
+            ? (
+                geometry: _geometry,
+                depth: _depth,
+                highQuality: widget.material == AvatarMaterial.glass &&
+                    _depth > 0 &&
+                    logicalSize * _devicePixelRatio >= 140,
+                fluffy: widget.material == AvatarMaterial.fluffy
+              )
+            : null;
     if (request == _surfaceRequest) {
       if (resized) _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
       return;
     }
     _surfaceRequest = request;
-    final generation = ++_surfaceGeneration;
+    _surfaceGeneration++;
+    _surfaceRequested = false;
     _clearMarkSurfaces();
     _surface?.dispose();
     _surface = null;
     if (request == null) return;
     _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
+    if (request.depth > 0) _loadSurface();
+  }
+
+  void _loadSurface() {
+    final request = _surfaceRequest;
+    if (request == null || _surfaceRequested) return;
+    _surfaceRequested = true;
+    final generation = _surfaceGeneration;
     SurfaceRenderer.load(request.geometry.volume(request.depth),
             highQuality: request.highQuality, fluffy: request.fluffy)
         .then((renderer) {
@@ -618,6 +628,17 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final request = _surfaceRequest;
     final generation = _surfaceGeneration;
     if (request == null) return;
+    // At zero depth, only capsules using the shader need this renderer.
+    if (request.depth == 0 &&
+        marks.any((entry) {
+          final capsule = entry.part.capsule;
+          return capsule != null &&
+              capsule.isFinite &&
+              !capsule.isEmpty &&
+              (!request.fluffy || capsule.height / capsule.width > 32);
+        })) {
+      _loadSurface();
+    }
     if (request.fluffy) {
       _prepareFluffyMarks(marks);
       return;
@@ -770,6 +791,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           _markSurfaces[key] = fallback;
         } else {
           fallback?.dispose();
+          if (key is Rect) _loadSurface();
           return;
         }
         final value = _frame.value;

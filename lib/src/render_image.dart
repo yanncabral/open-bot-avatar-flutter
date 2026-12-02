@@ -77,7 +77,7 @@ Future<Image> renderAvatarImage({
   try {
     if (customMaterial == null &&
         material != AvatarMaterial.flat &&
-        depth > 0) {
+        (depth > 0 || marks.isNotEmpty)) {
       final fluffy = material == AvatarMaterial.fluffy;
       final highQuality = logicalSize >= 140;
       Future<SurfaceRenderer?> prepare(
@@ -90,9 +90,12 @@ Future<Image> renderAvatarImage({
         }
       }
 
-      if (!fluffy) {
-        surface = await prepare(volume, highQuality);
-      } else if (AvatarPainter.scaleForBody(current.pose) > .001) {
+      if (!fluffy &&
+          (depth > 0 || marks.any((entry) => entry.part.capsule != null))) {
+        surface = await prepare(volume, depth > 0 && highQuality);
+      } else if (fluffy &&
+          depth > 0 &&
+          AvatarPainter.scaleForBody(current.pose) > .001) {
         try {
           bodyImage = await renderFluffyBody(
               geometry, volume, current.pose, color, eyeColor, scale);
@@ -101,7 +104,7 @@ Future<Image> renderAvatarImage({
           surface = await prepare(volume, highQuality);
         }
       }
-      if (surface != null || fluffy) {
+      if (surface != null || fluffy || depth == 0) {
         final outlines = <String, Path>{};
         final capsules = <Rect>{};
         for (final (:part, :growth) in marks) {
@@ -113,7 +116,7 @@ Future<Image> renderAvatarImage({
               !capsule.isEmpty &&
               capsule.isFinite) {
             if (capsule.height / capsule.width > 32) {
-              surface ??= await prepare(volume, highQuality);
+              surface ??= await prepare(volume, depth > 0 && highQuality);
               continue;
             }
             capsules.add(capsule);
@@ -129,7 +132,7 @@ Future<Image> renderAvatarImage({
             markImages[capsule] =
                 await renderFluffyCapsule(capsule, color, scale);
           } on Exception {
-            surface ??= await prepare(volume, highQuality);
+            surface ??= await prepare(volume, depth > 0 && highQuality);
           }
         }
         for (final MapEntry(key: svg, value: path) in outlines.entries) {
@@ -199,8 +202,11 @@ Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
   try {
     final bounds = Size.square(size);
     if (painter.depth == 0 &&
-        (painter.customMaterial == null ||
-            painter.frame.value.placedMarks!.isEmpty)) {
+        (painter.frame.value.placedMarks!.isEmpty ||
+            (painter.customMaterial == null &&
+                painter.surface == null &&
+                painter.markImages.isEmpty &&
+                painter.markSurfaces.isEmpty))) {
       painter.paintVector(canvas, bounds);
     } else {
       painter.paint(canvas, bounds);

@@ -303,7 +303,7 @@ class AvatarPainter extends CustomPainter {
     if (bodyScale > .001) {
       canvas.save();
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
-      final renderedSurface = surface;
+      final renderedSurface = depth > 0 ? surface : null;
       final image = liveBodyImage?.call() ?? bodyImage;
       final finish = customMaterial;
       final customImage = finish != null && depth > 0 && canvas is! _SvgCanvas

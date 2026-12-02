@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Keep fluffy and glass finishes on state marks when the avatar body has zero depth.
 - Add experimental custom raster materials for avatar bodies and state marks.
 
 ## 0.3.0

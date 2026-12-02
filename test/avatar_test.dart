@@ -595,7 +595,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('fluffy widget caches the material images for state marks',
+  testWidgets('fluffy widget caches zero-depth state mark images',
       (tester) async {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -622,6 +622,7 @@ void main() {
           child: OpenBotAvatar(
         definition: getAvatarExample('mug')!,
         material: AvatarMaterial.fluffy,
+        depth: 0,
         controller: controller,
         still: true,
         size: 64,
@@ -661,17 +662,22 @@ void main() {
     });
   });
 
-  testWidgets('glass marks follow pixel density in both directions',
+  testWidgets('zero-depth glass marks follow pixel density in both directions',
       (tester) async {
     const outline = 'M-30 -30H30V30H-30Z';
     final mark = AvatarMarkDefinition(
       id: 'square',
-      builder: (_) => [AvatarMarkPart.svg(outline)],
+      builder: (_) => [
+        AvatarMarkPart.svg(outline),
+        AvatarMarkPart.capsule(width: 10, height: 15),
+      ],
     );
     final state = AvatarStateDefinition(
       id: 'glass-mark',
       builder: (context) => context.base..showMark(mark),
     );
+    final controller = AvatarController();
+    addTearDown(controller.dispose);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.runAsync(() async {
       tester.view.devicePixelRatio = 2;
@@ -679,23 +685,28 @@ void main() {
         child: OpenBotAvatar(
           definition: getAvatarExample('mug')!,
           material: AvatarMaterial.glass,
+          depth: 0,
           size: 64,
-          state: state,
+          controller: controller,
           still: true,
         ),
       ));
-      bool? quality() =>
-          (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
-                  as AvatarPainter)
-              .markSurfaces[outline]
-              ?.highQuality;
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+              as AvatarPainter;
+      expect(painter().surface, isNull);
+      controller.state = state;
+      await tester.pump();
+      bool? quality() => painter().markSurfaces[outline]?.highQuality;
       Future<void> expectQuality(bool expected) async {
         final deadline = DateTime.now().add(const Duration(seconds: 5));
-        while (quality() != expected && DateTime.now().isBefore(deadline)) {
+        while ((quality() != expected || painter().surface == null) &&
+            DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           await tester.pump();
         }
         expect(quality(), expected);
+        expect(painter().surface, isNotNull);
       }
 
       await expectQuality(true);

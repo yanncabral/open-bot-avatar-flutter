@@ -39,7 +39,7 @@ explicit `state` or `mood` takes precedence over its corresponding preset defaul
 | `blocked` | Gives way to a bouncing exclamation mark. |
 | `done` | Spins with ribbons, rests, and repeats in the other direction. |
 
-`AvatarMaterial.flat` draws cross-sections of the inferred volume and places the eyes on the face surface. `fluffy` renders layered 3D pile with directional lighting, hue-preserving dyes, and shaded eye sockets. `glass` uses a Flutter fragment shader over a 3D distance field for tinted refraction, internal reflection and studio lighting. Both shader materials fall back to the flat material at zero depth or when the rendering backend cannot load the shader. Fur and glass can differ visually from the upstream WebGL renderer.
+`AvatarMaterial.flat` draws cross-sections of the inferred volume and places the eyes on the face surface. `fluffy` renders layered 3D pile with directional lighting, hue-preserving dyes, and shaded eye sockets. `glass` uses a Flutter fragment shader over a 3D distance field for tinted refraction, internal reflection and studio lighting. The body uses the flat finish at zero depth. State marks have their own volume and can still use either finish. Shapes fall back to flat if their material cannot render. Fur and glass can differ visually from the upstream WebGL renderer.
 
 On the web, `fluffy` can rasterize the body and mark meshes with WebGL2 when the browser supports it. It falls back to the Dart rasterizer when WebGL2 is unavailable. The widget composites the resulting frame in Flutter.
 

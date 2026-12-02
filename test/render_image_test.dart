@@ -274,7 +274,9 @@ void main() {
     expect(alpha(32, 46), inInclusiveRange(30, 245));
   });
 
-  test('fluffy export coats both capsule and SVG marks', () async {
+  test(
+      'built-in materials shade capsule and SVG marks independently of body depth',
+      () async {
     final mark = AvatarMarkDefinition(
         id: 'paired',
         builder: (_) => [
@@ -288,23 +290,29 @@ void main() {
       builder: (context) => context.base..showMark(mark),
     );
     final definition = getAvatarExample('mug')!;
-    Future<ByteData> capture(AvatarMaterial material) async {
+    Future<ByteData> capture(AvatarMaterial material, double depth) async {
       final image = await renderAvatarImage(
           definition: definition,
           state: state,
           material: material,
+          depth: depth,
           reducedMotion: true);
       addTearDown(image.dispose);
       return (await image.toByteData(format: ImageByteFormat.rawRgba))!;
     }
 
-    final flat = await capture(AvatarMaterial.flat);
-    final fluffy = await capture(AvatarMaterial.fluffy);
-    final y = 53;
-    for (final x in [35, 65]) {
-      final i = (y * 100 + x) * 4;
-      expect(fluffy.getUint8(i + 3), 255);
-      expect(fluffy.getUint32(i), isNot(flat.getUint32(i)));
+    final flat = await capture(AvatarMaterial.flat, 0);
+    for (final material in [AvatarMaterial.fluffy, AvatarMaterial.glass]) {
+      final planar = await capture(material, 0);
+      final thick = await capture(material, 6);
+      expect(planar.buffer.asUint8List(), thick.buffer.asUint8List(),
+          reason: material.name);
+      for (final x in [35, 65]) {
+        final i = (53 * 100 + x) * 4;
+        expect(planar.getUint8(i + 3), greaterThan(30), reason: material.name);
+        expect(planar.getUint32(i), isNot(flat.getUint32(i)),
+            reason: material.name);
+      }
     }
   });
 
