@@ -23,7 +23,7 @@ void main() {
             const Radius.circular(2.9),
           )),
     ];
-    Future<({List<int> coat, List<int> face, int corner})> sample(
+    Future<({List<int> coat, List<int> face, int corner, int fringe})> sample(
         double yawCos, double yawSin) async {
       final recorder = PictureRecorder();
       final canvas = Canvas(recorder)..scale(.8);
@@ -45,7 +45,17 @@ void main() {
               for (var channel = 0; channel < 4; channel++)
                 data.getUint8((80 * y + x) * 4 + channel),
             ];
-        return (coat: rgba(34, 39), face: rgba(27, 39), corner: rgba(1, 1)[3]);
+        var fringe = 0;
+        for (var i = 3; i < data.lengthInBytes; i += 4) {
+          final alpha = data.getUint8(i);
+          if (alpha >= 64 && alpha < 224) fringe++;
+        }
+        return (
+          coat: rgba(34, 39),
+          face: rgba(27, 39),
+          corner: rgba(1, 1)[3],
+          fringe: fringe
+        );
       } finally {
         image.dispose();
         picture.dispose();
@@ -56,6 +66,7 @@ void main() {
     final side = await sample(0, 1);
     final back = await sample(-1, 0);
     expect(front.corner, 0);
+    expect(front.fringe, greaterThan(100));
     expect(front.coat[3], 255);
     expect(front.coat[0], greaterThan(120));
     expect(front.face[0], lessThan(100));

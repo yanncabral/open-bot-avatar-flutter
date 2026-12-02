@@ -99,7 +99,9 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   diffuseLevel *= (1. - .39 * crease) * (1. - .36 * contact);
   float fill = .925 + .075 * smoothstep(.22, .81, height);
   float backing = diffuseLevel * fill;
-  float exposure = backing * backing * (.72 + .39 * wrap) + 1.45 * fiberLight * fill;
+  // The packed undercoat shades the roots while raised fibers catch the light.
+  float exposure = max(.02, backing * backing * (.72 + .39 * wrap)
+    + 1.20 * fiberLight * fill - mix(.15, .015, height));
   vec3 base = dye(exposure, diffuseLevel, fiberLight, fill);
   if (layer <= 0. && socket < .55) {
     vec2 curve = local.xy * .94;
@@ -134,7 +136,7 @@ void main() {
   vec4 acc = vec4(0.);
   for (int pass = 0; pass < 4; pass++) {
     float layer = (3. - float(pass)) / 3.;
-    float t = surfaceHit(ro, rd, start, stop, 1.8 * layer);
+    float t = surfaceHit(ro, rd, start, stop, 3.05 * layer);
     if (t < 0.) continue;
     start = max(start, t - .14);
     vec3 p = ro + rd * t;
@@ -145,14 +147,18 @@ void main() {
     float angle = .22 + .94 * (view * n).x + wave;
     vec3 sweep = inv * vec3(sin(angle),cos(angle),.18);
     vec3 lean = sweep - n * dot(n,sweep);
-    vec3 root = p - layer * (1.8 * n + 1.05 * lean);
-    float locks = .5 * roots(root * 1.5) + .25 * roots(root * 1.5 + .42 * lean)
-      + .25 * roots(root * 1.5 - .42 * lean);
+    vec3 root = p - layer * (3.05 * n + 1.05 * lean);
+    vec3 comb = normalize(lean + vec3(.0001, .0002, .0003));
+    // Stretch the fine grain along the comb direction while keeping the
+    // underlying locks attached to the solid as it turns.
+    vec3 grain = (root - comb * dot(root, comb) * .54) * 2.4;
+    float locks = .60 * roots(root * 1.28) + .26 * roots(grain)
+      + .14 * roots(grain + .45 * comb);
     float height = clamp(.5 + 1.65 * (locks - .5) + .16 * (roots(root * .62) - .5), 0., 1.);
     float alpha = 1.;
     if (pass < 3) {
-      alpha = smoothstep(.15 + .62 * layer, .28 + .62 * layer, height)
-        * smoothstep(.1, 1.2, socket) * (.36 + .35 * layer);
+      alpha = smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
+        * smoothstep(.1, 1.2, socket) * (.54 + .27 * layer);
     }
     if (alpha < .001) continue;
     vec3 shade = coat(p,n,view,layer,height,socket,local);
