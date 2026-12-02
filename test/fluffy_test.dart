@@ -156,6 +156,9 @@ void main() {
     expect(refined.bodyIndices.length, lessThan(refined.indices.length * 16));
     expect(refined.bodyIndices.any((index) => index >= refined.coarseVertices),
         isTrue);
+    final refinedFull = FluffyMesh.bake(volume, eyeScale: 1);
+    expect(refinedFull.vertices.length, greaterThan(mesh.vertices.length));
+    expect(FluffyMesh.bake(volume).vertices, orderedEquals(mesh.vertices));
 
     var outward = 0, inward = 0;
     for (var i = 0; i < mesh.indices.length; i += 3) {

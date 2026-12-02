@@ -234,14 +234,18 @@ class FluffyMesh {
       :indices,
       :roots
     ) = source;
-    final (surface, coarse) = cell > step
+    final merged = cell > step;
+    final (surface, coarse) = merged
         ? _merge(vertices, indices, field, origin, z0, step, nx, ny, nz, cell)
-        : (Float32List.fromList(vertices), Uint32List.fromList(indices));
+        : (vertices, Uint32List.fromList(indices));
     final count = surface.length ~/ 6;
     if (eyeScale == null || eyes.isEmpty) {
-      return FluffyMesh._(surface, coarse, coarse, count, roots);
+      return FluffyMesh._(
+          Float32List.fromList(surface), coarse, coarse, count, roots);
     }
-    final refinedVertices = surface.toList(growable: true);
+    // Keep the same precision as the base surface until every midpoint is
+    // computed. Copy the original vertices so other mesh variants can use them.
+    final refinedVertices = merged ? surface : List<double>.of(surface);
     final refined =
         _refineSockets(refinedVertices, coarse, eyes, eyeScale, cell, step);
     return FluffyMesh._(
@@ -292,7 +296,7 @@ class FluffyMesh {
     return Uint32List.fromList(refined);
   }
 
-  static (Float32List, Uint32List) _merge(
+  static (List<double>, Uint32List) _merge(
       List<double> vertices,
       List<int> indices,
       Float32List field,
@@ -346,7 +350,7 @@ class FluffyMesh {
     }
 
     final total = sums.length ~/ 7;
-    final merged = Float32List(total * 6);
+    final merged = <double>[];
     final half = step / 2;
     for (var id = 0; id < total; id++) {
       final o = id * 7, n = sums[id * 7 + 6];
@@ -365,7 +369,7 @@ class FluffyMesh {
         y += dy * out;
         z += dz * out;
       }
-      merged.setRange(id * 6, id * 6 + 6, [x, y, z, dx, dy, dz]);
+      merged.addAll([x, y, z, dx, dy, dz]);
     }
 
     final seen = <(int, int, int)>{};
