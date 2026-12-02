@@ -166,6 +166,27 @@ void main() {
     expect(RegExp('<use ').allMatches(thinking), hasLength(3));
   });
 
+  test('SVG thinking dots reuse circular arc outlines', () {
+    final svg = renderAvatarSvg(
+      definition: definition,
+      state: AvatarState.thinking,
+      reducedMotion: true,
+    );
+    final paths = {
+      for (final match
+          in RegExp(r'<path id="([^"]+)"[^>]+ d="([^"]+)"').allMatches(svg))
+        match[1]!: match[2]!,
+    };
+    final dots = RegExp(r'<use href="#([^"]+)" fill="#ff6a1a"').allMatches(svg);
+    expect(dots, hasLength(3));
+    for (final dot in dots) {
+      final source = paths[dot[1]]!;
+      expect('A'.allMatches(source), hasLength(4));
+      final bounds = parseAvatarPath(source, centered: true).getBounds();
+      expect(bounds.width, closeTo(bounds.height, .001));
+    }
+  });
+
   test('SVG preserves authored curves for flat bodies and custom marks', () {
     final body = renderAvatarSvg(
       definition: definition,

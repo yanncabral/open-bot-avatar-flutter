@@ -22,22 +22,10 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
   if (arc == 0 && slit == 0) {
     final box = Rect.fromCenter(
         center: Offset(0, (h - open) * .18), width: w, height: open);
-    final radius = math.min(w, open) / 2;
-    if (svg != null) {
-      final r = '$radius $radius 0 0 1';
-      final l = box.left, t = box.top, b = box.bottom, right = box.right;
-      svg.write('M${coordinates(Offset(l + radius, t))}'
-          'L${coordinates(Offset(right - radius, t))}'
-          'A$r ${coordinates(Offset(right, t + radius))}'
-          'L${coordinates(Offset(right, b - radius))}'
-          'A$r ${coordinates(Offset(right - radius, b))}'
-          'L${coordinates(Offset(l + radius, b))}'
-          'A$r ${coordinates(Offset(l, b - radius))}'
-          'L${coordinates(Offset(l, t + radius))}'
-          'A$r ${coordinates(Offset(l + radius, t))}Z');
-    }
-    return Path()
-      ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(radius)));
+    final rect =
+        RRect.fromRectAndRadius(box, Radius.circular(math.min(w, open) / 2));
+    svg?.write(roundedRectSvgPath(rect.shift(svgOrigin)));
+    return Path()..addRRect(rect);
   }
 
   final outline = eyeContour(w, h, open, arc, slit);
@@ -52,6 +40,21 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
   }
   svg?.write('Z');
   return result..close();
+}
+
+/// Writes the four corner arcs using the same scaled radii as Canvas.
+String roundedRectSvgPath(RRect rect) {
+  final r = rect.scaleRadii();
+  final l = r.left, t = r.top, b = r.bottom, right = r.right;
+  return 'M${l + r.tlRadiusX} $t'
+      'L${right - r.trRadiusX} $t'
+      'A${r.trRadiusX} ${r.trRadiusY} 0 0 1 $right ${t + r.trRadiusY}'
+      'L$right ${b - r.brRadiusY}'
+      'A${r.brRadiusX} ${r.brRadiusY} 0 0 1 ${right - r.brRadiusX} $b'
+      'L${l + r.blRadiusX} $b'
+      'A${r.blRadiusX} ${r.blRadiusY} 0 0 1 $l ${b - r.blRadiusY}'
+      'L$l ${t + r.tlRadiusY}'
+      'A${r.tlRadiusX} ${r.tlRadiusY} 0 0 1 ${l + r.tlRadiusX} ${t}Z';
 }
 
 /// Reference eye contour sampled at equal distances in model space.

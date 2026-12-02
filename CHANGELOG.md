@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Export capsule marks as rounded SVG arcs instead of sampled polygons.
 - Keep the original ribbon polygon vertices in exported SVG frames.
 - Export eye capsules and morph outlines as curved SVG paths.
 - Keep authored outer contours and cutouts in central SVG slices of volumetric avatars.

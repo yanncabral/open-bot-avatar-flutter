@@ -331,7 +331,8 @@ class _SvgCanvas implements Canvas {
 
   @override
   void drawRRect(RRect rect, Paint paint) =>
-      drawPath(Path()..addRRect(rect), paint);
+      drawPath(Path()..addRRect(rect), paint,
+          pathData: () => roundedRectSvgPath(rect));
 
   void drawGradient(Path path, Offset from, Offset to, List<Color> colors,
       {required String Function() pathData}) {
