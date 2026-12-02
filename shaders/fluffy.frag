@@ -457,7 +457,9 @@ vec4 traceCoat(vec2 xy) {
     if (alpha < .001) continue;
     float seat = min(1.55, max(0., unseated.z) * .40);
     float pocketDepth = dot(unseated - p, n) / max(.01, seat);
-    vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local, outward,
+    // Root variation lights individual fibers; the brush height comes
+    // from the mipmapped root volume for both fibers and shells.
+    vec3 shade = coat(foot,n,view,layer,height, socket, local, outward,
                       fiberOnly, fibers.yzw / max(.001, fibers.x), pocketDepth);
     samples[pass] = vec4(shade * alpha, alpha);
     depths[pass] = t;
