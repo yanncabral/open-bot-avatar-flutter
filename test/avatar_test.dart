@@ -7,6 +7,28 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 void main() {
+  testWidgets('widget uses the reference half-unit depth steps',
+      (tester) async {
+    Future<void> mount(double depth) => tester.pumpWidget(Center(
+          child: OpenBotAvatar(
+            definition: getAvatarExample('mug')!,
+            depth: depth,
+            still: true,
+            material: AvatarMaterial.glass,
+          ),
+        ));
+    double effectiveDepth() {
+      final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      return (paint.painter! as AvatarPainter).depth;
+    }
+
+    await mount(.24);
+    expect(effectiveDepth(), 0);
+    await mount(.25);
+    expect(effectiveDepth(), .5);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('legacy presets initialize widgets and controllers',
       (tester) async {
     final definition = getAvatarExample('mug')!;

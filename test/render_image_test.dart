@@ -9,6 +9,36 @@ import 'package:open_bot_avatar/src/render_resources.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('fractional depth uses the same half-unit steps in every export',
+      () async {
+    final definition = getAvatarExample('mug')!;
+    for (final (requested, effective) in [(6.24, 6.0), (6.25, 6.5)]) {
+      expect(
+        renderAvatarSvg(definition: definition, depth: requested),
+        renderAvatarSvg(definition: definition, depth: effective),
+      );
+    }
+    final shallowGlass = await renderAvatarImage(
+      definition: definition,
+      material: AvatarMaterial.glass,
+      depth: .24,
+      reducedMotion: true,
+    );
+    addTearDown(shallowGlass.dispose);
+    final flat = await renderAvatarImage(
+      definition: definition,
+      depth: 0,
+      reducedMotion: true,
+    );
+    addTearDown(flat.dispose);
+    expect((await shallowGlass.toByteData())!.buffer.asUint8List(),
+        (await flat.toByteData())!.buffer.asUint8List());
+    expect(
+      avatarExtent(definition, material: AvatarMaterial.glass, depth: .24),
+      avatarExtent(definition, depth: 0),
+    );
+  });
+
   test('flat image export preserves through-holes and the eyes', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('mug')!,

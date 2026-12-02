@@ -17,10 +17,7 @@ String renderAvatarScene({
   required AvatarDefinition definition,
   double depth = 6,
 }) {
-  if (!depth.isFinite || depth < 0 || depth > 14) {
-    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
-  }
-  depth = (depth * 2).round() / 2;
+  depth = avatarRenderDepth(depth);
   final geometry = AvatarGeometry(definition);
   final volume = geometry.volume(depth);
   final bounds = volume.bounds;
@@ -145,10 +142,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
   double time = 0,
   bool reducedMotion = false,
 }) {
-  if (!depth.isFinite || depth < 0 || depth > 14) {
-    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
-  }
-  depth = (depth * 2).round() / 2;
+  depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final resolved = pose ??
       computeAvatarPose(

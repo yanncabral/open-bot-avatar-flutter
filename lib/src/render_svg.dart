@@ -109,9 +109,7 @@ void _paintFlatFrame(
     double depth,
     double time,
     bool reducedMotion) {
-  if (!depth.isFinite || depth < 0 || depth > 14) {
-    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
-  }
+  depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final frame = ValueNotifier(AvatarFrame(
     pose ??

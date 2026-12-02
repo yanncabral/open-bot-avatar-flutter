@@ -130,7 +130,10 @@ class OpenBotAvatar extends StatefulWidget {
   final AvatarBehavior state;
   final AvatarMood mood;
   final AvatarMaterial material;
-  final double size, depth;
+  final double size;
+
+  /// Volume depth in the range 0 to 14, rendered to the nearest half unit.
+  final double depth;
 
   /// Follows mouse or touch input in the same Flutter view in live mode.
   final bool followPointer;
@@ -212,7 +215,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   _CoatKey? _desiredCoat(AvatarPose pose, bool reuse) =>
       widget.material == AvatarMaterial.fluffy &&
               AvatarPainter.scaleForBody(pose) > .001 &&
-              widget.depth > 0 &&
+              _depth > 0 &&
               _surfacePixelsPerUnit.isFinite &&
               _surfacePixelsPerUnit > 0
           ? (
@@ -220,7 +223,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
               eyes: _coatEyes(pose, reuse: reuse),
               style: (
                 geometry: _geometry,
-                depth: widget.depth,
+                depth: _depth,
                 approximateEyes: reuse && widget.eyeColor.a > 0,
                 color: widget.color.withValues(alpha: 1),
                 ink: widget.eyeColor,
@@ -435,6 +438,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   Offset? _sampledPointerTarget;
   bool _pointerLayoutCheckPending = false;
 
+  double get _depth => avatarRenderDepth(widget.depth);
+
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
   AvatarMood get _targetMood => widget.controller?.mood ?? widget.mood;
   bool get _still => _reduce || widget.still;
@@ -487,10 +492,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final pixelsPerUnit = logicalSize * _devicePixelRatio / 100;
     final resized = pixelsPerUnit != _surfacePixelsPerUnit;
     _surfacePixelsPerUnit = pixelsPerUnit;
-    final request = widget.material != AvatarMaterial.flat && widget.depth > 0
+    final request = widget.material != AvatarMaterial.flat && _depth > 0
         ? (
             geometry: _geometry,
-            depth: widget.depth,
+            depth: _depth,
             highQuality: widget.material == AvatarMaterial.glass &&
                 logicalSize * _devicePixelRatio >= 140,
             fluffy: widget.material == AvatarMaterial.fluffy
@@ -575,7 +580,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool _publish() {
     final current = _advance();
     final frame = AvatarFrame(current.pose, widget.still ? 0 : _time, _still);
-    final bounds = _geometry.volume(widget.depth).bounds;
+    final bounds = _geometry.volume(_depth).bounds;
     final marks = frame.layoutMarks(bounds, _geometry.seed);
     _prepareMarkSurfaces(marks);
     _frame.value =
@@ -882,7 +887,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 frame: _frame,
                 color: widget.color,
                 eyeColor: widget.eyeColor,
-                depth: widget.depth,
+                depth: _depth,
                 material: widget.material,
                 surface: _surface,
                 liveBodyImage: widget.material == AvatarMaterial.fluffy

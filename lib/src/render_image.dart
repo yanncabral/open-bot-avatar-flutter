@@ -44,9 +44,7 @@ Future<Image> renderAvatarImage({
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final scale = size / box.longestSide;
   final logicalSize = 100 * scale;
-  if (!depth.isFinite || depth < 0 || depth > 14) {
-    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
-  }
+  depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
   final current = AvatarFrame(
