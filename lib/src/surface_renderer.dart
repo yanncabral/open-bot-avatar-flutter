@@ -80,8 +80,15 @@ class SurfaceRenderer {
   static Future<SurfaceRenderer> load(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) async {
     // Shared engine callbacks must outlive the first caller's async zone.
-    final program = await _programs.putIfAbsent(
+    final pending = _programs.putIfAbsent(
         fluffy, () => Zone.root.run(() => _loadProgram(fluffy)));
+    final FragmentProgram program;
+    try {
+      program = await pending;
+    } catch (_) {
+      if (identical(_programs[fluffy], pending)) _programs.remove(fluffy);
+      rethrow;
+    }
     final fibers = fluffy ? await FiberTexture.image : null;
     final atlas =
         _SurfaceAtlas.acquire((volume, !fluffy && highQuality, fluffy));
