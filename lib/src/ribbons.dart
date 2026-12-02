@@ -16,16 +16,7 @@ typedef RibbonPiece = ({
 double _mix(double a, double b, double t) => a + (b - a) * t;
 
 class RibbonRim {
-  RibbonRim(Path silhouette, this.bounds, this.seed) {
-    _contours = [
-      for (final metric in silhouette.computeMetrics())
-        [
-          for (var i = 0, count = (metric.length * 2).ceil().clamp(3, 1600);
-              i < count;
-              i++)
-            metric.getTangentForOffset(metric.length * i / count)!.position,
-        ],
-    ];
+  RibbonRim(this._contours, this.bounds, this.seed) {
     rolls = [
       for (var i = 0; i < 3; i++)
         .157 + i * math.pi / 3 + (noise(seed, 450 + i) - .5) * .24,
@@ -36,7 +27,7 @@ class RibbonRim {
 
   static const _workLean = [2.4, 4.5, 6.6], _workScale = [.98, 1.0];
   static const _cageLean = [-1.7, 0.0, 1.7], _cageScale = [.99, 1.055];
-  late final List<List<Offset>> _contours;
+  final List<List<Offset>> _contours;
 
   /// The largest ring plus its lane spacing and brush width over poses.
   late final double maxReach = _maxReach();
@@ -81,6 +72,7 @@ class RibbonRim {
         }
 
         for (final contour in contours) {
+          if (contour.length < 3) continue;
           var a = adjust(contour.last);
           for (final point in contour) {
             final b = adjust(point);

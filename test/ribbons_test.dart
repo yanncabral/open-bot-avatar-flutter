@@ -47,9 +47,10 @@ void main() {
     ];
     for (final fixture in fixtures) {
       final avatar = getAvatarExample(fixture.id)!;
-      final outline = parseAvatarPath(avatar.path);
-      final volume = AvatarVolume(outline, avatar.eyes, 0);
-      final rim = RibbonRim(outline, volume.bounds, avatarSeed(avatar.id));
+      final polygons = <List<Offset>>[];
+      final outline = parseAvatarPath(avatar.path, polygons: polygons);
+      final volume = AvatarVolume(outline, avatar.eyes, 0, polygons: polygons);
+      final rim = RibbonRim(polygons, volume.bounds, avatarSeed(avatar.id));
       final pieces = rim.pieces(AvatarPose(
         ribbons: fixture.strength,
         sweep: fixture.sweep,

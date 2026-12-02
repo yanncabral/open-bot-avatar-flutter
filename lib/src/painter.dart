@@ -100,7 +100,7 @@ class AvatarGeometry {
   Color? _ribbonColor;
   List<List<Color>>? _ribbonPalette;
 
-  RibbonRim _rims(Rect bounds) => _rim ??= RibbonRim(path, bounds, seed);
+  RibbonRim _rims(Rect bounds) => _rim ??= RibbonRim(_polygons, bounds, seed);
 
   Rect extent(double depth) {
     final model = volume(depth);
