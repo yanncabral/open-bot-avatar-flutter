@@ -37,7 +37,7 @@ Create the controller in your owning widget's state and call `controller.dispose
 
 `AvatarMaterial.flat` draws cross-sections of the inferred volume and places the eyes on the face surface. `fluffy` renders layered 3D pile with directional lighting, hue-preserving dyes, and shaded eye sockets. `glass` uses a Flutter fragment shader over a 3D distance field for tinted refraction, internal reflection and studio lighting. Both shader materials fall back to the flat material at zero depth or when the rendering backend cannot load the shader. Fur and glass can differ visually from the upstream WebGL renderer.
 
-On the web, `fluffy` can rasterize its body mesh with WebGL2 when the browser supports it. It falls back to the Dart rasterizer when WebGL2 is unavailable. The widget still composites the resulting frame in Flutter.
+On the web, `fluffy` can rasterize the body and mark meshes with WebGL2 when the browser supports it. It falls back to the Dart rasterizer when WebGL2 is unavailable. The widget composites the resulting frame in Flutter.
 
 ## Importing definitions
 

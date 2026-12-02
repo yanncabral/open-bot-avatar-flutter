@@ -28,8 +28,9 @@ Uint8List? renderWebFluffy(
   Color ink,
   int pixels,
   double radius,
-  double density,
-) {
+  double density, {
+  bool trackBodySpeed = true,
+}) {
   if (_unavailable) return null;
   try {
     final renderer = _renderer ??= _WebCoat.create();
@@ -46,7 +47,7 @@ Uint8List? renderWebFluffy(
     final bytes = renderer.render(
         geometry, sockets, fibers, view, color, ink, pixels, radius, density);
     // Software WebGL can be slower than the cooperative Dart rasterizer.
-    _fast = watch.elapsedMicroseconds <= 20000;
+    if (trackBodySpeed) _fast = watch.elapsedMicroseconds <= 20000;
     return bytes;
   } catch (_) {
     _renderer = null;

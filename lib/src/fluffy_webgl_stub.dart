@@ -17,6 +17,7 @@ Uint8List? renderWebFluffy(
   Color ink,
   int pixels,
   double radius,
-  double density,
-) =>
+  double density, {
+  bool trackBodySpeed = true,
+}) =>
     null;

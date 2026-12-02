@@ -188,24 +188,15 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
   final bands = pixels < 160 ? 1 : 4;
   if (kIsWeb) {
     if (isObsolete?.call() == true) throw const _CoatCancelled();
-    if (reuseWorker) {
-      final frame = job.frame;
-      final gpuPixels = renderWebFluffy(
-          job.geometry,
-          job.sockets,
-          job.fibers,
-          frame.view,
-          frame.color,
-          frame.ink,
-          pixels,
-          frame.radius,
-          frame.density);
-      if (gpuPixels != null) {
-        return (
-          image: await decodeRenderPixels(gpuPixels, pixels, pixels),
-          bounds: bounds
-        );
-      }
+    final frame = job.frame;
+    final gpuPixels = renderWebFluffy(job.geometry, job.sockets, job.fibers,
+        frame.view, frame.color, frame.ink, pixels, frame.radius, frame.density,
+        trackBodySpeed: reuseWorker);
+    if (gpuPixels != null) {
+      return (
+        image: await decodeRenderPixels(gpuPixels, pixels, pixels),
+        bounds: bounds
+      );
     }
     // Flutter compute runs on the browser's main isolate. Yield to its event
     // loop between stages while retaining the same visibility buffers.
