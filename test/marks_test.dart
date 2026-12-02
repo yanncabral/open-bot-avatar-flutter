@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart';
 import 'package:open_bot_avatar/src/surface_renderer.dart';
-import 'package:open_bot_avatar/src/volume.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

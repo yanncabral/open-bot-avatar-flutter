@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import 'custom_material.dart';
 import 'definition.dart';
 import 'eyes.dart';
 import 'surface_renderer.dart';
@@ -34,9 +35,11 @@ Rect avatarExtent(
   AvatarDefinition definition, {
   double depth = 6,
   AvatarMaterial material = AvatarMaterial.flat,
+  AvatarCustomMaterial? customMaterial,
 }) {
   depth = avatarRenderDepth(depth);
   final extent = AvatarGeometry(definition).extent(depth);
+  if (customMaterial != null) return extent.inflate(customMaterial.margin);
   // Both reference surface finishes reserve three units around the frame.
   return material == AvatarMaterial.flat || depth == 0
       ? extent
@@ -112,6 +115,7 @@ class AvatarGeometry {
   late final _up = _reach(const Offset(0, -1));
   late final _down = _reach(const Offset(0, 1));
   final _volumes = <double, AvatarVolume>{};
+  final _customMarkVolumes = <String, AvatarVolume?>{};
   RibbonRim? _rim;
   Color? _ribbonColor;
   List<List<Color>>? _ribbonPalette;
@@ -150,6 +154,17 @@ class AvatarGeometry {
             polygons: _polygons, reversedContours: _reversedContours);
     _volumes[depth] = volume;
     if (_volumes.length > 4) _volumes.remove(_volumes.keys.first);
+    return volume;
+  }
+
+  AvatarVolume? customMarkVolume(String svg, Path outline) {
+    final volume = _customMarkVolumes.containsKey(svg)
+        ? _customMarkVolumes.remove(svg)
+        : AvatarVolume.forMark(outline, svg: svg);
+    _customMarkVolumes[svg] = volume;
+    if (_customMarkVolumes.length > 32) {
+      _customMarkVolumes.remove(_customMarkVolumes.keys.first);
+    }
     return volume;
   }
 
@@ -230,6 +245,7 @@ class AvatarPainter extends CustomPainter {
       required this.eyeColor,
       required this.depth,
       required this.material,
+      this.customMaterial,
       this.surface,
       this.bodyImage,
       this.liveBodyImage,
@@ -243,6 +259,7 @@ class AvatarPainter extends CustomPainter {
   final Color color, eyeColor;
   final double depth;
   final AvatarMaterial material;
+  final AvatarCustomMaterial? customMaterial;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
@@ -288,8 +305,14 @@ class AvatarPainter extends CustomPainter {
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
       final renderedSurface = surface;
       final image = liveBodyImage?.call() ?? bodyImage;
-      if (image != null) {
-        _drawMaterialImage(canvas, image);
+      final finish = customMaterial;
+      final customImage = finish != null && depth > 0 && canvas is! _SvgCanvas
+          ? _customBody(finish, volume, pose, project, 1 / pixelSize)
+          : null;
+      if (customImage != null) {
+        _drawMaterialImage(canvas, customImage, opacity: 1);
+      } else if (image != null) {
+        _drawMaterialImage(canvas, image, opacity: color.a);
       } else if (renderedSurface != null) {
         renderedSurface.body(canvas,
             eyes: geometry.eyeShapes(pose).toList(),
@@ -439,8 +462,75 @@ class AvatarPainter extends CustomPainter {
     if (groupOpen) canvas.restore();
   }
 
-  void _drawMaterialImage(
-      Canvas canvas, ({ui.Image image, Rect bounds}) image) {
+  AvatarMaterialImage? _customBody(
+      AvatarCustomMaterial finish,
+      AvatarVolume volume,
+      AvatarPose pose,
+      _Projection project,
+      double density) {
+    final outlines = geometry.eyeShapes(pose).toList();
+    return finish.render((
+      shape: AvatarMaterialVolume(volume),
+      view: (
+        cosYaw: project.cy,
+        sinYaw: project.sy,
+        cosPitch: project.cp,
+        sinPitch: project.sp
+      ),
+      color: color,
+      eyeColor: eyeColor,
+      eyes: List.unmodifiable([
+        for (var i = 0; i < outlines.length; i++)
+          (outline: outlines[i], plane: volume.eyePlanes[i])
+      ]),
+      pixelsPerUnit: density,
+    ));
+  }
+
+  AvatarMaterialImage? _customMark(
+      AvatarCustomMaterial finish, AvatarMarkPart part, double density) {
+    final AvatarMaterialShape shape;
+    final Offset center;
+    final double unit;
+    final capsule = part.capsule;
+    if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
+      unit = capsule.width / 24;
+      final halfHeight = (1000 * capsule.height / capsule.width).round() * .012;
+      shape = AvatarMaterialCapsule(
+          Rect.fromLTRB(-12, -halfHeight, 12, halfHeight));
+      center = Offset.zero;
+    } else {
+      final svg = part.svg;
+      final outline = part.outline;
+      if (svg == null || outline == null) return null;
+      final volume = geometry.customMarkVolume(svg, outline);
+      if (volume == null) return null;
+      shape = AvatarMaterialVolume(volume);
+      final placement = volume.markPlacement!;
+      unit = 1 / placement.scale;
+      center = placement.center - const Offset(50, 50) * unit;
+    }
+    final pixelSize = 1 / (density * unit);
+    if (pixelSize <= 0 || !pixelSize.isFinite) return null;
+    final image = finish.render((
+      shape: shape,
+      view: (cosYaw: 1.0, sinYaw: 0.0, cosPitch: 1.0, sinPitch: 0.0),
+      color: color,
+      eyeColor: color,
+      eyes: const [],
+      pixelsPerUnit: SurfaceRenderer.markDensity(pixelSize),
+    ));
+    if (image == null) return null;
+    final rect = image.bounds;
+    return (
+      image: image.image,
+      bounds: Rect.fromLTWH(center.dx + rect.left * unit,
+          center.dy + rect.top * unit, rect.width * unit, rect.height * unit)
+    );
+  }
+
+  void _drawMaterialImage(Canvas canvas, AvatarMaterialImage image,
+      {required double opacity}) {
     canvas.drawImageRect(
         image.image,
         Rect.fromLTWH(
@@ -448,7 +538,7 @@ class AvatarPainter extends CustomPainter {
         image.bounds,
         Paint()
           ..filterQuality = FilterQuality.low
-          ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1));
+          ..color = Color.from(alpha: opacity, red: 1, green: 1, blue: 1));
   }
 
   void _marks(
@@ -469,8 +559,14 @@ class AvatarPainter extends CustomPainter {
       final capsule = part.capsule;
       final outline = part.outline;
       final image = markImages[capsule ?? part.svg];
-      if (image != null) {
-        _drawMaterialImage(canvas, image);
+      final finish = customMaterial;
+      final customImage = finish != null && canvas is! _SvgCanvas
+          ? _customMark(finish, part, 1 / pixelSize)
+          : null;
+      if (customImage != null) {
+        _drawMaterialImage(canvas, customImage, opacity: 1);
+      } else if (image != null) {
+        _drawMaterialImage(canvas, image, opacity: color.a);
       } else if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
         final renderer = surface;
         if (renderer == null) {
@@ -546,6 +642,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.eyeColor != eyeColor ||
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
+      oldDelegate.customMaterial != customMaterial ||
       oldDelegate.bodyImage != bodyImage ||
       liveBodyImage != null ||
       oldDelegate.surface != surface ||

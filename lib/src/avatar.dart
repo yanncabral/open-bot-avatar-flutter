@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'custom_material.dart';
 import 'definition.dart';
 import 'fluffy_body.dart';
 import 'follow.dart';
@@ -104,6 +105,7 @@ class OpenBotAvatar extends StatefulWidget {
     AvatarMood? mood,
     AvatarMotion? motion,
     this.material = AvatarMaterial.flat,
+    this.customMaterial,
     this.size = 100,
     this.depth = 6,
     this.followPointer = false,
@@ -130,6 +132,9 @@ class OpenBotAvatar extends StatefulWidget {
   final AvatarBehavior state;
   final AvatarMood mood;
   final AvatarMaterial material;
+
+  /// Experimental finish. When supplied, it takes precedence over [material].
+  final AvatarCustomMaterial? customMaterial;
   final double size;
 
   /// Volume depth in the range 0 to 14, rendered to the nearest half unit.
@@ -213,7 +218,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool get _mayReuseCoat => !_still;
 
   _CoatKey? _desiredCoat(AvatarPose pose, bool reuse) =>
-      widget.material == AvatarMaterial.fluffy &&
+      widget.customMaterial == null &&
+              widget.material == AvatarMaterial.fluffy &&
               AvatarPainter.scaleForBody(pose) > .001 &&
               _depth > 0 &&
               _surfacePixelsPerUnit.isFinite &&
@@ -492,7 +498,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final pixelsPerUnit = logicalSize * _devicePixelRatio / 100;
     final resized = pixelsPerUnit != _surfacePixelsPerUnit;
     _surfacePixelsPerUnit = pixelsPerUnit;
-    final request = widget.material != AvatarMaterial.flat && _depth > 0
+    final request = widget.customMaterial == null &&
+            widget.material != AvatarMaterial.flat &&
+            _depth > 0
         ? (
             geometry: _geometry,
             depth: _depth,
@@ -889,8 +897,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 eyeColor: widget.eyeColor,
                 depth: _depth,
                 material: widget.material,
+                customMaterial: widget.customMaterial,
                 surface: _surface,
-                liveBodyImage: widget.material == AvatarMaterial.fluffy
+                liveBodyImage: widget.customMaterial == null &&
+                        widget.material == AvatarMaterial.fluffy
                     ? () => _coat
                     : null,
                 markSurfaces: _markSurfaces,

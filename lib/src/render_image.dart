@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import 'custom_material.dart';
 import 'definition.dart';
 import 'fluffy_body.dart';
 import 'motion.dart';
@@ -29,6 +30,7 @@ Future<Image> renderAvatarImage({
   Offset? lookAt,
   double gazeWeight = 1,
   AvatarMaterial material = AvatarMaterial.flat,
+  AvatarCustomMaterial? customMaterial,
   Color color = const Color(0xffff6a1a),
   Color eyeColor = const Color(0xff151515),
   int size = 100,
@@ -73,7 +75,9 @@ Future<Image> renderAvatarImage({
   final markImages = <Object, FluffyBodyImage>{};
   final markSurfaces = <String, SurfaceRenderer>{};
   try {
-    if (material != AvatarMaterial.flat && depth > 0) {
+    if (customMaterial == null &&
+        material != AvatarMaterial.flat &&
+        depth > 0) {
       final fluffy = material == AvatarMaterial.fluffy;
       final highQuality = logicalSize >= 140;
       Future<SurfaceRenderer?> prepare(
@@ -163,6 +167,7 @@ Future<Image> renderAvatarImage({
           frame: frame,
           depth: depth,
           material: material,
+          customMaterial: customMaterial,
           color: color,
           eyeColor: eyeColor,
           surface: surface,
@@ -193,7 +198,9 @@ Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
     AvatarPainter painter, double size) {
   try {
     final bounds = Size.square(size);
-    if (painter.depth == 0) {
+    if (painter.depth == 0 &&
+        (painter.customMaterial == null ||
+            painter.frame.value.placedMarks!.isEmpty)) {
       painter.paintVector(canvas, bounds);
     } else {
       painter.paint(canvas, bounds);

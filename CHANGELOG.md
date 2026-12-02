@@ -1,3 +1,7 @@
+## Unreleased
+
+- Add experimental custom raster materials for avatar bodies and state marks.
+
 ## 0.3.0
 
 - Trace slice crossings in the same order and grid coordinates as the reference.

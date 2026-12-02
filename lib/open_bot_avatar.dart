@@ -9,6 +9,8 @@ export 'src/animator.dart'
         avatarMoodProgress,
         avatarMoodTransitionDuration,
         settleAvatarMotionBlend;
+export 'src/custom_material.dart';
+export 'src/volume.dart' show AvatarVolume, EyePlane, VolumeAxis, VolumeSlice;
 export 'src/definition.dart'
     show AvatarDefinition, AvatarEyes, AvatarValidation, validateAvatar;
 export 'src/examples.dart';

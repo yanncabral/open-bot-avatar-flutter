@@ -43,6 +43,17 @@ explicit `state` or `mood` takes precedence over its corresponding preset defaul
 
 On the web, `fluffy` can rasterize the body and mark meshes with WebGL2 when the browser supports it. It falls back to the Dart rasterizer when WebGL2 is unavailable. The widget composites the resulting frame in Flutter.
 
+## Custom materials
+
+Pass an experimental `AvatarCustomMaterial` as `customMaterial` to
+`OpenBotAvatar` or `renderAvatarImage`. Its synchronous `render` callback
+receives the volume or capsule, view, colors, eyes and pixel density for one
+shape. Return an image with its destination rectangle in model coordinates,
+or return `null` to draw that shape with the flat finish. The material owns
+its images and can cache them across frames. The painter applies body motion
+and mark transforms, and draws the ribbons. Pass the same material to
+`avatarExtent` to include its margin in an export.
+
 ## Importing definitions
 
 `AvatarDefinition.fromJson` accepts JSON text or a decoded map. For user-provided JSON, use `validateAvatar(input)` to get the parsed value or validation errors. Both accept `normalizePath: true` to return the same absolute SVG path format as the reference validator. The seven starter definitions and the upstream gallery ship as `avatarExamples` and `avatarGallery`.

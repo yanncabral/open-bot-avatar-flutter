@@ -7,7 +7,6 @@ import 'package:open_bot_avatar/src/definition.dart';
 import 'package:open_bot_avatar/src/motion.dart' show avatarSeed;
 import 'package:open_bot_avatar/src/ribbons.dart';
 import 'package:open_bot_avatar/src/painter.dart';
-import 'package:open_bot_avatar/src/volume.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
