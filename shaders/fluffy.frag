@@ -312,6 +312,7 @@ void main() {
       float residual = mapSDF(foot);
       float gradient = mapSDF(foot + .5 * n) - mapSDF(foot - .5 * n);
       foot -= n * clamp(residual / max(.25, gradient), -2., 2.);
+      n = calcNormal(foot);
     }
     float socket = socketDistance(foot, n, local);
     if (layer <= 0. && socket < 3.6) {
