@@ -124,19 +124,25 @@ class SurfaceRenderer {
     final h = math.max(0.0, bounds.height / 2 - r);
     final radius =
         (math.sqrt(2 * r * r + (r + h) * (r + h)) + 4).ceilToDouble();
-    _paint(canvas, _capsule,
-        center: bounds.center,
-        radius: radius,
-        bottom: bounds.bottom,
-        halfDepth: r,
-        capsuleRadius: r,
-        capsuleStem: h,
-        pixelSize: pixelSize,
-        view: const [1, 0, 0, 0, 1, 0, 0, 0, 1],
-        color: color,
-        ink: const Color(0),
-        eyes: const [],
-        eyeScale: 1);
+    canvas.save();
+    canvas.translate(bounds.center.dx, bounds.center.dy);
+    try {
+      _paint(canvas, _capsule,
+          center: Offset.zero,
+          radius: radius,
+          bottom: bounds.height / 2,
+          halfDepth: r,
+          capsuleRadius: r,
+          capsuleStem: h,
+          pixelSize: pixelSize,
+          view: const [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          color: color,
+          ink: const Color(0),
+          eyes: const [],
+          eyeScale: 1);
+    } finally {
+      canvas.restore();
+    }
   }
 
   void _paint(

@@ -90,6 +90,13 @@ void main() {
       int alpha(int x) => data.getUint8((25 * 50 + x) * 4 + 3);
       expect([alpha(10), alpha(25), alpha(40)], everyElement(greaterThan(25)));
       expect([alpha(3), alpha(17), alpha(33), alpha(48)], everyElement(0));
+      List<int> markAt(int center) => [
+            for (var y = 22; y <= 28; y++)
+              for (var x = center - 3; x <= center + 3; x++)
+                for (var c = 0; c < 4; c++) data.getUint8((y * 50 + x) * 4 + c),
+          ];
+      expect(markAt(10), markAt(25));
+      expect(markAt(25), markAt(40));
     } finally {
       image.dispose();
       picture.dispose();
