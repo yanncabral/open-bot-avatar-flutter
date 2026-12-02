@@ -54,15 +54,15 @@ class SurfaceField {
     final plane = xy * xy;
     var field = Float32List(plane * nz)..fillRange(0, plane * nz, -32.0);
 
-    for (final part in volume._parts) {
-      final distances = _distances(
-          part.segments, part.outline.contains, origin, stepXY, xy, xy);
+    for (final (index, part) in volume._parts.indexed) {
+      final distances = _glassDistances(part, origin, stepXY, xy);
+      final first = index == 0;
       final profile = part.profile;
       if (profile != null) {
         _revolvedField(field, distances, profile, part.scale, origin, stepXY,
-            stepZ, xy, nz);
+            stepZ, xy, nz, first);
       } else {
-        _inflatedField(field, distances, part, stepXY, stepZ, xy, nz);
+        _inflatedField(field, distances, part, stepXY, stepZ, xy, nz, first);
       }
     }
 
@@ -211,6 +211,23 @@ class SurfaceField {
       nz: nz,
       half: half
     );
+  }
+
+  static Float32List _glassDistances(
+      _VolumePart part, Offset origin, double step, int side) {
+    // Use the same tessellated contour for the winding sign and the distance.
+    final distances = Float32List(side * side);
+    final inside = Uint8List(side);
+    for (var row = 0; row < side; row++) {
+      final y = origin.dy + row * step;
+      part._insideRow(y, origin.dx, step, inside);
+      for (var col = 0; col < side; col++) {
+        final point = Offset(origin.dx + col * step, y);
+        final distance = part._distance(point);
+        distances[row * side + col] = inside[col] == 0 ? -distance : distance;
+      }
+    }
+    return distances;
   }
 
   static Float64List _distances(
@@ -368,14 +385,15 @@ class SurfaceField {
 
   static void _revolvedField(
       Float32List field,
-      Float64List distances,
+      Float32List distances,
       _Profile profile,
       double scale,
       Offset origin,
       double stepXY,
       double stepZ,
       int xy,
-      int nz) {
+      int nz,
+      bool first) {
     final plane = xy * xy;
     double radius(double delta, double z) => math.sqrt(delta * delta + z * z);
     final columns = Int32List(xy);
@@ -414,14 +432,21 @@ class SurfaceField {
               distances[offset + xy + 1] * tx;
           final d = (a * (1 - ty) + b * ty) * math.min(1.0, scale);
           final i = z * plane + y * xy + x;
-          field[i] = _smoothMax(field[i], d, 1.1);
+          field[i] = first ? d : _smoothMax(field[i], d, 1.1);
         }
       }
     }
   }
 
-  static void _inflatedField(Float32List field, Float64List distances,
-      _VolumePart part, double stepXY, double stepZ, int xy, int nz) {
+  static void _inflatedField(
+      Float32List field,
+      Float32List distances,
+      _VolumePart part,
+      double stepXY,
+      double stepZ,
+      int xy,
+      int nz,
+      bool first) {
     final plane = xy * xy;
     final rxy = math.max(1.2, part.filletWidth);
     final rz = math.max(1.2, part.filletDepth);
@@ -469,7 +494,7 @@ class SurfaceField {
         final top = math.max(0.0, ((z - 1).abs() * stepZ - flat - crown) / rz);
         final d = (1 - math.sqrt(side * side + top * top)) * scale;
         final index = z * plane + i;
-        field[index] = _smoothMax(field[index], d, 1.1);
+        field[index] = first ? d : _smoothMax(field[index], d, 1.1);
       }
     }
   }

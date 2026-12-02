@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
+import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/volume.dart';
 
@@ -44,22 +45,28 @@ void main() {
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
     final field = SurfaceField.bake(volume, highQuality: false);
     double sample(double x, double y, int z) {
-      final n = field.gridX;
-      final columns = field.columns;
       final i = ((x - field.origin.dx) / field.stepXY).round();
       final j = ((y - field.origin.dy) / field.stepXY).round();
-      final offset =
-          ((z ~/ columns * n + j) * field.textureWidth + z % columns * n + i) *
-              4;
-      final code = (field.bytes[offset] << 16) |
-          (field.bytes[offset + 1] << 8) |
-          field.bytes[offset + 2];
-      return code / 262144 - 32;
+      return _atlasDistance(field, i, j, z);
     }
 
     expect(sample(42, 49, 1), greaterThan(0));
     expect(sample(75, 53, 1), lessThan(0));
     expect(sample(42, 49, 0), sample(42, 49, 2));
+  });
+
+  test('glass field matches reference samples near curved edges', () {
+    // High-resolution binary16 samples from the upstream atlas at depth six.
+    for (final (id, x, y, z, distance) in [
+      ('lightbulb', 87, 50, 1, -0.039764404296875),
+      ('sprout', 56, 20, 3, -0.035614013671875),
+      ('watering-can', 82, 48, 2, -0.031463623046875),
+    ]) {
+      final geometry = AvatarGeometry(getAvatarExample(id)!);
+      final field = SurfaceField.bake(geometry.volume(6), highQuality: true);
+      expect(_atlasDistance(field, x, y, z), closeTo(distance, 1 / 262144),
+          reason: id);
+    }
   });
 
   test('runtime glass shader renders transmissive body and solid eyes',
@@ -168,4 +175,16 @@ void main() {
     addTearDown(reopened.dispose);
     await verify(reopened);
   });
+}
+
+double _atlasDistance(SurfaceField field, int x, int y, int z) {
+  final side = field.gridX;
+  final offset = ((z ~/ field.columns * side + y) * field.textureWidth +
+          z % field.columns * side +
+          x) *
+      4;
+  final code = (field.bytes[offset] << 16) |
+      (field.bytes[offset + 1] << 8) |
+      field.bytes[offset + 2];
+  return code / 262144 - 32;
 }

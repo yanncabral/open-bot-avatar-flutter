@@ -505,7 +505,7 @@ class _VolumePart {
     final insideRow = Uint8List(columns);
     for (var row = 0; row < rows; row++) {
       final y = origin.dy + row * step;
-      _insideRow(y, step, insideRow);
+      _insideRow(y, origin.dx, step, insideRow);
       for (var col = 0; col < columns; col++) {
         final point = Offset(origin.dx + col * step, y);
         final inside = insideRow[col] != 0;
@@ -531,7 +531,7 @@ class _VolumePart {
       final insideThicknessRow = Uint8List(thicknessColumns);
       for (var row = 0; row < thicknessRows; row++) {
         final y = origin.dy + row * thicknessStep;
-        _insideRow(y, thicknessStep, insideThicknessRow);
+        _insideRow(y, origin.dx, thicknessStep, insideThicknessRow);
         for (var col = 0; col < thicknessColumns; col++) {
           if (insideThicknessRow[col] != 0) {
             final point = Offset(origin.dx + col * thicknessStep, y);
@@ -575,7 +575,7 @@ class _VolumePart {
     final insideRow = Uint8List(columns);
     for (var row = 0; row < rows; row++) {
       final y = origin.dy + row * step;
-      _insideRow(y, step, insideRow);
+      _insideRow(y, origin.dx, step, insideRow);
       for (var col = 0; col < columns; col++) {
         final distance = _distance(Offset(origin.dx + col * step, y));
         result[row * columns + col] =
@@ -608,7 +608,7 @@ class _VolumePart {
   }
 
   // Use the tessellated outline for both the distance and its sign.
-  void _insideRow(double y, double spacing, Uint8List inside) {
+  void _insideRow(double y, double startX, double spacing, Uint8List inside) {
     final crossings = <(double, int)>[];
     for (final edge in segments) {
       final from = edge.start;
@@ -626,7 +626,7 @@ class _VolumePart {
     var winding = 0;
     var next = 0;
     for (var col = 0; col < inside.length; col++) {
-      final x = origin.dx + col * spacing;
+      final x = startX + col * spacing;
       while (next < crossings.length && crossings[next].$1 < x) {
         winding += crossings[next++].$2;
       }
