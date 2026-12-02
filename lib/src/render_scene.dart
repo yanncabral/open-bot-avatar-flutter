@@ -61,10 +61,7 @@ String renderAvatarScene({
     final x = center.dx - width / 2, y = center.dy - height / 2;
     final viewBox = [x, y, width, height].map(_sceneRounded).join(' ');
     const ink = 'var(--avatar-ink,#151515)';
-    final half = width * .72, base = center.dy + height * .10;
-    final arc = 'M${_sceneRounded(center.dx - half)} ${_sceneRounded(base)}'
-        'Q${_sceneRounded(center.dx)} ${_sceneRounded(center.dy - height * .42)} '
-        '${_sceneRounded(center.dx + half)} ${_sceneRounded(base)}';
+    final arc = _happyArcPath(center, width, height);
     final svgStyle = '${_sceneFill}overflow:visible;display:none';
     return '<div data-eye="$index" style="position:absolute;'
         'left:${_sceneUnit(x)};top:${_sceneUnit(y)};width:${_sceneUnit(width)};'

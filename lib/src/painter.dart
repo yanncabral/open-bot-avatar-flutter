@@ -437,7 +437,11 @@ class AvatarPainter extends CustomPainter {
         path: shape,
         winding: null,
         contours: null,
-        eyeSvg: eyePaths?[i],
+        eyeSvg: eyePaths == null
+            ? null
+            : pose.arc >= 1
+                ? _happyArcPath(plane.center + gaze, width, height)
+                : eyePaths[i],
         matrix: project.eyeMatrix(plane),
         eye: true
       ));
@@ -485,7 +489,11 @@ class AvatarPainter extends CustomPainter {
       if (object.contours case final contours? when canvas is _SvgCanvas) {
         canvas.drawSlicePath(object.path, bodyPaint, contours);
       } else if (object.eyeSvg case final data? when canvas is _SvgCanvas) {
-        canvas.drawPath(object.path, eyePaint, pathData: () => data);
+        if (pose.arc >= 1) {
+          canvas.drawEyeArc(data, 4 * geometry.eyeScale * .6, eyePaint.color);
+        } else {
+          canvas.drawPath(object.path, eyePaint, pathData: () => data);
+        }
       } else if (canvas is _SvgCanvas && !object.eye) {
         canvas.drawPath(object.path, bodyPaint,
             pathData: () => volume.coreSvgOutline(

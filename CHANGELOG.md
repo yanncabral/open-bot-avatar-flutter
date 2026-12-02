@@ -1,3 +1,7 @@
+## Unreleased
+
+- Draw fully happy eyes as rounded quadratic strokes in standalone SVG.
+
 ## 0.6.2
 
 - Match the reference precision of eye morph paths in CSS scene frames and standalone SVG.

@@ -414,6 +414,19 @@ void main() {
     }
   });
 
+  test('a fully happy SVG eye uses the reference rounded quadratic stroke', () {
+    final svg = renderAvatarSvg(
+        definition: definition,
+        pose: AvatarPose(arc: 1),
+        eyeColor: const Color(0x80151515));
+    expect(
+        svg,
+        contains('<path d="M29.2 50.83Q34 41.3 38.8 50.83" fill="none" '
+            'stroke="#151515" stroke-width="4" stroke-linecap="round" '
+            'stroke-opacity="0.50196"'));
+    expect(RegExp('stroke-linecap="round"').allMatches(svg), hasLength(2));
+  });
+
   test('SVG keeps curved eye outlines at rest and during morphs', () {
     for (final arc in [0.0, .4]) {
       final pose = AvatarPose(yaw: 0, pitch: 0, arc: arc);

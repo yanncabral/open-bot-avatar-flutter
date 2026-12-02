@@ -359,6 +359,14 @@ class _SvgCanvas implements Canvas {
       drawPath(Path()..addRRect(rect), paint,
           pathData: () => roundedRectSvgPath(rect));
 
+  void drawEyeArc(String data, double width, Color color) {
+    final m = _matrix;
+    final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    _draws.write('<path d="$data" fill="none" stroke="${_svgColor(color)}" '
+        'stroke-width="${_sceneRounded(width)}" stroke-linecap="round" '
+        'stroke-opacity="${_svgNumber(color.a)}" transform="matrix($matrix)"/>');
+  }
+
   void drawGradient(Path path, Offset from, Offset to, List<Color> colors,
       {required String Function() pathData}) {
     if (commands case final commands?) {
@@ -457,6 +465,14 @@ String _canonicalSvgPath(String source) {
       preserveCanonicalPrecision: true,
       splitContinuations: true);
   return data.toString();
+}
+
+String _happyArcPath(Offset center, double width, double height) {
+  final half = width * .72;
+  final base = _sceneRounded(center.dy + height * .1);
+  return 'M${_sceneRounded(center.dx - half)} $base'
+      'Q${_sceneRounded(center.dx)} ${_sceneRounded(center.dy - height * .42)} '
+      '${_sceneRounded(center.dx + half)} $base';
 }
 
 String _svgRibbonCoordinate(double value) =>
