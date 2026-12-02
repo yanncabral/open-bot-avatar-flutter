@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference socket normals and lip lighting on the software fluffy renderer.
 - Use the reference socket bounds for happy eyes and rounded contours for eye morphs in fluffy and glass finishes.
 
 ## 0.6.0

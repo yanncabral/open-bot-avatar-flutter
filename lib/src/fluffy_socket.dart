@@ -175,7 +175,9 @@ class FluffySocket {
     if (withGradient) {
       final gradient = Offset(
           read(x + 1, y) - read(x - 1, y), read(x, y + 1) - read(x, y - 1));
-      outward = gradient / math.max(.001, gradient.distance);
+      // The shader samples normalized texture channels. Scale the floor
+      // into byte units so a nearly flat gradient keeps the same magnitude.
+      outward = gradient / math.max(.001 * 255, gradient.distance);
     }
     return (
       distance: distance * (1.5 - .5 * openness),

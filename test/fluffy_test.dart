@@ -66,6 +66,17 @@ void main() {
     }
   });
 
+  test('a shallow socket gradient keeps its subunit strength', () {
+    final socket =
+        FluffySocket(Path()..addOval(const Rect.fromLTWH(-3, -3, 6, 6)), 4);
+    final eye = socket.sample(const Offset(.214, 0), 2, 1)!;
+
+    // Very close to the center of the socket the normalized texture
+    // difference is smaller than the shader's .001 gradient floor.
+    expect(eye.outward.distance, greaterThan(.01));
+    expect(eye.outward.distance, lessThan(.5));
+  });
+
   test('capsule sprites stay at the lower density at an exact boundary',
       () async {
     const capsule = Rect.fromLTWH(-5.5, -5.5, 11, 11);

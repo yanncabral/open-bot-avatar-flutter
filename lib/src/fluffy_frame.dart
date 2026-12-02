@@ -91,20 +91,22 @@ class FluffyFrame {
               wb * mesh.vertices[6 * b + k] +
               wc * mesh.vertices[6 * c + k];
       final normalZ = modelAttribute(5);
-      if (normalZ < .03) return null;
+      if (normalZ <= 0) return null;
+      final nx = modelAttribute(3), ny = modelAttribute(4);
+      final norm =
+          math.max(.001, math.sqrt(nx * nx + ny * ny + normalZ * normalZ));
+      final facing = normalZ / norm;
+      if (facing < .03) return null;
       final point = pixelCenter ?? raster.samplePoint(sample, center: true);
       final model = geometry.center +
           Offset(cy * point.dx + sy * (sp * point.dy - cp * z),
               cp * point.dy + sp * z);
       final rootDepth = modelAttribute(2);
       final eye =
-          socket(model, rootDepth, normalZ, withGradient: positions != null);
+          socket(model, rootDepth, facing, withGradient: positions != null);
       if (eye == null) return null;
       if (positions == null) return (eye: eye, pocket: 0, fibers: null);
       final modelZ = sy * point.dx - cy * sp * point.dy + cy * cp * z;
-      final nx = modelAttribute(3), ny = modelAttribute(4);
-      final norm =
-          math.max(.001, math.sqrt(nx * nx + ny * ny + normalZ * normalZ));
       final seat =
           math.max(.01, math.min(1.55, math.max(0.0, rootDepth) * .40));
       final pocket = ((modelAttribute(0) - model.dx) * nx +
@@ -127,8 +129,8 @@ class FluffyFrame {
             ? Offset.zero
             : gradient(mesh.vertices[a * 6 + 2], mesh.vertices[b * 6 + 2],
                 mesh.vertices[c * 6 + 2]);
-        fibers = socketFibers.sample(model.dx, model.dy, rootDepth, nx / norm,
-            ny / norm, normalZ / norm, (
+        fibers = socketFibers.sample(
+            model.dx, model.dy, rootDepth, nx / norm, ny / norm, facing, (
           x: cy * pixelWidth - sy * cp * projected.dx,
           y: sp * projected.dx,
           z: rootGradient.dx
