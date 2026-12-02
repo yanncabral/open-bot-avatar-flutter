@@ -18,8 +18,35 @@ part 'render_svg.dart';
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }
 
+typedef _GeometryKey = (
+  String id,
+  String path,
+  double x,
+  double y,
+  double spacing,
+  double scale
+);
+
 class AvatarGeometry {
-  AvatarGeometry(AvatarDefinition definition)
+  factory AvatarGeometry(AvatarDefinition definition) {
+    final eyes = definition.eyes;
+    final key = (
+      definition.id,
+      definition.path,
+      eyes.x,
+      eyes.y,
+      eyes.spacing,
+      eyes.scale
+    );
+    final geometry = _geometries.remove(key) ?? AvatarGeometry._(definition);
+    _geometries[key] = geometry;
+    if (_geometries.length > 12) _geometries.remove(_geometries.keys.first);
+    return geometry;
+  }
+
+  static final _geometries = <_GeometryKey, AvatarGeometry>{};
+
+  AvatarGeometry._(AvatarDefinition definition)
       : path = parseAvatarPath(definition.path),
         eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
@@ -41,8 +68,7 @@ class AvatarGeometry {
   late final _right = _reach(const Offset(1, 0));
   late final _up = _reach(const Offset(0, -1));
   late final _down = _reach(const Offset(0, 1));
-  double? _depth;
-  AvatarVolume? _volume;
+  final _volumes = <double, AvatarVolume>{};
   RibbonRim? _rim;
   Color? _ribbonColor;
   List<List<Color>>? _ribbonPalette;
@@ -59,11 +85,10 @@ class AvatarGeometry {
   }
 
   AvatarVolume volume(double depth) {
-    if (_depth != depth) {
-      _volume = AvatarVolume(path, eyes, depth);
-      _depth = depth;
-    }
-    return _volume!;
+    final volume = _volumes.remove(depth) ?? AvatarVolume(path, eyes, depth);
+    _volumes[depth] = volume;
+    if (_volumes.length > 4) _volumes.remove(_volumes.keys.first);
+    return volume;
   }
 
   bool _fits(double scale, Offset gaze, double margin) =>

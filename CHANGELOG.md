@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Share identical avatar geometry and distance textures across live widgets without sharing mutable shaders.
 - Sample the fluffy volume on the reference 1.05-unit lattice, including both sides of depth.
 - Match the reference 40-point eye morph and its depth ordering on turning bodies.
 - Export flat frames as standalone SVG with vector paths, marks, and ribbon gradients.

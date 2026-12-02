@@ -3,7 +3,7 @@ part of 'volume.dart';
 /// A distance volume packed into an opaque RGBA atlas.
 class SurfaceField {
   SurfaceField._(
-      this.bytes,
+      this._bytes,
       this.textureWidth,
       this.textureHeight,
       this.gridX,
@@ -174,7 +174,15 @@ class SurfaceField {
         stepXY, stepZ, halfDepth, radius);
   }
 
-  final Uint8List bytes;
+  Uint8List _bytes;
+  Uint8List get bytes => _bytes;
+
+  Uint8List takeBytes() {
+    final data = _bytes;
+    _bytes = Uint8List(0);
+    return data;
+  }
+
   final int textureWidth, textureHeight, gridX, gridY, gridZ, columns;
   final Offset origin;
   final double z0, stepXY, stepZ, halfDepth, radius;

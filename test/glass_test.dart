@@ -95,4 +95,38 @@ void main() {
       picture.dispose();
     }
   });
+
+  test('releasing one glass renderer keeps the other and permits reacquiring',
+      () async {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
+    final renderers = await Future.wait([
+      SurfaceRenderer.load(volume, highQuality: false),
+      SurfaceRenderer.load(volume, highQuality: false),
+    ]);
+    Future<void> verify(SurfaceRenderer renderer) async {
+      final recorder = PictureRecorder();
+      renderer.capsule(Canvas(recorder), const Rect.fromLTWH(2, 2, 12, 12),
+          const Color(0xffff6a1a), 1);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(16, 16);
+      try {
+        final data = (await image.toByteData())!;
+        expect(data.getUint8((8 * 16 + 8) * 4 + 3), greaterThan(30));
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    renderers.first.dispose();
+    try {
+      await verify(renderers.last);
+    } finally {
+      renderers.last.dispose();
+    }
+    final reopened = await SurfaceRenderer.load(volume, highQuality: false);
+    addTearDown(reopened.dispose);
+    await verify(reopened);
+  });
 }

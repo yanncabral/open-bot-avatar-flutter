@@ -5,15 +5,55 @@ import 'dart:ui';
 import 'volume.dart';
 import 'fiber_texture.dart';
 
-/// Owns the distance texture and shaders for one avatar material.
+typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
+typedef _AtlasData = ({Image image, SurfaceField field});
+
+class _SurfaceAtlas {
+  _SurfaceAtlas(this.key);
+
+  static final _live = <_AtlasKey, _SurfaceAtlas>{};
+  final _AtlasKey key;
+  late final Future<_AtlasData> data = _upload();
+  Image? _image;
+  int _users = 0;
+
+  static _SurfaceAtlas acquire(_AtlasKey key) {
+    final atlas = _live.putIfAbsent(key, () => _SurfaceAtlas(key));
+    atlas._users++;
+    return atlas;
+  }
+
+  Future<_AtlasData> _upload() async {
+    final (volume, highQuality, fluffy) = key;
+    final field =
+        SurfaceField.bake(volume, highQuality: highQuality, fluffy: fluffy);
+    final decoded = Completer<Image>();
+    decodeImageFromPixels(field.takeBytes(), field.textureWidth,
+        field.textureHeight, PixelFormat.rgba8888, decoded.complete);
+    final image = await decoded.future;
+    _image = image;
+    return (image: image, field: field);
+  }
+
+  void release() {
+    _users--;
+    if (_users == 0) {
+      _live.remove(key);
+      _image?.dispose();
+    }
+  }
+}
+
+/// Owns a pair of shader instances and shares their immutable volume texture.
 class SurfaceRenderer {
   SurfaceRenderer._(FragmentProgram program, this._image, this._field,
-      this._volume, this._fibers)
+      this._volume, this._fibers, this._atlas)
       : _body = program.fragmentShader(),
         _capsule = program.fragmentShader();
 
   final Image _image;
   final Image? _fibers;
+  final _SurfaceAtlas _atlas;
   final SurfaceField _field;
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
@@ -33,14 +73,17 @@ class SurfaceRenderer {
       {required bool highQuality, bool fluffy = false}) async {
     final program =
         await _programs.putIfAbsent(fluffy, () => _loadProgram(fluffy));
-    final field =
-        SurfaceField.bake(volume, highQuality: highQuality, fluffy: fluffy);
-    final decoded = Completer<Image>();
-    decodeImageFromPixels(field.bytes, field.textureWidth, field.textureHeight,
-        PixelFormat.rgba8888, decoded.complete);
     final fibers = fluffy ? await FiberTexture.image : null;
-    return SurfaceRenderer._(
-        program, await decoded.future, field, volume, fibers);
+    final atlas =
+        _SurfaceAtlas.acquire((volume, !fluffy && highQuality, fluffy));
+    try {
+      final data = await atlas.data;
+      return SurfaceRenderer._(
+          program, data.image, data.field, volume, fibers, atlas);
+    } catch (_) {
+      atlas.release();
+      rethrow;
+    }
   }
 
   void body(Canvas canvas,
@@ -197,6 +240,6 @@ class SurfaceRenderer {
   void dispose() {
     _body.dispose();
     _capsule.dispose();
-    _image.dispose();
+    _atlas.release();
   }
 }
