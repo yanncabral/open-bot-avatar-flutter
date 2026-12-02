@@ -27,14 +27,19 @@ class FluffyRaster {
 
   static const _sampleX = [.375, .875, .125, .625];
   static const _sampleY = [.125, .375, .625, .875];
+  late final _pixelScale = 2 * radius / size;
+  late final _centerX = List<double>.generate(
+      size, (column) => (column + .5) * _pixelScale - radius);
+  late final _centerY = List<double>.generate(
+      rows, (row) => (startRow + row + .5) * _pixelScale - radius);
 
   Offset samplePoint(int index, {bool center = false}) {
-    final pixel = index ~/ 4, sample = index % 4;
-    final scale = 2 * radius / size;
-    return Offset(
-        (pixel % size + (center ? .5 : _sampleX[sample])) * scale - radius,
-        (startRow + pixel ~/ size + (center ? .5 : _sampleY[sample])) * scale -
-            radius);
+    final pixel = index ~/ 4;
+    final column = pixel % size, row = pixel ~/ size;
+    if (center) return Offset(_centerX[column], _centerY[row]);
+    final sample = index % 4;
+    return Offset((column + _sampleX[sample]) * _pixelScale - radius,
+        (startRow + row + _sampleY[sample]) * _pixelScale - radius);
   }
 
   /// Rejects fibers outside this band or fully behind its body and shells.
