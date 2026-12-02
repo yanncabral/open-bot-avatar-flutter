@@ -64,21 +64,29 @@ class FluffyStrands {
   final _Vector _pivot, _extent;
   Offset get center => Offset(_pivot.x, _pivot.y);
 
+  int _passes(double scale) =>
+      math.max(2, (8 * math.sqrt((scale / 2.56).clamp(0.0, 1.0))).ceil());
+
+  int strandCount(double scale) {
+    final total = mesh.roots.length ~/ 8;
+    final passes = _passes(scale);
+    var count = 0;
+    for (var pass = 0; pass < passes; pass++) {
+      count += (total + 7 - pass) ~/ 8;
+    }
+    return count;
+  }
+
   /// Eight vertices per strand, each with projected X, Y and depth in viewBox
   /// units, measured from the pivot. Larger depth is nearer the viewer.
   Float32List project(
     AvatarView view,
     double scale, {
     StrandSocketSampler? socket,
-    CoatVertex? shadeVertex,
+    CoatVertex? shadeSection,
   }) {
-    final detail = (scale / 2.56).clamp(0.0, 1.0);
-    final passes = math.max(2, (8 * math.sqrt(detail)).ceil());
-    final total = mesh.roots.length ~/ 8;
-    var count = 0;
-    for (var pass = 0; pass < passes; pass++) {
-      count += (total + 7 - pass) ~/ 8;
-    }
+    final passes = _passes(scale);
+    final count = strandCount(scale);
     final vertices = Float32List(count * 8 * 3);
     final basis = _ViewBasis(view);
 
@@ -89,7 +97,7 @@ class FluffyStrands {
       final n =
           _vector(mesh.roots[i + 3], mesh.roots[i + 4], mesh.roots[i + 5]).unit;
       final variation = mesh.roots[i + 6], lengthSeed = mesh.roots[i + 7];
-      final (:p, :lean, :loft, :eye, :shading) =
+      final (:p, :lean, :loft, :eye, :shading, body: _) =
           _deform(position, n, basis, socket);
 
       final tangent =
@@ -113,66 +121,88 @@ class FluffyStrands {
       final length = (1.6 + 2.2 * lengthSeed) * loft;
       final width = (.073 + .11 * lengthSeed) * 8 / passes;
       final base = p + n * (.52 * loft + .065) - _pivot;
+      final normal =
+          shadeSection == null ? null : basis.turn((shading + comb * .19).unit);
+      final pileRoot = _vector(position.x, position.y, p.z);
+      final screenComb = comb * .06;
       for (var section = 0; section < 4; section++) {
         final tip = section / 3;
         final direction =
             n * (.30 + .18 * tip) + comb * (.93 - .12 * tip) + bend * tip;
         final center = basis.turn(base + direction * (length * tip));
-        final screen = basis.turn(direction + comb * .06);
-        final across = Offset(-screen.y + .0001, screen.x);
-        final edge = across *
-            (width * (1 - .94 * tip) / math.max(1e-12, across.distance));
-        if (shadeVertex != null) {
-          final normal = basis.turn((shading + comb * .19).unit);
-          final pile =
-              _vector(position.x, position.y, p.z) + comb * (.7 * length * tip);
-          for (var side = 0; side < 2; side++) {
-            shadeVertex(out ~/ 3 + side, normal.x, normal.y, normal.z, pile.x,
-                pile.y, pile.z, lean.x, lean.y, lean.z);
-          }
+        final screenDirection = direction + screenComb;
+        final dx = -basis.y.dot(screenDirection) + .0001;
+        final dy = basis.x.dot(screenDirection);
+        final taper = width *
+            (1 - .94 * tip) /
+            math.max(1e-12, math.sqrt(dx * dx + dy * dy));
+        final edgeX = dx * taper, edgeY = dy * taper;
+        if (shadeSection != null && normal != null) {
+          final pile = pileRoot + comb * (.7 * length * tip);
+          shadeSection(out ~/ 6, normal.x, normal.y, normal.z, pile.x, pile.y,
+              pile.z, lean.x, lean.y, lean.z);
         }
-        vertices[out++] = center.x - edge.dx;
-        vertices[out++] = center.y - edge.dy;
+        vertices[out++] = center.x - edgeX;
+        vertices[out++] = center.y - edgeY;
         vertices[out++] = center.z;
-        vertices[out++] = center.x + edge.dx;
-        vertices[out++] = center.y + edge.dy;
+        vertices[out++] = center.x + edgeX;
+        vertices[out++] = center.y + edgeY;
         vertices[out++] = center.z;
       }
     }
     return vertices;
   }
 
-  /// Projects the solid body at layer zero or a raised shell at layer 0–1.
-  Float32List projectSurface(AvatarView view, double layer,
-      {StrandSocketSampler? socket, CoatVertex? shadeVertex}) {
+  /// Projects the body and its raised layers from a single deformed mesh.
+  List<Float32List> projectSurfaces(AvatarView view, int shells, int drawn,
+      {StrandSocketSampler? socket,
+      CoatVertex? bodyVertex,
+      CoatVertex? shellVertex}) {
     final basis = _ViewBasis(view);
     final source = mesh.vertices;
-    final count = layer == 0 ? source.length ~/ 6 : mesh.coarseVertices;
-    final output = Float32List(count * 3);
-    for (var i = 0; i < count * 6; i += 6) {
-      final position = _vector(source[i], source[i + 1], source[i + 2]);
-      final n = _vector(source[i + 3], source[i + 4], source[i + 5]).unit;
-      final (:p, :lean, :loft, eye: _, :shading) =
-          _deform(position, n, basis, socket, body: layer == 0);
-      final projected =
-          basis.turn(p - _pivot + (n * 1.10 + lean * 1.05) * (layer * loft));
-      if (shadeVertex != null) {
-        final n = basis.turn(shading);
-        shadeVertex(i ~/ 6, n.x, n.y, n.z, position.x, position.y, p.z, lean.x,
-            lean.y, lean.z);
+    final count = source.length ~/ 6;
+    final output = [
+      Float32List(count * 3),
+      for (var i = 0; i < drawn; i++) Float32List(mesh.coarseVertices * 3),
+    ];
+    for (var i = 0; i < count; i++) {
+      final at = i * 6;
+      final position = _vector(source[at], source[at + 1], source[at + 2]);
+      final n = _vector(source[at + 3], source[at + 4], source[at + 5]).unit;
+      final (:p, :lean, :loft, eye: _, :shading, :body) =
+          _deform(position, n, basis, socket);
+      final normal = basis.turn(shading);
+      final j = i * 3;
+      void put(Float32List layer, _Vector vertex) {
+        layer[j] = vertex.x;
+        layer[j + 1] = vertex.y;
+        layer[j + 2] = vertex.z;
       }
-      final j = i ~/ 2;
-      output[j] = projected.x;
-      output[j + 1] = projected.y;
-      output[j + 2] = projected.z;
+
+      put(output.first, basis.turn(body - _pivot));
+      bodyVertex?.call(i, normal.x, normal.y, normal.z, position.x, position.y,
+          body.z, lean.x, lean.y, lean.z);
+      if (i >= mesh.coarseVertices || drawn == 0) continue;
+      shellVertex?.call(i, normal.x, normal.y, normal.z, position.x, position.y,
+          p.z, lean.x, lean.y, lean.z);
+      final push = n * 1.10 + lean * 1.05;
+      final base = p - _pivot;
+      for (var layer = 1; layer <= drawn; layer++) {
+        put(output[layer], basis.turn(base + push * (layer / shells * loft)));
+      }
     }
     return output;
   }
 
-  ({_Vector p, _Vector lean, double loft, StrandSocket? eye, _Vector shading})
-      _deform(_Vector position, _Vector n, _ViewBasis basis,
-          StrandSocketSampler? socket,
-          {bool body = false}) {
+  ({
+    _Vector p,
+    _Vector lean,
+    double loft,
+    StrandSocket? eye,
+    _Vector shading,
+    _Vector body
+  }) _deform(_Vector position, _Vector n, _ViewBasis basis,
+      StrandSocketSampler? socket) {
     final centered = position - _pivot;
     final rounded = _vector(
         centered.x / _extent.x, centered.y / _extent.y, centered.z / _extent.z);
@@ -184,7 +214,7 @@ class FluffyStrands {
         basis.x * math.sin(angle) + basis.y * math.cos(angle) + basis.z * .18;
     final lean = sweep - n * n.dot(sweep);
 
-    var p = position;
+    var p = position, body = position;
     var loft = 1.0;
     final eye = socket?.call(Offset(p.x, p.y), p.z, n.z);
     if (eye != null) {
@@ -195,13 +225,21 @@ class FluffyStrands {
           (_smooth(0, 1.3, -distance) * (1 - openness) + dome * openness) *
               _smooth(-.15, .38, -distance);
       final floorDepth = 1 - _smooth(-.15, 1.65, distance);
-      final lip = body
-          ? .15 * _smooth(-.10, 1, distance) * (1 - _smooth(1, 2.85, distance))
-          : 0.0;
-      p += _vector(0, 0, seat * (.56 * cap - .98 * floorDepth + lip));
+      final lip =
+          .15 * _smooth(-.10, 1, distance) * (1 - _smooth(1, 2.85, distance));
+      final indent = .56 * cap - .98 * floorDepth;
+      p += _vector(0, 0, seat * indent);
+      body += _vector(0, 0, seat * (indent + lip));
       loft = .07 + .93 * _smooth(.75, 3.7, distance);
     }
 
-    return (p: p, lean: lean, loft: loft, eye: eye, shading: shading);
+    return (
+      p: p,
+      lean: lean,
+      loft: loft,
+      eye: eye,
+      shading: shading,
+      body: body
+    );
   }
 }

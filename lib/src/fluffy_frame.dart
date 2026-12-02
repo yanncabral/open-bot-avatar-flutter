@@ -64,7 +64,7 @@ class FluffyFrame {
     final mesh = geometry.mesh;
     ({StrandSocket eye, double pocket})? sampleEye(
         int sample, double z, int a, int b, int c, double wb, double wc,
-        {required bool strand, bool relief = false}) {
+        {required bool strand, bool relief = false, bool center = false}) {
       if (socket == null) return null;
       final root = a ~/ 8 * 8;
       final wa = 1 - wb - wc;
@@ -75,7 +75,7 @@ class FluffyFrame {
               wc * mesh.vertices[6 * c + k];
       final normalZ = modelAttribute(5);
       if (normalZ < .03) return null;
-      final point = raster.samplePoint(sample);
+      final point = raster.samplePoint(sample, center: center);
       final model = geometry.center +
           Offset(cy * point.dx + sy * (sp * point.dy - cp * z),
               cp * point.dy + sp * z);
@@ -108,31 +108,38 @@ class FluffyFrame {
 
     final faces = mesh.indices.length ~/ 3;
     final bodyFaces = mesh.bodyIndices.length ~/ 3;
-    final surfaces = <List<double>>[];
+    final bodyAttributes = <double>[];
     final shellAttributes = <double>[];
     final shellHeights = Float32List(mesh.coarseVertices);
-    for (var i = 0; i <= drawn; i++) {
-      final layer = i / shells;
-      final attributes = i == 0 ? <double>[] : shellAttributes;
-      final heights = i == 0 ? null : shellHeights;
-      final projected = geometry.projectSurface(view, layer,
-          socket: socket,
-          shadeVertex: i <= 1 ? capture(attributes, heights: heights) : null);
-      surfaces.add(attributes);
-      raster.addSurface(projected, i == 0 ? mesh.bodyIndices : mesh.indices,
-          idOffset: i == 0 ? 0 : bodyFaces + (i - 1) * faces,
-          heights: heights,
-          cutoff: .21 + .59 * layer,
-          accepts: i == 0 ? null : keepCoat());
+    final projected = geometry.projectSurfaces(view, shells, drawn,
+        socket: socket,
+        bodyVertex: capture(bodyAttributes),
+        shellVertex: capture(shellAttributes, heights: shellHeights));
+    raster.addSurface(projected.first, mesh.bodyIndices);
+    final keepShell = keepCoat();
+    for (var i = 1; i <= drawn; i++) {
+      raster.addSurface(projected[i], mesh.indices,
+          idOffset: bodyFaces + (i - 1) * faces,
+          heights: shellHeights,
+          cutoff: .21 + .59 * i / shells,
+          accepts: keepShell);
     }
     // Both vertices in a cross-section share the lighting attributes.
-    final hair = <double>[];
-    raster.addStrands(
-        geometry.project(view, scale, socket: socket,
-            shadeVertex: (i, nx, ny, nz, x, y, z, lx, ly, lz) {
-          if (i.isEven) hair.addAll([nx, ny, nz, x, y, z, lx, ly, lz]);
-        }),
-        accepts: keepCoat(strand: true));
+    final hair = Float64List(geometry.strandCount(scale) * 4 * 9);
+    final hairMesh = geometry.project(view, scale, socket: socket,
+        shadeSection: (i, nx, ny, nz, x, y, z, lx, ly, lz) {
+      final at = i * 9;
+      hair[at] = nx;
+      hair[at + 1] = ny;
+      hair[at + 2] = nz;
+      hair[at + 3] = x;
+      hair[at + 4] = y;
+      hair[at + 5] = z;
+      hair[at + 6] = lx;
+      hair[at + 7] = ly;
+      hair[at + 8] = lz;
+    });
+    raster.addStrands(hairMesh, accepts: keepCoat(strand: true));
     final hairHeights = Float64List(hair.length ~/ 9)
       ..fillRange(0, hair.length ~/ 9, -1);
     double hairHeight(int vertex) {
@@ -154,14 +161,24 @@ class FluffyFrame {
     final pixelsRgba = Uint8List(pixels * pixels * 4);
     for (var pixel = 0; pixel < pixelsRgba.length; pixel += 4) {
       var red = 0.0, green = 0.0, blue = 0.0, coverage = 0;
-      for (var s = pixel; s < pixel + 4; s++) {
+      final first = raster.triangle[pixel];
+      final singleTriangle = first == raster.triangle[pixel + 1] &&
+          first == raster.triangle[pixel + 2] &&
+          first == raster.triangle[pixel + 3];
+      if (singleTriangle && first == -1) continue;
+      final sampleCount = singleTriangle ? 1 : 4;
+      double atSample(Float32List values, int s) => singleTriangle
+          ? (values[s] + values[s + 1] + values[s + 2] + values[s + 3]) / 4
+          : values[s];
+      for (var s = pixel; s < pixel + sampleCount; s++) {
         final id = raster.triangle[s];
         if (id == -1) continue;
         final int a, b, c;
         final List<double> attributes;
         final double layer;
         ({double tip, double across, double variation})? strand;
-        final wb = raster.weightB[s], wc = raster.weightC[s];
+        final wb = atSample(raster.weightB, s),
+            wc = atSample(raster.weightC, s);
         final wa = 1 - wb - wc;
         if (id >= 0) {
           a = id;
@@ -184,7 +201,7 @@ class FluffyFrame {
           a = indices[index];
           b = indices[index + 1];
           c = indices[index + 2];
-          attributes = surfaces[shell];
+          attributes = fromBody ? bodyAttributes : shellAttributes;
           layer = shell / shells;
         }
         final ia = id >= 0 ? 9 * (a ~/ 2) : 4 * a;
@@ -196,8 +213,9 @@ class FluffyFrame {
             wc * attributes[ic + k];
 
         final nx = attribute(0), ny = attribute(1), nz = attribute(2);
-        final socketSample = sampleEye(s, raster.depth[s], a, b, c, wb, wc,
-            strand: id >= 0, relief: true);
+        final socketSample = sampleEye(
+            s, atSample(raster.depth, s), a, b, c, wb, wc,
+            strand: id >= 0, relief: true, center: singleTriangle);
         final eye = socketSample?.eye;
         final pocket = socketSample?.pocket ?? 0;
         final d = eye?.distance ?? 4.0;
@@ -272,7 +290,7 @@ class FluffyFrame {
       pixelsRgba[pixel] = (255 * red / coverage).round();
       pixelsRgba[pixel + 1] = (255 * green / coverage).round();
       pixelsRgba[pixel + 2] = (255 * blue / coverage).round();
-      pixelsRgba[pixel + 3] = (255 * coverage / 4).round();
+      pixelsRgba[pixel + 3] = (255 * coverage / sampleCount).round();
     }
     return pixelsRgba;
   }

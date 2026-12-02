@@ -17,7 +17,8 @@ final _pathToken = RegExp(
 
 /// Reads the v1 SVG subset into a nonzero-fill Flutter path. Open contours are
 /// closed implicitly, as they are in the upstream definition renderer.
-Path parseAvatarPath(String data, {bool centered = false}) {
+Path parseAvatarPath(String data,
+    {bool centered = false, List<List<Offset>>? polygons}) {
   if (data.length > 6000) {
     throw const FormatException(
         'An avatar path can have at most 6000 characters.');
@@ -47,6 +48,7 @@ Path parseAvatarPath(String data, {bool centered = false}) {
   var start = Offset.zero;
   Offset? cubicControl, quadraticControl;
   var open = false;
+  List<Offset>? polygon;
   var subpaths = 0, segments = 0;
 
   void countSegment() {
@@ -117,21 +119,25 @@ Path parseAvatarPath(String data, {bool centered = false}) {
         }
         current = start = point(0);
         path.moveTo(current.dx, current.dy);
+        if (polygons != null) polygons.add(polygon = [current]);
         open = true;
         command = command == 'M' ? 'L' : 'l';
       case 'L':
         current = point(0);
         path.lineTo(current.dx, current.dy);
+        polygon?.add(current);
       case 'H':
         final x = origin.dx + args[0];
         check(x);
         current = Offset(x, current.dy);
         path.lineTo(current.dx, current.dy);
+        polygon?.add(current);
       case 'V':
         final y = origin.dy + args[0];
         check(y);
         current = Offset(current.dx, y);
         path.lineTo(current.dx, current.dy);
+        polygon?.add(current);
       case 'C':
       case 'S':
         final control =
@@ -140,7 +146,21 @@ Path parseAvatarPath(String data, {bool centered = false}) {
         check(control.dy);
         final i = upper == 'C' ? 2 : 0;
         nextCubic = point(i);
+        final previous = current;
         current = point(i + 2);
+        if (polygon != null) {
+          final curvature = math.max(
+              (previous - control * 2 + nextCubic).distance,
+              (control - nextCubic * 2 + current).distance);
+          final count = math.sqrt(.75 * curvature / .02).ceil().clamp(2, 128);
+          for (var k = 1; k <= count; k++) {
+            final t = k / count, u = 1 - t;
+            polygon.add(previous * (u * u * u) +
+                control * (3 * u * u * t) +
+                nextCubic * (3 * u * t * t) +
+                current * (t * t * t));
+          }
+        }
         path.cubicTo(control.dx, control.dy, nextCubic.dx, nextCubic.dy,
             current.dx, current.dy);
       case 'Q':
@@ -151,7 +171,17 @@ Path parseAvatarPath(String data, {bool centered = false}) {
         check(control.dx);
         check(control.dy);
         nextQuadratic = control;
+        final previous = current;
         current = point(upper == 'Q' ? 2 : 0);
+        if (polygon != null) {
+          final curvature = (previous - control * 2 + current).distance;
+          final count = math.sqrt(.25 * curvature / .02).ceil().clamp(2, 128);
+          for (var k = 1; k <= count; k++) {
+            final t = k / count, u = 1 - t;
+            polygon.add(
+                previous * (u * u) + control * (2 * u * t) + current * (t * t));
+          }
+        }
         path.quadraticBezierTo(control.dx, control.dy, current.dx, current.dy);
       case 'A':
         final [rx, ry, rotation, large, sweep, _, _] = args;
@@ -174,6 +204,9 @@ Path parseAvatarPath(String data, {bool centered = false}) {
               largeArc: large == 1,
               clockwise: sweep == 1);
         }
+        if (polygon != null)
+          _sampleArc(
+              current, end, rx, ry, rotation, large == 1, sweep == 1, polygon);
         current = end;
     }
     cubicControl = nextCubic;
@@ -181,4 +214,52 @@ Path parseAvatarPath(String data, {bool centered = false}) {
   }
   if (open) path.close();
   return path;
+}
+
+// The reference volume tessellates elliptical arcs by their sagitta.
+void _sampleArc(Offset a, Offset b, double rx, double ry, double rotation,
+    bool large, bool sweep, List<Offset> out) {
+  if (rx == 0 || ry == 0 || a == b) {
+    out.add(b);
+    return;
+  }
+  final phi = (rotation % 360) * math.pi / 180;
+  final cos = math.cos(phi), sin = math.sin(phi);
+  final delta = (a - b) / 2;
+  final x = cos * delta.dx + sin * delta.dy;
+  final y = -sin * delta.dx + cos * delta.dy;
+  final fit = x * x / (rx * rx) + y * y / (ry * ry);
+  if (!fit.isFinite) {
+    out.add(b);
+    return;
+  }
+  if (fit > 1) {
+    final k = math.sqrt(fit);
+    rx *= k;
+    ry *= k;
+  }
+  final xTerm = ry * ry * x * x, yTerm = rx * rx * y * y;
+  if (xTerm + yTerm == 0) {
+    out.add(b);
+    return;
+  }
+  final coef = (large == sweep ? -1 : 1) *
+      math.sqrt(
+          math.max(0, (rx * rx * ry * ry - xTerm - yTerm) / (xTerm + yTerm)));
+  final cx = coef * rx * y / ry, cy = -coef * ry * x / rx;
+  final center = Offset(cos * cx - sin * cy, sin * cx + cos * cy) + (a + b) / 2;
+  final start = Offset((x - cx) / rx, (y - cy) / ry);
+  final end = Offset((-x - cx) / rx, (-y - cy) / ry);
+  final initial = math.atan2(start.dy, start.dx);
+  var travel = math.atan2(start.dx * end.dy - start.dy * end.dx,
+      start.dx * end.dx + start.dy * end.dy);
+  if (!sweep && travel > 0) travel -= 2 * math.pi;
+  if (sweep && travel < 0) travel += 2 * math.pi;
+  final step = 2 * math.acos(math.max(-1, 1 - .02 / math.max(rx, ry)));
+  final count = (travel.abs() / step).ceil().clamp(4, 256);
+  for (var i = 1; i <= count; i++) {
+    final t = initial + travel * i / count;
+    final x = rx * math.cos(t), y = ry * math.sin(t);
+    out.add(center + Offset(cos * x - sin * y, sin * x + cos * y));
+  }
 }

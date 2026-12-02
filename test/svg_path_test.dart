@@ -17,6 +17,20 @@ void main() {
     expect(outline.computeMetrics().every((metric) => metric.isClosed), isTrue);
   });
 
+  test('volume contours retain vertices and sample curved SVG segments', () {
+    final polygons = <List<Offset>>[];
+    parseAvatarPath(
+        'M20 50 A30 30 0 0 1 80 50 Q80 80 50 80 C34 80 20 68 20 50Z',
+        polygons: polygons);
+    final contour = polygons.single;
+    expect(contour.first, const Offset(20, 50));
+    expect(contour.last, const Offset(20, 50));
+    expect(contour, contains(const Offset(50, 80)));
+    expect(contour.map((point) => point.dy),
+        everyElement(inInclusiveRange(20, 80)));
+    expect(contour.any((point) => point.dy < 20.05), isTrue);
+  });
+
   test('quadratic, smooth cubic, relative and explicit curve commands agree',
       () {
     final short = parseAvatarPath(

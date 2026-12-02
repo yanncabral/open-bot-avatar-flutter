@@ -45,9 +45,9 @@ void main() {
     expect(alpha(13, 4), closeTo(88, 8));
   });
 
-  test('surface finish opacity scales the composited image', () async {
-    final definition = getAvatarExample('mug')!;
-    for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+  for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+    test('${material.name} opacity scales the composited image', () async {
+      final definition = getAvatarExample('mug')!;
       Future<int> sample(Color color) async {
         final image = await renderAvatarImage(
           definition: definition,
@@ -70,8 +70,8 @@ void main() {
       final faded = await sample(const Color(0x80ff6a1a));
       expect(solid, greaterThan(30));
       expect(faded, closeTo(solid * 128 / 255, 1));
-    }
-  });
+    });
+  }
 
   test('glass mark resolution is independent of repeated outline order',
       () async {

@@ -25,11 +25,12 @@ class FluffyRaster {
   static const _sampleX = [.375, .875, .125, .625];
   static const _sampleY = [.125, .375, .625, .875];
 
-  Offset samplePoint(int index) {
+  Offset samplePoint(int index, {bool center = false}) {
     final pixel = index ~/ 4, sample = index % 4;
     final scale = 2 * radius / size;
-    return Offset((pixel % size + _sampleX[sample]) * scale - radius,
-        (pixel ~/ size + _sampleY[sample]) * scale - radius);
+    return Offset(
+        (pixel % size + (center ? .5 : _sampleX[sample])) * scale - radius,
+        (pixel ~/ size + (center ? .5 : _sampleY[sample])) * scale - radius);
   }
 
   /// Adds an outward-facing surface. Surface triangles use negative
@@ -75,24 +76,30 @@ class FluffyRaster {
     final det = abx * acy - aby * acx;
     if (det.abs() < 1e-10 || (cullBack && det < 0)) return;
 
-    final left = math.max(0, math.min(ax, math.min(bx, cx)).floor());
-    final right = math.min(size - 1, math.max(ax, math.max(bx, cx)).floor());
-    final top = math.max(0, math.min(ay, math.min(by, cy)).floor());
-    final bottom = math.min(size - 1, math.max(ay, math.max(by, cy)).floor());
+    final minX = math.min(ax, math.min(bx, cx));
+    final maxX = math.max(ax, math.max(bx, cx));
+    final minY = math.min(ay, math.min(by, cy));
+    final maxY = math.max(ay, math.max(by, cy));
     final az = positions[3 * a + 2];
     final abz = positions[3 * b + 2] - az;
     final acz = positions[3 * c + 2] - az;
 
-    for (var y = top; y <= bottom; y++) {
-      for (var x = left; x <= right; x++) {
-        final pixel = (y * size + x) * 4;
-        for (var sample = 0; sample < 4; sample++) {
-          final px = x + _sampleX[sample] - ax;
-          final py = y + _sampleY[sample] - ay;
+    for (var sample = 0; sample < 4; sample++) {
+      final sx = _sampleX[sample], sy = _sampleY[sample];
+      final left = math.max(0, (minX - sx).ceil());
+      final right = math.min(size - 1, (maxX - sx).floor());
+      if (left > right) continue;
+      final top = math.max(0, (minY - sy).ceil());
+      final bottom = math.min(size - 1, (maxY - sy).floor());
+      for (var y = top; y <= bottom; y++) {
+        final py = y + sy - ay;
+        final row = y * size * 4 + sample;
+        for (var x = left; x <= right; x++) {
+          final px = x + sx - ax;
           final wb = (px * acy - py * acx) / det;
           final wc = (abx * py - aby * px) / det;
           if (wb < 0 || wc < 0 || wb + wc > 1) continue;
-          final index = pixel + sample;
+          final index = row + x * 4;
           final z = az + wb * abz + wc * acz;
           if (z < depth[index]) continue;
           if (heights != null &&

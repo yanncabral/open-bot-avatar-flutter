@@ -74,10 +74,14 @@ class AvatarVolume {
   final ({Offset center, double scale})? markPlacement;
 
   AvatarVolume(Path outline, AvatarEyes eyes, double depth,
-      {this.markPlacement}) {
+      {this.markPlacement, List<List<Offset>>? polygons}) {
+    final metrics = outline.computeMetrics().toList();
+    final aligned = polygons != null && polygons.length == metrics.length;
     final contours = [
-      for (final metric in outline.computeMetrics())
-        if (metric.length > .01) _Contour(metric),
+      for (final (i, metric) in metrics.indexed)
+        if (metric.length > .01)
+          _Contour(
+              metric, aligned && polygons[i].length >= 3 ? polygons[i] : null),
     ];
     bounds = contours.fold<Rect?>(
             null,
@@ -269,9 +273,9 @@ class AvatarVolume {
 }
 
 class _Contour {
-  _Contour(PathMetric metric)
+  _Contour(PathMetric metric, [List<Offset>? polygon])
       : path = (metric.extractPath(0, metric.length)..close()),
-        points = _samples(metric) {
+        points = polygon ?? _samples(metric) {
     bounds = Rect.fromLTRB(
       points.map((p) => p.dx).reduce(math.min),
       points.map((p) => p.dy).reduce(math.min),
@@ -513,6 +517,25 @@ class _VolumePart {
       }
     }
     return _contour(values, 0);
+  }
+
+  bool _polygonContains(Offset point) {
+    var winding = 0;
+    for (final edge in segments) {
+      final y = point.dy - edge.start.dy;
+      if (y >= 0 && y < edge.delta.dy) {
+        if (edge.delta.dx * y - (point.dx - edge.start.dx) * edge.delta.dy >
+            0) {
+          winding++;
+        }
+      } else if (y < 0 && y >= edge.delta.dy) {
+        if (edge.delta.dx * y - (point.dx - edge.start.dx) * edge.delta.dy <
+            0) {
+          winding--;
+        }
+      }
+    }
+    return winding != 0;
   }
 
   double _distance(Offset p) {

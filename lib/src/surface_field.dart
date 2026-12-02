@@ -130,7 +130,7 @@ class SurfaceField {
     final length = nx * ny * nz;
     final field = Float32List(length)..fillRange(0, length, -32.0);
     for (final part in volume._parts) {
-      final distances = _distances(part, origin, step, nx, ny);
+      final distances = _distances(part, origin, step, nx, ny, polygon: true);
       _pileField(field, distances, part, origin, z0, step, nx, ny, nz);
     }
     return (
@@ -146,13 +146,17 @@ class SurfaceField {
   }
 
   static Float32List _distances(
-      _VolumePart part, Offset origin, double step, int nx, int ny) {
+      _VolumePart part, Offset origin, double step, int nx, int ny,
+      {bool polygon = false}) {
     final distances = Float32List(nx * ny);
     for (var y = 0; y < ny; y++) {
       for (var x = 0; x < nx; x++) {
         final point = origin + Offset(x * step, y * step);
         final d = part._distance(point);
-        distances[y * nx + x] = part.outline.contains(point) ? d : -d;
+        final inside = polygon
+            ? part._polygonContains(point)
+            : part.outline.contains(point);
+        distances[y * nx + x] = inside ? d : -d;
       }
     }
     return distances;

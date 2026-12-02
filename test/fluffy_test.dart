@@ -14,6 +14,7 @@ import 'package:open_bot_avatar/src/fluffy_frame.dart';
 import 'package:open_bot_avatar/src/fluffy_socket.dart';
 import 'package:open_bot_avatar/src/dye_ramp.dart';
 import 'package:open_bot_avatar/src/volume.dart';
+import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -190,6 +191,21 @@ void main() {
     expect(edges.values.where((winding) => winding != 0), isEmpty);
   });
 
+  test('curved coat meshes match upstream surface and root counts', () {
+    const counts = {
+      'controller': (15362, 30720, 42090),
+      'sprout': (17526, 35048, 47299),
+    };
+    for (final MapEntry(key: id, value: (vertices, triangles, roots))
+        in counts.entries) {
+      final geometry = AvatarGeometry(getAvatarExample(id)!);
+      final mesh = FluffyMesh.bake(geometry.volume(6));
+      expect(mesh.vertices.length, vertices * 6, reason: id);
+      expect(mesh.indices.length, triangles * 3, reason: id);
+      expect(mesh.roots.length, roots * 8, reason: id);
+    }
+  });
+
   test('projected fluffy ribbons retain screen width and taper when turned',
       () {
     final mug = getAvatarExample('mug')!;
@@ -265,7 +281,7 @@ void main() {
     final ribbons = projector.project(view, 1.2);
     final isolated = FluffyRaster(96, 78)..addStrands(ribbons);
     final combined = FluffyRaster(96, 78)
-      ..addSurface(projector.projectSurface(view, 0), mesh.indices)
+      ..addSurface(projector.projectSurfaces(view, 1, 0).first, mesh.indices)
       ..addStrands(ribbons);
 
     var occluded = 0;
