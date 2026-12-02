@@ -438,13 +438,14 @@ class AvatarPainter extends CustomPainter {
       ));
     }
     mergeSort(objects, compare: (a, b) => a.depth.compareTo(b.depth));
-    final colorAlpha = color.a;
-    final bodyPaint = Paint()..color = color.withValues(alpha: 1);
-    final eyePaint = Paint()..color = eyeColor;
+    final fill = srgbColor(color);
+    final colorAlpha = fill.a;
+    final bodyPaint = Paint()..color = fill.withValues(alpha: 1);
+    final eyePaint = Paint()..color = srgbColor(eyeColor);
     // Resolve edge coverage once per run of body slices, preserving eye depth.
     if (canvas is! _SvgCanvas &&
         objects.every((object) => object.eye || object.winding != null)) {
-      final flatPaint = Paint()..color = color;
+      final flatPaint = Paint()..color = fill;
       Path? outline;
       for (final object in objects) {
         if (object.eye) {
@@ -577,6 +578,7 @@ class AvatarPainter extends CustomPainter {
       Canvas canvas, AvatarFrame current, Rect bounds, double pixelsPerUnit) {
     final placed =
         current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
+    final fill = srgbColor(color);
     for (final entry in placed) {
       final (:part, :growth) = entry;
       final turn = part.turn.isFinite ? part.turn : 0.0;
@@ -605,16 +607,16 @@ class AvatarPainter extends CustomPainter {
           canvas.drawRRect(
               RRect.fromRectAndRadius(
                   capsule, Radius.circular(capsule.width / 2)),
-              Paint()..color = color);
+              Paint()..color = fill);
         } else {
           renderer.capsule(canvas, capsule, color, pixelsPerUnit);
         }
       } else if (outline != null) {
         final renderer = markSurfaces[part.svg];
         if (part.svg case final source? when canvas is _SvgCanvas) {
-          canvas.drawSourcePath(outline, Paint()..color = color, source);
+          canvas.drawSourcePath(outline, Paint()..color = fill, source);
         } else if (renderer == null) {
-          canvas.drawPath(outline, Paint()..color = color);
+          canvas.drawPath(outline, Paint()..color = fill);
         } else {
           renderer.outlineMark(canvas, color, pixelsPerUnit);
         }

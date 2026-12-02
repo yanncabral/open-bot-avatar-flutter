@@ -23,7 +23,7 @@ void main() {
         green: .115062329491,
         blue: .508733677795);
     final definition = getAvatarExample('mug')!;
-    for (final material in [AvatarMaterial.fluffy, AvatarMaterial.glass]) {
+    for (final material in AvatarMaterial.values) {
       Future<Uint8List> raster(Color color) async {
         final image = await renderAvatarImage(
           definition: definition,
