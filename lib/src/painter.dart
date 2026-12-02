@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import 'definition.dart';
+import 'glass.dart';
 import 'motion.dart';
 import 'volume.dart';
 
@@ -109,7 +110,9 @@ class AvatarPainter extends CustomPainter {
       required this.color,
       required this.eyeColor,
       required this.depth,
-      required this.material})
+      required this.material,
+      this.glass,
+      this.devicePixelRatio = 1})
       : super(repaint: frame);
 
   final AvatarGeometry geometry;
@@ -117,6 +120,8 @@ class AvatarPainter extends CustomPainter {
   final Color color, eyeColor;
   final double depth;
   final AvatarMaterial material;
+  final GlassRenderer? glass;
+  final double devicePixelRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -125,7 +130,8 @@ class AvatarPainter extends CustomPainter {
     final current = frame.value;
     final pose = current.pose;
     final volume =
-        material == AvatarMaterial.flat ? geometry.volume(depth) : null;
+        material == AvatarMaterial.fluffy ? null : geometry.volume(depth);
+    final pixelSize = 100 / (side * devicePixelRatio);
     final bounds = volume?.bounds ?? geometry.bounds;
     final project = _Projection(pose, bounds.center);
     final scale = 1 - smooth((pose.dots + pose.bang) / .55);
@@ -145,7 +151,19 @@ class AvatarPainter extends CustomPainter {
     if (bodyScale > .001) {
       canvas.save();
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
-      if (volume == null) {
+      final refraction = glass;
+      if (refraction != null) {
+        refraction.body(canvas,
+            eyes: _eyeShapes(pose).toList(),
+            eyeScale: geometry.eyeScale,
+            color: color,
+            ink: eyeColor,
+            pixelSize: pixelSize / bodyScale,
+            cy: project.cy,
+            sy: project.sy,
+            cp: project.cp,
+            sp: project.sp);
+      } else if (volume == null) {
         _body(canvas, project, half, current);
       } else {
         _flatVolume(canvas, project, volume, pose);
@@ -157,7 +175,7 @@ class AvatarPainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
     canvas.scale(side / 100);
-    _marks(canvas, current);
+    _marks(canvas, current, pixelSize);
     canvas.restore();
   }
 
@@ -235,9 +253,6 @@ class AvatarPainter extends CustomPainter {
     final direction = project.front ? 1.0 : -1.0;
     final cap = direction * half;
     final paint = Paint();
-    if (material == AvatarMaterial.glass) {
-      canvas.saveLayer(null, Paint()..color = const Color(0xcfffffff));
-    }
     if (half > 0) {
       final visible = geometry.edges
           .where((edge) => project.normalDepth(edge.normal) > 0)
@@ -253,8 +268,7 @@ class AvatarPainter extends CustomPainter {
           project.point(edge.b, half),
           project.point(edge.a, half),
         ];
-        paint.color = _tone(color,
-            material == AvatarMaterial.glass ? lighting + .18 : lighting);
+        paint.color = _tone(color, lighting);
         canvas.drawPath(Path()..addPolygon(points, true), paint);
       }
     }
@@ -264,7 +278,6 @@ class AvatarPainter extends CustomPainter {
     if (material == AvatarMaterial.fluffy) _fur(canvas, current);
     if (project.front) _eyes(canvas, current.pose);
     canvas.restore();
-    if (material == AvatarMaterial.glass) canvas.restore();
   }
 
   void _surface(Canvas canvas, Path path, Rect bounds, Color tint) {
@@ -280,46 +293,7 @@ class AvatarPainter extends CustomPainter {
             [0, .42, 1]);
         canvas.drawPath(path, paint);
       case AvatarMaterial.glass:
-        paint.shader = ui.Gradient.linear(bounds.topLeft, bounds.bottomRight, [
-          _tone(tint, 1.65),
-          _tone(tint, .91),
-          _tone(tint, .55),
-          _tone(tint, 1.6)
-        ], [
-          0,
-          .33,
-          .72,
-          1
-        ]);
         canvas.drawPath(path, paint);
-        canvas.save();
-        canvas.clipPath(path);
-        final glare = Offset(
-            bounds.left + bounds.width * .28, bounds.top + bounds.height * .19);
-        canvas.drawOval(
-            Rect.fromCenter(
-                center: glare,
-                width: bounds.width * .41,
-                height: bounds.height * .11),
-            Paint()
-              ..shader = ui.Gradient.radial(glare, bounds.width * .22,
-                  [const Color(0xcfffffff), const Color(0x00ffffff)]));
-        canvas.drawPath(
-            path,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.5
-              ..shader = ui.Gradient.linear(
-                  bounds.topLeft, bounds.bottomRight, [
-                const Color(0xdfffffff),
-                const Color(0x00ffffff),
-                const Color(0xbfffffff)
-              ], [
-                0,
-                .54,
-                1
-              ]));
-        canvas.restore();
     }
   }
 
@@ -388,22 +362,27 @@ class AvatarPainter extends CustomPainter {
     }
   }
 
-  void _marks(Canvas canvas, AvatarFrame current) {
+  void _marks(Canvas canvas, AvatarFrame current, double pixelSize) {
     final bounds = geometry.bounds;
     final u = bounds.shortestSide.clamp(34.0, 78.0);
     final t = current.still ? 0.0 : current.time + noise(geometry.seed, 9) * 10;
-    void draw(double weight, void Function() parts) {
+    void draw(double weight, void Function(double growth) parts) {
       final growth = smooth((weight - .45) / .55);
       if (growth <= 0) return;
       canvas.save();
       canvas.translate(bounds.center.dx, bounds.center.dy);
       canvas.scale(growth);
-      parts();
+      parts(growth);
       canvas.restore();
     }
 
-    void shape(Offset center, double w, double h) {
+    void shape(Offset center, double w, double h, double growth) {
       final rect = Rect.fromCenter(center: center, width: w, height: h);
+      final refraction = glass;
+      if (refraction != null) {
+        refraction.capsule(canvas, rect, color, pixelSize / growth);
+        return;
+      }
       _surface(
           canvas,
           Path()
@@ -412,21 +391,21 @@ class AvatarPainter extends CustomPainter {
           color);
     }
 
-    draw(current.pose.dots, () {
+    draw(current.pose.dots, (growth) {
       for (var i = 0; i < 3; i++) {
         final phase = ((t - i * .17) % 1.25) / 1.25;
         final hop =
             current.still || phase >= .4 ? 0.0 : math.sin(math.pi * phase / .4);
         final width = .2 * u * (1 + .12 * hop);
-        shape(Offset((i - 1) * .31 * u, -.16 * u * hop), width, width);
+        shape(Offset((i - 1) * .31 * u, -.16 * u * hop), width, width, growth);
       }
     });
-    draw(current.pose.bang, () {
+    draw(current.pose.bang, (growth) {
       final alarm = current.still ? 1.0 : unit((t % 2.6) / (2.6 * .3));
       final lift = -.09 * u * math.sin(math.pi * alarm);
       canvas.rotate(.2 * math.sin(3 * tau * alarm) * (1 - alarm));
-      shape(Offset(0, -.165 * u + lift), .21 * u, .5 * u);
-      shape(Offset(0, .3 * u + lift * .45), .23 * u, .23 * u);
+      shape(Offset(0, -.165 * u + lift), .21 * u, .5 * u, growth);
+      shape(Offset(0, .3 * u + lift * .45), .23 * u, .23 * u, growth);
     });
   }
 
@@ -473,7 +452,9 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.eyeColor != eyeColor ||
       oldDelegate.depth != depth ||
-      oldDelegate.material != material;
+      oldDelegate.material != material ||
+      oldDelegate.glass != glass ||
+      oldDelegate.devicePixelRatio != devicePixelRatio;
 }
 
 void _about(Canvas canvas, Offset center, void Function() transform) {

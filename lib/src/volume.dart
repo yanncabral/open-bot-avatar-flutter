@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'definition.dart';
 
+part 'glass_field.dart';
+
 enum VolumeAxis { depth, horizontal }
 
 typedef VolumeSlice = ({VolumeAxis axis, double at, Path outline});
@@ -23,7 +25,7 @@ class AvatarVolume {
                 bounds?.expandToInclude(contour.bounds) ?? contour.bounds) ??
         outline.getBounds();
     if (depth <= 0 || contours.isEmpty) {
-      depthSlices.add((axis: VolumeAxis.depth, at: 0, outline: outline));
+      _flatOutline = outline;
       eyePlanes = _planes(eyes, null);
       return;
     }
@@ -55,7 +57,7 @@ class AvatarVolume {
     }
 
     final axis = _horizontalAxis(outline, solids, bounds);
-    final parts = <_VolumePart>[];
+    final parts = _parts;
     for (final solid in solids) {
       final cuts = [
         for (final hole in holes)
@@ -68,12 +70,10 @@ class AvatarVolume {
               : null;
       final part = _VolumePart(solid, cuts, profile, depth / 6);
       parts.add(part);
-      depthSlices.addAll(part.depthSlices());
-      horizontalSlices.addAll(part.horizontalSlices());
     }
 
     if (parts.isEmpty) {
-      depthSlices.add((axis: VolumeAxis.depth, at: 0, outline: outline));
+      _flatOutline = outline;
     }
 
     _VolumePart? host;
@@ -87,13 +87,34 @@ class AvatarVolume {
         best = shared;
       }
     }
+    _eyeHost = host;
     eyePlanes = _planes(eyes, host);
   }
 
   late final Rect bounds;
   late final List<EyePlane> eyePlanes;
-  final depthSlices = <VolumeSlice>[];
-  final horizontalSlices = <VolumeSlice>[];
+  final _parts = <_VolumePart>[];
+  Path? _flatOutline;
+  late final List<VolumeSlice> depthSlices = [
+    if (_flatOutline case final outline?)
+      (axis: VolumeAxis.depth, at: 0.0, outline: outline),
+    for (final part in _parts) ...part.depthSlices(),
+  ];
+  late final List<VolumeSlice> horizontalSlices = [
+    for (final part in _parts) ...part.horizontalSlices(),
+  ];
+  _VolumePart? _eyeHost;
+  double socketDepth(Offset center, double scale) {
+    final host = _eyeHost;
+    if (host == null) return 0;
+    var top = 0.0;
+    for (final x in [-3.5, -1.75, 0.0, 1.75, 3.5]) {
+      for (final y in [-6.6, -3.3, 0.0, 3.3, 6.6]) {
+        top = math.max(top, host.surfaceAt(center + Offset(x, y) * scale));
+      }
+    }
+    return top;
+  }
 
   static List<EyePlane> _planes(AvatarEyes eyes, _VolumePart? host) => [
         for (final side in [-1, 1])

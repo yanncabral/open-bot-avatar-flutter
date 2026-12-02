@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'definition.dart';
+import 'glass.dart';
 import 'motion.dart';
 import 'painter.dart';
 
@@ -127,6 +128,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late final Ticker _ticker;
   late final ValueNotifier<AvatarFrame> _frame;
   late AvatarGeometry _geometry;
+  GlassRenderer? _glass;
+  ({AvatarGeometry geometry, double depth, bool highQuality})? _glassRequest;
+  double _devicePixelRatio = 1;
   late AvatarBehavior _state;
   late AvatarMood _mood;
   bool _reduce = false;
@@ -161,7 +165,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final viewId = View.maybeOf(context)?.viewId;
+    final view = View.maybeOf(context);
+    final viewId = view?.viewId;
+    _devicePixelRatio = view?.devicePixelRatio ?? 1;
+    _prepareGlass();
     if (viewId != _viewId) _pointerPosition = null;
     _viewId = viewId;
     _updateMotionPreference();
@@ -184,8 +191,35 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _stopFollowingPointer();
       }
     }
+    _prepareGlass();
     _updateMotionPreference();
     _refresh();
+  }
+
+  void _prepareGlass() {
+    final request = widget.material == AvatarMaterial.glass && widget.depth > 0
+        ? (
+            geometry: _geometry,
+            depth: widget.depth,
+            highQuality: widget.size * _devicePixelRatio >= 140
+          )
+        : null;
+    if (request == _glassRequest) return;
+    _glassRequest = request;
+    _glass?.dispose();
+    _glass = null;
+    if (request == null) return;
+    GlassRenderer.load(request.geometry.volume(request.depth),
+            highQuality: request.highQuality)
+        .then((renderer) {
+      if (!mounted || !identical(_glassRequest, request)) {
+        renderer.dispose();
+        return;
+      }
+      setState(() => _glass = renderer);
+    }, onError: (Object error, StackTrace stack) {
+      // Backends without runtime effects keep the flat rendering.
+    });
   }
 
   void _updateMotionPreference() {
@@ -355,7 +389,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
               color: widget.color,
               eyeColor: widget.eyeColor,
               depth: widget.depth,
-              material: widget.material),
+              material: widget.material,
+              glass: _glass,
+              devicePixelRatio: _devicePixelRatio),
         ),
       ),
     );
@@ -369,6 +405,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void dispose() {
     widget.controller?.removeListener(_refresh);
     if (widget.followPointer) _stopFollowingPointer();
+    _glassRequest = null;
+    _glass?.dispose();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();

@@ -1,0 +1,193 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'volume.dart';
+
+/// Owns the GPU resources for one avatar's ray-marched glass material.
+class GlassRenderer {
+  GlassRenderer._(
+      FragmentProgram program, this._image, this._field, this._volume)
+      : _body = program.fragmentShader(),
+        _capsule = program.fragmentShader();
+
+  final Image _image;
+  final GlassField _field;
+  final AvatarVolume _volume;
+  final FragmentShader _body, _capsule;
+
+  static Future<FragmentProgram>? _program;
+
+  static Future<FragmentProgram> _loadProgram() async {
+    try {
+      return await FragmentProgram.fromAsset(
+          'packages/open_bot_avatar/shaders/glass.frag');
+    } on Exception {
+      return FragmentProgram.fromAsset('shaders/glass.frag');
+    }
+  }
+
+  static Future<GlassRenderer> load(AvatarVolume volume,
+      {required bool highQuality}) async {
+    final program = await (_program ??= _loadProgram());
+    final field = GlassField.bake(volume, highQuality: highQuality);
+    final decoded = Completer<Image>();
+    decodeImageFromPixels(field.bytes, field.textureSide, field.textureSide,
+        PixelFormat.rgba8888, decoded.complete);
+    return GlassRenderer._(program, await decoded.future, field, volume);
+  }
+
+  void body(Canvas canvas,
+      {required List<Path> eyes,
+      required double eyeScale,
+      required Color color,
+      required Color ink,
+      required double pixelSize,
+      required double cy,
+      required double sy,
+      required double cp,
+      required double sp}) {
+    final center = _volume.bounds.center;
+    _paint(
+      canvas,
+      _body,
+      center: center,
+      radius: _field.radius,
+      bottom: _volume.bounds.bottom,
+      halfDepth: _field.halfDepth,
+      capsuleRadius: 0,
+      capsuleStem: 0,
+      pixelSize: pixelSize,
+      view: [cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp],
+      color: color,
+      ink: ink,
+      eyes: eyes,
+      eyeScale: eyeScale,
+    );
+  }
+
+  void capsule(Canvas canvas, Rect bounds, Color color, double pixelSize) {
+    final r = bounds.width / 2;
+    final h = math.max(0.0, bounds.height / 2 - r);
+    final radius =
+        (math.sqrt(2 * r * r + (r + h) * (r + h)) + 4).ceilToDouble();
+    _paint(canvas, _capsule,
+        center: bounds.center,
+        radius: radius,
+        bottom: bounds.bottom,
+        halfDepth: r,
+        capsuleRadius: r,
+        capsuleStem: h,
+        pixelSize: pixelSize,
+        view: const [1, 0, 0, 0, 1, 0, 0, 0, 1],
+        color: color,
+        ink: const Color(0),
+        eyes: const [],
+        eyeScale: 1);
+  }
+
+  void _paint(
+    Canvas canvas,
+    FragmentShader shader, {
+    required Offset center,
+    required double radius,
+    required double bottom,
+    required double halfDepth,
+    required double capsuleRadius,
+    required double capsuleStem,
+    required double pixelSize,
+    required List<double> view,
+    required Color color,
+    required Color ink,
+    required List<Path> eyes,
+    required double eyeScale,
+  }) {
+    final field = _field;
+    final tiles = field.textureSide ~/ field.gridXY;
+    final boxes = eyes.map((path) => path.getBounds()).toList();
+    final socketDepths = [
+      for (var i = 0; i < boxes.length; i++)
+        _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
+    ];
+    final values = <double>[
+      field.gridXY.toDouble(),
+      field.gridZ.toDouble(),
+      tiles.toDouble(),
+      field.textureSide.toDouble(),
+      field.origin.dx,
+      field.origin.dy,
+      -field.stepZ,
+      field.stepXY * (field.gridXY - 1),
+      field.stepXY * (field.gridXY - 1),
+      field.stepZ * (field.gridZ - 1),
+      field.stepXY,
+      field.stepZ,
+      center.dx,
+      center.dy,
+      0,
+      radius,
+      halfDepth,
+      bottom,
+      pixelSize,
+      capsuleRadius > 0 ? 1 : 0,
+      capsuleRadius,
+      capsuleStem,
+      ...view,
+      color.r,
+      color.g,
+      color.b,
+      ink.r,
+      ink.g,
+      ink.b,
+      for (var i = 0; i < 2; i++)
+        if (i < boxes.length) ...[
+          boxes[i].center.dx,
+          boxes[i].center.dy,
+          boxes[i].longestSide + 7.6,
+          socketDepths[i],
+        ] else ...[
+          0,
+          0,
+          0,
+          0
+        ],
+      for (var i = 0; i < 2; i++)
+        if (i < boxes.length) ...[
+          boxes[i].width,
+          boxes[i].height
+        ] else ...[
+          0,
+          0
+        ],
+      for (var i = 0; i < 2; i++)
+        ..._outline(i < eyes.length ? eyes[i] : null,
+            i < boxes.length ? boxes[i].center : Offset.zero),
+      color.a,
+      ink.a,
+    ];
+
+    for (var i = 0; i < values.length; i++) {
+      shader.setFloat(i, values[i]);
+    }
+    shader.setImageSampler(0, _image);
+    canvas.drawRect(Rect.fromCircle(center: center, radius: radius),
+        Paint()..shader = shader);
+  }
+
+  static Iterable<double> _outline(Path? path, Offset center) sync* {
+    final metric = path?.computeMetrics().firstOrNull;
+    for (var i = 0; i < 24; i++) {
+      final sample =
+          metric?.getTangentForOffset(metric.length * i / 24)?.position;
+      final point = sample == null ? Offset.zero : sample - center;
+      yield point.dx;
+      yield point.dy;
+    }
+  }
+
+  void dispose() {
+    _body.dispose();
+    _capsule.dispose();
+    _image.dispose();
+  }
+}

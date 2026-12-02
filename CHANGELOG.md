@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Render glass bodies and state marks using the upstream optical model in a Flutter fragment shader.
 - Infer rounded and revolved volumes for the flat material and project eyes onto the face surface.
 - Track mouse and touch input across the hosting Flutter view.
 
