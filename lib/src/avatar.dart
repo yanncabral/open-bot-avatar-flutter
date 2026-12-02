@@ -131,6 +131,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late AvatarGeometry _geometry;
   SurfaceRenderer? _surface;
   final _markSurfaces = <String, SurfaceRenderer?>{};
+  final _markModels = <String, AvatarVolume?>{};
+  final _highQualityMarks = <String>{};
+  double _surfacePixelsPerUnit = 1;
   ({
     AvatarGeometry geometry,
     double depth,
@@ -200,6 +203,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _prepareSurface(double logicalSize) {
+    final pixelsPerUnit = logicalSize * _devicePixelRatio / 100;
+    final resized = pixelsPerUnit != _surfacePixelsPerUnit;
+    _surfacePixelsPerUnit = pixelsPerUnit;
     final request = widget.material != AvatarMaterial.flat && widget.depth > 0
         ? (
             geometry: _geometry,
@@ -209,7 +215,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             fluffy: widget.material == AvatarMaterial.fluffy
           )
         : null;
-    if (request == _surfaceRequest) return;
+    if (request == _surfaceRequest) {
+      if (resized) _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
+      return;
+    }
     _surfaceRequest = request;
     final generation = ++_surfaceGeneration;
     _clearMarkSurfaces();
@@ -311,30 +320,40 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     for (final entry in marks) {
       final svg = entry.part.svg;
       final outline = entry.part.outline;
-      if (svg == null ||
-          outline == null ||
-          outline.getBounds().isEmpty ||
-          _markSurfaces.containsKey(svg)) continue;
-      if (_markSurfaces.length >= 12) {
-        final evicted = _markSurfaces.keys
-            .where((key) => !active.contains(key))
-            .firstOrNull;
+      if (svg == null || outline == null || outline.getBounds().isEmpty) {
+        continue;
+      }
+      final known = _markModels.containsKey(svg);
+      if (!known && _markModels.length >= 12) {
+        final evicted =
+            _markModels.keys.where((key) => !active.contains(key)).firstOrNull;
         if (evicted == null) continue;
+        _markModels.remove(evicted);
+        _highQualityMarks.remove(evicted);
         _markSurfaces.remove(evicted)?.dispose();
       }
-      _markSurfaces[svg] = null;
-      final volume = AvatarVolume.forMark(outline);
+      final volume =
+          _markModels.putIfAbsent(svg, () => AvatarVolume.forMark(outline));
       if (volume == null) continue;
+      final pixelsPerUnit =
+          _surfacePixelsPerUnit * (entry.part.scale * entry.growth).abs();
+      final highQuality = !request.fluffy &&
+          pixelsPerUnit.isFinite &&
+          pixelsPerUnit > 0 &&
+          SurfaceRenderer.markHighQuality(volume, pixelsPerUnit);
+      if (known && (!highQuality || _highQualityMarks.contains(svg))) continue;
+      if (highQuality) _highQualityMarks.add(svg);
       SurfaceRenderer.load(volume,
-              highQuality: request.highQuality, fluffy: request.fluffy)
+              highQuality: highQuality, fluffy: request.fluffy)
           .then((renderer) {
         if (!mounted ||
             generation != _surfaceGeneration ||
-            !_markSurfaces.containsKey(svg) ||
-            _markSurfaces[svg] != null) {
+            !identical(_markModels[svg], volume) ||
+            (!highQuality && _markSurfaces[svg]?.highQuality == true)) {
           renderer.dispose();
           return;
         }
+        _markSurfaces[svg]?.dispose();
         _markSurfaces[svg] = renderer;
         _frame.value = AvatarFrame(
             _frame.value.pose, _frame.value.time, _frame.value.still,
@@ -350,6 +369,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       renderer?.dispose();
     }
     _markSurfaces.clear();
+    _markModels.clear();
+    _highQualityMarks.clear();
   }
 
   ({AvatarPose pose, bool moving}) _advance() {

@@ -71,7 +71,8 @@ Future<Image> renderAvatarImage({
     if (material != AvatarMaterial.flat && depth > 0) {
       final fluffy = material == AvatarMaterial.fluffy;
       final highQuality = logicalSize >= 140;
-      Future<SurfaceRenderer?> prepare(AvatarVolume volume) async {
+      Future<SurfaceRenderer?> prepare(
+          AvatarVolume volume, bool highQuality) async {
         try {
           return await SurfaceRenderer.load(volume,
               highQuality: highQuality, fluffy: fluffy);
@@ -80,9 +81,9 @@ Future<Image> renderAvatarImage({
         }
       }
 
-      surface = await prepare(volume);
+      surface = await prepare(volume, highQuality);
       if (surface != null) {
-        for (final (:part, growth: _) in marks) {
+        for (final (:part, :growth) in marks) {
           final key = part.svg;
           final path = part.outline;
           if (key == null ||
@@ -91,7 +92,10 @@ Future<Image> renderAvatarImage({
               markSurfaces.containsKey(key)) continue;
           final model = AvatarVolume.forMark(path);
           if (model == null) continue;
-          final renderer = await prepare(model);
+          final pixelsPerUnit = scale * (part.scale * growth).abs();
+          if (!pixelsPerUnit.isFinite || pixelsPerUnit <= 0) continue;
+          final renderer = await prepare(model,
+              !fluffy && SurfaceRenderer.markHighQuality(model, pixelsPerUnit));
           if (renderer != null) markSurfaces[key] = renderer;
         }
       }

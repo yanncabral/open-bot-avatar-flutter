@@ -122,6 +122,11 @@ class SurfaceRenderer {
     );
   }
 
+  bool get highQuality => _atlas.key.$2;
+
+  static bool markHighQuality(AvatarVolume model, double pixelsPerUnit) =>
+      _markDensity(model.markPlacement!.scale / pixelsPerUnit) >= 1.4;
+
   void outlineMark(Canvas canvas, Color color, double pixelSize) {
     final placement = _volume.markPlacement!;
     canvas.save();
