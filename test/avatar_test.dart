@@ -538,4 +538,32 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
   });
+
+  testWidgets('switching to still mode samples the initial custom pose',
+      (tester) async {
+    final samples = <(double, double)>[];
+    final state = AvatarStateDefinition(
+      id: 'sample-clock',
+      startAge: .4,
+      builder: (context) {
+        samples.add((context.time, context.stateAge));
+        return context.base;
+      },
+    );
+    Widget avatar(bool still) => Center(
+          child: OpenBotAvatar(
+            definition: getAvatarExample('mug')!,
+            state: state,
+            still: still,
+          ),
+        );
+
+    await tester.pumpWidget(avatar(false));
+    await tester.pump(const Duration(seconds: 1));
+    expect(samples.last.$2, greaterThan(.4));
+    await tester.pumpWidget(avatar(true));
+    expect(samples.last, (0.0, .4));
+    await tester.pumpWidget(avatar(false));
+    expect(samples.last.$2, greaterThan(.4));
+  });
 }

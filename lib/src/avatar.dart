@@ -565,7 +565,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   bool _publish() {
     final current = _advance();
-    final frame = AvatarFrame(current.pose, _time, _still);
+    final frame = AvatarFrame(current.pose, widget.still ? 0 : _time, _still);
     final bounds = _geometry.volume(widget.depth).bounds;
     final marks = frame.layoutMarks(bounds, _geometry.seed);
     _prepareMarkSurfaces(marks);
@@ -796,11 +796,25 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       holdGaze: _holdGaze,
       reducedMotion: _still,
     );
-    return (
-      pose: step.poseAt(
+    final view = controller?.view ?? widget.view;
+    if (widget.still) {
+      // Sample a static pose independently of the live animation's clock.
+      return (
+        pose: computeAvatarPose(
           avatarId: widget.definition.id,
-          time: _time,
-          view: controller?.view ?? widget.view),
+          state: step.state,
+          mood: step.mood,
+          lookAt: step.gaze,
+          gazeWeight: step.gazeWeight,
+          reducedMotion: true,
+          view: view,
+        ),
+        moving: false
+      );
+    }
+    return (
+      pose:
+          step.poseAt(avatarId: widget.definition.id, time: _time, view: view),
       moving: step.moving
     );
   }
