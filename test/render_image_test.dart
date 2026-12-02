@@ -158,6 +158,29 @@ void main() {
     }
   });
 
+  test('small fluffy dots preserve their pigment at translucent edges',
+      () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      state: AvatarState.thinking,
+      material: AvatarMaterial.fluffy,
+      reducedMotion: true,
+      size: 64,
+    );
+    addTearDown(image.dispose);
+    final data =
+        (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+    var antialiased = 0;
+    for (var i = 0; i < data.lengthInBytes; i += 4) {
+      final alpha = data.getUint8(i + 3);
+      if (alpha < 32 || alpha > 180) continue;
+      antialiased++;
+      expect(data.getUint8(i + 1), lessThan(190));
+      expect(data.getUint8(i + 2), lessThan(140));
+    }
+    expect(antialiased, greaterThan(12));
+  });
+
   test('a rectangular view box clips content in the square padding', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('mug')!,
