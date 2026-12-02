@@ -258,6 +258,7 @@ class _SvgCanvas implements Canvas {
   final _draws = StringBuffer();
   final _saved = <({AvatarAffineTransform matrix, bool layer})>[];
   final _paths = Map<Path, String>.identity();
+  final _sourcePaths = <(String, PathFillType), String>{};
   AvatarAffineTransform _matrix = _identity;
   int _gradients = 0;
 
@@ -350,16 +351,35 @@ class _SvgCanvas implements Canvas {
     _drawPath(path, 'url(#$id)', 1);
   }
 
-  void _drawPath(Path path, String fill, double opacity) {
+  void drawSourcePath(Path path, Paint paint, String source) {
+    if (commands != null) {
+      drawPath(path, paint);
+    } else {
+      _drawPath(path, _svgColor(paint.color), paint.color.a, source: source);
+    }
+  }
+
+  void _drawPath(Path path, String fill, double opacity, {String? source}) {
     if (opacity <= 0) return;
-    final id = _paths.putIfAbsent(path, () {
-      final id = '@@p${_paths.length}';
-      final fillRule =
-          path.fillType == PathFillType.evenOdd ? 'evenodd' : 'nonzero';
-      _defs.write(
-          '<path id="$id" fill-rule="$fillRule" d="${_svgPath(path)}"/>');
+    final rule = path.fillType;
+    String define(String id, String data) {
+      final fillRule = rule == PathFillType.evenOdd ? 'evenodd' : 'nonzero';
+      _defs.write('<path id="$id" fill-rule="$fillRule" d="$data"/>');
       return id;
-    });
+    }
+
+    final String id;
+    if (source != null) {
+      id = _sourcePaths.putIfAbsent((source, rule), () {
+        final data = StringBuffer();
+        parseAvatarPath(source,
+            centered: true, canonical: data, preserveCanonicalPrecision: true);
+        return define('@@s${_sourcePaths.length}', data.toString());
+      });
+    } else {
+      id = _paths.putIfAbsent(
+          path, () => define('@@p${_paths.length}', _svgPath(path)));
+    }
     final m = _matrix;
     final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
     final alpha = opacity < 1 ? ' opacity="${_svgNumber(opacity)}"' : '';

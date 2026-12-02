@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Keep authored curve commands in SVG exports of depth-zero bodies and custom marks.
 - Match upstream eye and socket placement when custom eyes sit on separate parts.
 - Match the reference slice selection at shallow depths and preserve the order of slices at equal depths.
 - Match upstream volume sampling by using the tessellated outline for both fill and distance.

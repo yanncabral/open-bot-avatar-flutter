@@ -164,6 +164,27 @@ void main() {
     expect(RegExp('<use ').allMatches(thinking), hasLength(3));
   });
 
+  test('SVG preserves authored curves for flat bodies and custom marks', () {
+    final body = renderAvatarSvg(
+      definition: definition,
+      depth: 0,
+      reducedMotion: true,
+    );
+    expect(body,
+        contains(RegExp(r'<path [^>]+ d="M22(?:\.0)? 20(?:\.0)?L[^"]+C')));
+    final mark = AvatarMarkDefinition(
+      id: 'curve',
+      builder: (_) =>
+          [AvatarMarkPart.svg('m-6.1234,-4 q6 -8 12 0 a6 4 0 0 1 -12 0z')],
+    );
+    final marked = renderAvatarSvg(
+      definition: definition,
+      pose: AvatarPose()..showMark(mark),
+      reducedMotion: true,
+    );
+    expect(marked, contains(RegExp(r'd="M-6\.1234 -4(?:\.0)?Q[^"]+A[^"]+Z"')));
+  });
+
   test('SVG clamps requested display dimensions like the reference', () {
     String render(double size) => renderAvatarSvg(
           definition: definition,

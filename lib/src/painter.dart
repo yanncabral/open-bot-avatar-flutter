@@ -73,7 +73,8 @@ class AvatarGeometry {
   static final _geometries = <_GeometryKey, AvatarGeometry>{};
 
   AvatarGeometry._(AvatarDefinition definition)
-      : eyes = definition.eyes,
+      : sourcePath = definition.path,
+        eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
     path = parseAvatarPath(definition.path,
         polygons: _polygons, reversedContours: _reversedContours);
@@ -87,6 +88,7 @@ class AvatarGeometry {
     eyeScale = scale;
   }
 
+  final String sourcePath;
   late final Path path;
   final _reversedContours = <Path>[];
   final _polygons = <List<Offset>>[];
@@ -389,7 +391,11 @@ class AvatarPainter extends CustomPainter {
       }
       canvas.save();
       canvas.transform(object.matrix);
-      canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
+      if (canvas is _SvgCanvas && depth == 0 && !object.eye) {
+        canvas.drawSourcePath(object.path, bodyPaint, geometry.sourcePath);
+      } else {
+        canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
+      }
       canvas.restore();
     }
     if (groupOpen) canvas.restore();
@@ -439,7 +445,9 @@ class AvatarPainter extends CustomPainter {
         }
       } else if (outline != null) {
         final renderer = markSurfaces[part.svg];
-        if (renderer == null) {
+        if (part.svg case final source? when canvas is _SvgCanvas) {
+          canvas.drawSourcePath(outline, Paint()..color = color, source);
+        } else if (renderer == null) {
           canvas.drawPath(outline, Paint()..color = color);
         } else {
           renderer.outlineMark(canvas, color, pixelSize);

@@ -23,6 +23,7 @@ Path parseAvatarPath(String data,
     {bool centered = false,
     List<List<Offset>>? polygons,
     StringBuffer? canonical,
+    bool preserveCanonicalPrecision = false,
     List<Path>? reversedContours}) {
   if (data.length > 6000) {
     throw const FormatException(
@@ -46,6 +47,10 @@ Path parseAvatarPath(String data,
     cursor = token.end;
   }
   if (tokens.isEmpty) throw const FormatException('The SVG path is empty.');
+
+  String number(double value) =>
+      preserveCanonicalPrecision ? value.toString() : _pathNumber(value);
+  String coordinates(Offset point) => '${number(point.dx)} ${number(point.dy)}';
 
   final path = Path();
   var command = '';
@@ -143,7 +148,7 @@ Path parseAvatarPath(String data,
         }
         current = start = point(0);
         path.moveTo(current.dx, current.dy);
-        canonical?.write('M${_pathPoint(current)}');
+        canonical?.write('M${coordinates(current)}');
         if (polygons != null) polygons.add(polygon = [current]);
         open = true;
         command = command == 'M' ? 'L' : 'l';
@@ -151,7 +156,7 @@ Path parseAvatarPath(String data,
         recordLine(current);
         current = point(0);
         path.lineTo(current.dx, current.dy);
-        canonical?.write('L${_pathPoint(current)}');
+        canonical?.write('L${coordinates(current)}');
         polygon?.add(current);
       case 'H':
         recordLine(current);
@@ -159,7 +164,7 @@ Path parseAvatarPath(String data,
         check(x);
         current = Offset(x, current.dy);
         path.lineTo(current.dx, current.dy);
-        canonical?.write('L${_pathPoint(current)}');
+        canonical?.write('L${coordinates(current)}');
         polygon?.add(current);
       case 'V':
         recordLine(current);
@@ -167,7 +172,7 @@ Path parseAvatarPath(String data,
         check(y);
         current = Offset(current.dx, y);
         path.lineTo(current.dx, current.dy);
-        canonical?.write('L${_pathPoint(current)}');
+        canonical?.write('L${coordinates(current)}');
         polygon?.add(current);
       case 'C':
       case 'S':
@@ -200,7 +205,7 @@ Path parseAvatarPath(String data,
         path.cubicTo(control.dx, control.dy, nextCubic.dx, nextCubic.dy,
             current.dx, current.dy);
         canonical?.write(
-            'C${_pathPoint(control)} ${_pathPoint(nextCubic)} ${_pathPoint(current)}');
+            'C${coordinates(control)} ${coordinates(nextCubic)} ${coordinates(current)}');
       case 'Q':
       case 'T':
         final control = upper == 'Q'
@@ -225,7 +230,7 @@ Path parseAvatarPath(String data,
               control.dx, control.dy, previous.dx, previous.dy));
         }
         path.quadraticBezierTo(control.dx, control.dy, current.dx, current.dy);
-        canonical?.write('Q${_pathPoint(control)} ${_pathPoint(current)}');
+        canonical?.write('Q${coordinates(control)} ${coordinates(current)}');
       case 'A':
         final [rx, ry, rotation, large, sweep, _, _] = args;
         if (rx < 0 || ry < 0) {
@@ -241,9 +246,8 @@ Path parseAvatarPath(String data,
         _appendArc(path, polygon, current, end, rx, ry, rotation, large == 1,
             sweep == 1, reversedContours == null ? null : reverse);
         current = end;
-        canonical?.write(
-            'A${_pathNumber(rx)} ${_pathNumber(ry)} ${_pathNumber(rotation)} '
-            '${large.toInt()} ${sweep.toInt()} ${_pathPoint(end)}');
+        canonical?.write('A${number(rx)} ${number(ry)} ${number(rotation)} '
+            '${large.toInt()} ${sweep.toInt()} ${coordinates(end)}');
     }
     cubicControl = nextCubic;
     quadraticControl = nextQuadratic;
@@ -253,9 +257,6 @@ Path parseAvatarPath(String data,
   }
   return path;
 }
-
-String _pathPoint(Offset point) =>
-    '${_pathNumber(point.dx)} ${_pathNumber(point.dy)}';
 
 String _pathNumber(double value) {
   final scaled = value * 100;
