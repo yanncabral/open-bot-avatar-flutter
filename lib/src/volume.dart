@@ -270,18 +270,42 @@ class AvatarVolume {
 class _Contour {
   _Contour(PathMetric metric)
       : path = (metric.extractPath(0, metric.length)..close()),
-        points = [
-          for (var i = 0, count = (metric.length / .7).ceil().clamp(3, 1400);
-              i < count;
-              i++)
-            metric.getTangentForOffset(metric.length * i / count)!.position,
-        ] {
+        points = _samples(metric) {
     bounds = Rect.fromLTRB(
       points.map((p) => p.dx).reduce(math.min),
       points.map((p) => p.dy).reduce(math.min),
       points.map((p) => p.dx).reduce(math.max),
       points.map((p) => p.dy).reduce(math.max),
     );
+  }
+
+  static List<Offset> _samples(PathMetric metric) {
+    final count = (metric.length / .7).ceil().clamp(3, 1400);
+    final step = metric.length / count;
+    var previous = metric.getTangentForOffset(0)!;
+    final points = [previous.position];
+    for (var i = 1; i <= count; i++) {
+      final current = metric.getTangentForOffset(i * step)!;
+      if ((previous.vector - current.vector).distanceSquared > .20) {
+        // Refine sharp changes on the original path so the chord between
+        // two regular samples cannot erase the vertex of a narrow shape.
+        var lo = (i - 1) * step, hi = i * step;
+        for (var j = 0; j < 12; j++) {
+          final mid = (lo + hi) / 2;
+          final direction = metric.getTangentForOffset(mid)!.vector;
+          if ((direction - previous.vector).distanceSquared <
+              (direction - current.vector).distanceSquared) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        points.add(metric.getTangentForOffset((lo + hi) / 2)!.position);
+      }
+      if (i < count) points.add(current.position);
+      previous = current;
+    }
+    return points;
   }
 
   final Path path;

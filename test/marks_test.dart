@@ -26,6 +26,10 @@ void main() {
         diamond.parts((unit: 50, time: 0, still: true)).single.outline!;
     final volume = AvatarVolume.forMark(outline)!;
     expect(volume.markPlacement!.scale, closeTo(2.12132034, .0001));
+    expect(volume.bounds.left, closeTo(16.0589, .001));
+    expect(volume.bounds.right, closeTo(83.9411, .001));
+    expect(volume.bounds.top, closeTo(16.0589, .001));
+    expect(volume.bounds.bottom, closeTo(83.9411, .001));
   });
 
   test('blend orders marks by ID and uses the destination definition', () {
