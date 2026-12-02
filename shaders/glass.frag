@@ -31,7 +31,7 @@ vec3 sampleOuterStudio(vec3 dirS, vec3 jewelTint) {
   vec3 d = normalize(dirS);
 
   // Color-accurate quiet dark studio gradient
-  float upFade = smoothstep(0.9, -0.9, d.y);
+  float upFade = (1.0 - smoothstep(-0.9, 0.9, d.y));
   vec3 baseRoom = mix(vec3(0.020), jewelTint * 0.14, 0.42) * (0.65 + 0.55 * upFade);
   float floorBounce = pow(clamp(d.y, 0.0, 1.0), 2.2);
   vec3 col = baseRoom + jewelTint * (0.42 * floorBounce);
@@ -45,7 +45,7 @@ vec3 sampleOuterStudio(vec3 dirS, vec3 jewelTint) {
   float rightStrip   = softbox(d, vec3( 0.84, -0.18, -0.50), vec2(0.095, 0.52), 0.080,  0.14);
 
   // Soft perimeter rim fill so curved bevels & cylindrical walls gleam smoothly at every rotation
-  float sideGlow = pow(clamp(1.0 - abs(d.z), 0.0, 1.0), 1.8) * (0.55 + 0.45 * smoothstep(0.6, -0.7, d.y));
+  float sideGlow = pow(clamp(1.0 - abs(d.z), 0.0, 1.0), 1.8) * (0.55 + 0.45 * (1.0 - smoothstep(-0.7, 0.6, d.y)));
   col += vec3(1.0) * (keyMain * 13.0 + keyRim * 8.0 + leftShoulder * 7.0 + leftHip * 4.5 + rightDome * 7.2 + rightStrip * 7.8);
   col += mix(jewelTint, vec3(0.95, 1.0, 1.0), 0.48) * (sideGlow * 1.15);
 
@@ -56,7 +56,7 @@ vec3 sampleInternalStudio(vec3 posS, vec3 dirS, vec3 jewelTint, float isTIR) {
   vec3 d = normalize(dirS);
 
   // Silky continuous studio cyclorama (color-accurate, zero hard horizon line)
-  float upFade = smoothstep(1.0, -1.0, d.y);
+  float upFade = (1.0 - smoothstep(-1.0, 1.0, d.y));
   vec3 col = mix(vec3(0.022), jewelTint * 0.22, 0.55) * (0.65 + 0.50 * upFade);
 
   // Smoothly feathered caustic tabletop bounce beneath the figurine
@@ -150,7 +150,7 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
     vec3 local;
     float dEye = socketDistance(p1, n1, local);
     if (dEye < 1.8) {
-      float lip = smoothstep(0.95, 0.04, dEye) * smoothstep(-0.06, 0.18, dEye);
+      float lip = (1.0 - smoothstep(0.04, 0.95, dEye)) * smoothstep(-0.06, 0.18, dEye);
       float lowerRight = smoothstep(-0.25, 0.85, local.y * 0.80 + local.x * 0.45);
       eyeBezel = lip * lowerRight;
 
@@ -191,7 +191,7 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
       vec3 exitDirS = normalize(view * rayDir);
       vec3 envOut = sampleInternalStudio(p1S, exitDirS, jewelTint, 0.0);
       accum += envOut * weight;
-      directTrans = weight * smoothstep(0.10, -0.70, exitDirS.z);
+      directTrans = weight * (1.0 - smoothstep(-0.70, 0.10, exitDirS.z));
     } else {
       float s = 0.0;
       float sPrev = 0.0;
@@ -232,7 +232,7 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
       if (!exited) {
         vec3 exitDirS = normalize(view * rayDir);
         accum += sampleInternalStudio(pExitS, exitDirS, jewelTint, 0.0) * beer * weight;
-        directTrans = weight * smoothstep(0.10, -0.70, exitDirS.z);
+        directTrans = weight * (1.0 - smoothstep(-0.70, 0.10, exitDirS.z));
       } else {
         vec3 nOut = calcNormalStride(pExit, 1.15);
         vec3 nIn = -nOut;
@@ -257,7 +257,7 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
           float reflWeight = weight * F_exit;
 
           accum += envOut * beer * exitWeight + reflEnv * beerTIR * reflWeight;
-          directTrans = exitWeight * smoothstep(0.10, -0.70, exitDirS.z);
+          directTrans = exitWeight * (1.0 - smoothstep(-0.70, 0.10, exitDirS.z));
           tirEnergy = reflWeight * 0.65;
         }
       }
