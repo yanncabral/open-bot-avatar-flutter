@@ -73,6 +73,35 @@ void main() {
     }
   });
 
+  test('glass mark resolution is independent of repeated outline order',
+      () async {
+    const path = 'M0 -16L16 0L0 16L-16 0Z';
+    final small =
+        AvatarMarkPart.svg(path, offset: const Offset(0, -24), scale: .5);
+    final large =
+        AvatarMarkPart.svg(path, offset: const Offset(0, 20), scale: 1.5);
+
+    Future<List<int>> pixels(List<AvatarMarkPart> parts) async {
+      final mark = AvatarMarkDefinition(id: 'diamonds', builder: (_) => parts);
+      final image = await renderAvatarImage(
+        definition: getAvatarExample('mug')!,
+        pose: AvatarPose()..showMark(mark),
+        material: AvatarMaterial.glass,
+        size: 160,
+        reducedMotion: true,
+      );
+      try {
+        return (await image.toByteData(format: ImageByteFormat.rawRgba))!
+            .buffer
+            .asUint8List();
+      } finally {
+        image.dispose();
+      }
+    }
+
+    expect(await pixels([small, large]), await pixels([large, small]));
+  });
+
   test('captures a glass mark with no mounted widget or controller', () async {
     final definition = getAvatarExample('mug')!;
     final pose = computeAvatarPose(

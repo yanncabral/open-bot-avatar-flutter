@@ -83,20 +83,25 @@ Future<Image> renderAvatarImage({
 
       surface = await prepare(volume, highQuality);
       if (surface != null) {
+        final outlines = <String, ({Path path, double pixelsPerUnit})>{};
         for (final (:part, :growth) in marks) {
           final key = part.svg;
           final path = part.outline;
-          if (key == null ||
-              path == null ||
-              path.getBounds().isEmpty ||
-              markSurfaces.containsKey(key)) continue;
+          if (key == null || path == null || path.getBounds().isEmpty) continue;
+          final partScale = part.scale.isFinite ? part.scale : 1.0;
+          final pixelsPerUnit = scale * (partScale * growth).abs();
+          if (!pixelsPerUnit.isFinite || pixelsPerUnit <= 0) continue;
+          if (pixelsPerUnit > (outlines[key]?.pixelsPerUnit ?? 0)) {
+            outlines[key] = (path: path, pixelsPerUnit: pixelsPerUnit);
+          }
+        }
+        for (final MapEntry(key: svg, value: (:path, :pixelsPerUnit))
+            in outlines.entries) {
           final model = AvatarVolume.forMark(path);
           if (model == null) continue;
-          final pixelsPerUnit = scale * (part.scale * growth).abs();
-          if (!pixelsPerUnit.isFinite || pixelsPerUnit <= 0) continue;
           final renderer = await prepare(model,
               !fluffy && SurfaceRenderer.markHighQuality(model, pixelsPerUnit));
-          if (renderer != null) markSurfaces[key] = renderer;
+          if (renderer != null) markSurfaces[svg] = renderer;
         }
       }
     }
