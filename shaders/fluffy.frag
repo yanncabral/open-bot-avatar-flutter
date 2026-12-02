@@ -376,8 +376,13 @@ vec4 traceCoat(vec2 xy) {
     }
   }
   if (start > stop) return vec4(0.);
-  vec4 acc = vec4(0.);
+  vec4 samples[6];
+  float depths[6];
+  float previousDepth = 0.;
+  bool needsSorting = false;
   for (int pass = 0; pass < 6; pass++) {
+    samples[pass] = vec4(0.);
+    depths[pass] = 1.e6;
     // Sample the long wisps between the outer layers and the shorter
     // fibers midway down the coat.
     bool fiberOnly = pass == 1 || pass == 3;
@@ -444,7 +449,30 @@ vec4 traceCoat(vec2 xy) {
     float pocketDepth = dot(unseated - p, n) / max(.01, seat);
     vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local, outward,
                       fiberOnly, fibers.yzw / max(.001, fibers.x), pocketDepth);
-    acc += (1. - acc.a) * vec4(shade * alpha, alpha);
+    samples[pass] = vec4(shade * alpha, alpha);
+    depths[pass] = t;
+    needsSorting = needsSorting || t < previousDepth;
+    previousDepth = t;
+  }
+
+  // A compressed shell can end up behind the next layer. Resolve the
+  // visible samples by ray distance before blending their coverage.
+  if (needsSorting) {
+    for (int i = 0; i < 5; i++) {
+      for (int j = 0; j < 5; j++) {
+        if (depths[j] <= depths[j + 1]) continue;
+        float depth = depths[j];
+        vec4 sampleColor = samples[j];
+        depths[j] = depths[j + 1];
+        samples[j] = samples[j + 1];
+        depths[j + 1] = depth;
+        samples[j + 1] = sampleColor;
+      }
+    }
+  }
+  vec4 acc = vec4(0.);
+  for (int i = 0; i < 6; i++) {
+    acc += (1. - acc.a) * samples[i];
   }
   return acc;
 }
