@@ -75,9 +75,11 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   float widthScale = inversesqrt(rootFraction);
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
-  float rise = max(0., altitude - .585);
-  float middleProgress = strandProgress(rise / 2.7);
-  vec2 footprint = position - density * middleProgress * 2.7 * lean * .86;
+  // Fur is packed down against the socket rim.
+  float loft = mix(.07, 1., smoothstep(.75, 3.7, socket));
+  float rise = max(0., altitude - (.52 * loft + .065));
+  float middleProgress = strandProgress(rise / (2.7 * loft));
+  vec2 footprint = position - density * middleProgress * 2.7 * loft * lean * .86;
   vec2 cell = floor(footprint);
   float coverage = 0.;
   vec3 samples = vec3(0.);
@@ -89,7 +91,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     float variation = hash(vec3(id, surface));
     if (socket < .10 - .08 * variation) continue;
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
-    float fiberLength = mix(1.6, 3.8, lengthSeed);
+    float fiberLength = mix(1.6, 3.8, lengthSeed) * loft;
     float progress = strandProgress(rise / fiberLength);
     if (progress >= 1.) continue;
     vec2 root = id + .5 + vec2(variation - .5, lengthSeed - .5) * .62;
