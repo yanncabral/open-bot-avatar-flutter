@@ -293,8 +293,10 @@ class SurfaceRenderer {
           0
         ],
       for (var i = 0; i < 2; i++)
-        ..._outline(i < boxes.length ? eyes[i] : null,
-            i < boxes.length ? boxes[i].center : Offset.zero),
+        ..._outline(
+            i < boxes.length ? eyes[i] : null,
+            i < boxes.length ? boxes[i].center : Offset.zero,
+            _fibers == null ? 40 : 24),
       ink.a,
       if (_dye case final dye?) dye.yellow,
     ];
@@ -356,11 +358,11 @@ class SurfaceRenderer {
     }
   }
 
-  static Iterable<double> _outline(Path? path, Offset center) sync* {
+  static Iterable<double> _outline(Path? path, Offset center, int count) sync* {
     final metric = path?.computeMetrics().firstOrNull;
-    for (var i = 0; i < 24; i++) {
+    for (var i = 0; i < count; i++) {
       final sample =
-          metric?.getTangentForOffset(metric.length * i / 24)?.position;
+          metric?.getTangentForOffset(metric.length * i / count)?.position;
       final point = sample == null ? Offset.zero : sample - center;
       yield point.dx;
       yield point.dy;

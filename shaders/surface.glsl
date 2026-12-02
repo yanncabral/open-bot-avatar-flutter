@@ -18,7 +18,10 @@ uniform vec3 color;                  // glass tint color (0..1)
 uniform vec3 ink;                    // eye ink color (0..1)
 uniform vec4 eyeRegion[2];           // face-plane center, square span, max host depth
 uniform vec2 eyeSize[2];
-uniform vec2 eyeOutline[48]; // 24 perimeter samples per eye, in face coordinates
+#ifndef EYE_OUTLINE_POINTS
+#define EYE_OUTLINE_POINTS 24
+#endif
+uniform vec2 eyeOutline[2 * EYE_OUTLINE_POINTS];
 uniform float inkAlpha;
 
 const float FAR = 3.8;
@@ -115,10 +118,10 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local, out vec2 outward) {
     float near2 = 1.e8;
     vec2 nearestDelta = vec2(0.);
     bool inside = false;
-    vec2 a = eyeOutline[24 * i + 23] * vec2(1., exposure);
+    vec2 a = eyeOutline[EYE_OUTLINE_POINTS * (i + 1) - 1] * vec2(1., exposure);
     q.y *= exposure;
-    for (int j = 0; j < 24; j++) {
-      vec2 b = eyeOutline[24 * i + j] * vec2(1., exposure);
+    for (int j = 0; j < EYE_OUTLINE_POINTS; j++) {
+      vec2 b = eyeOutline[EYE_OUTLINE_POINTS * i + j] * vec2(1., exposure);
       vec2 edge = b - a;
       vec2 d = q - a;
       vec2 nearest = d - edge * clamp(dot(d, edge) / max(dot(edge, edge), 0.00001), 0., 1.);

@@ -2,6 +2,7 @@
 #include <flutter/runtime_effect.glsl>
 out vec4 result;
 
+#define EYE_OUTLINE_POINTS 40
 #include "surface.glsl"
 
 const float IOR = 1.50;
