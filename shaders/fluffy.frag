@@ -178,10 +178,14 @@ float seatedHit(vec3 ro, vec3 rd, vec3 n, float hit, float stop) {
   return surfaceHit(ro, rd, min(t, stop), stop, 0.);
 }
 
-vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local) {
+vec3 roundedNormal(vec3 p, vec3 n) {
   vec3 extent = max(vec3((boxSpan.xy - 9.) * .5, halfDepth), vec3(1.));
   if (isCapsule > .5) extent = vec3(capsuleDims.x, capsuleDims.x + capsuleDims.y, capsuleDims.x);
-  vec3 normal = normalize(view * normalize(n + .78 * (p - pivot) / extent));
+  return normalize(n + .78 * (p - pivot) / extent);
+}
+
+vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local) {
+  vec3 normal = view * roundedNormal(p, n);
   float diffuse = dot(normal, normalize(vec3(-.52, -.83, .62)));
   float wrap = clamp((diffuse + .65) / 1.65, 0., 1.);
   float facingLight = clamp(.66 + .34 * diffuse, 0., 1.);
@@ -248,8 +252,9 @@ void main() {
       foot = p;
       socket = socketDistance(p, n, local);
     }
-    float wave = .21 * sin(dot(p, vec3(.11,.045,.08))) + .14 * sin(.13 * p.y - .07 * p.z);
-    float angle = .22 + .94 * (view * n).x + wave;
+    float wave = .21 * sin(dot(foot, vec3(.11,.045,.08)))
+      + .14 * sin(.13 * foot.y - .07 * foot.z);
+    float angle = .22 + .94 * (view * roundedNormal(foot, n)).x + wave;
     vec3 sweep = inv * vec3(sin(angle),cos(angle),.18);
     vec3 lean = sweep - n * dot(n,sweep);
     vec3 root = foot - 1.05 * layer * lean;
