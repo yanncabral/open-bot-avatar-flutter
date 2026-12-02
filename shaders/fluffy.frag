@@ -3,6 +3,7 @@
 #include "surface.glsl"
 
 out vec4 result;
+uniform sampler2D rootVolume;
 
 float hash(vec3 p) {
   p = fract(p * 0.1031);
@@ -10,14 +11,40 @@ float hash(vec3 p) {
   return fract((p.x + p.y) * p.z);
 }
 
-float roots(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3. - 2. * f);
-  return mix(
-    mix(mix(hash(i), hash(i + vec3(1.,0.,0.)), f.x),
-        mix(hash(i + vec3(0.,1.,0.)), hash(i + vec3(1.,1.,0.)), f.x), f.y),
-    mix(mix(hash(i + vec3(0.,0.,1.)), hash(i + vec3(1.,0.,1.)), f.x),
-        mix(hash(i + vec3(0.,1.,1.)), hash(i + vec3(1.,1.,1.)), f.x), f.y), f.z);
+float rootTexel(vec3 cell, float side, float level) {
+  vec3 ijk = mod(cell, side);
+  vec2 tile = vec2(mod(ijk.z, 8.), floor(ijk.z / 8.)) * side;
+  vec3 channels = texture(rootVolume, (tile + ijk.xy + .5) / 512.).rgb;
+  return level < .5 ? channels.r : level < 1.5 ? channels.g : channels.b;
+}
+
+float roots(vec3 position) {
+  // The WebGL renderer uses a repeating 3D mipmapped texture. The atlas
+  // keeps each Z slice separate, so interpolate explicitly across its edges.
+  float level = clamp(floor(log2(max(1., 64. * pixelSize / 15.)) + .5), 0., 2.);
+  float side = 64. * exp2(-level);
+  vec3 p = position * side - .5;
+  vec3 cell = floor(p);
+  vec3 f = fract(p);
+  float lo = mix(mix(rootTexel(cell,side,level),
+    rootTexel(cell + vec3(1.,0.,0.),side,level), f.x),
+    mix(rootTexel(cell + vec3(0.,1.,0.),side,level),
+    rootTexel(cell + vec3(1.,1.,0.),side,level), f.x), f.y);
+  cell.z += 1.;
+  float hi = mix(mix(rootTexel(cell,side,level),
+    rootTexel(cell + vec3(1.,0.,0.),side,level), f.x),
+    mix(rootTexel(cell + vec3(0.,1.,0.),side,level),
+    rootTexel(cell + vec3(1.,1.,0.),side,level), f.x), f.y);
+  return mix(lo, hi, f.z);
+}
+
+float brushedHeight(vec3 root, vec3 lean) {
+  vec3 p = root / 15.;
+  vec3 stepUV = lean * .019;
+  float locks = 4. * roots(p);
+  locks += 5. * (roots(p + 1.4 * stepUV) + roots(p - 1.4 * stepUV));
+  locks += roots(p + 3. * stepUV) + roots(p - 3. * stepUV);
+  return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (roots(.42 * p) - .5), 0., 1.);
 }
 
 // Evaluate tapered cross-sections of individual strands at a given height.
@@ -140,9 +167,7 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   diffuseLevel *= (1. - .39 * crease) * (1. - .36 * contact);
   float fill = .925 + .075 * smoothstep(.22, .81, height);
   float backing = diffuseLevel * fill;
-  // The packed undercoat shades the roots while raised fibers catch the light.
-  float exposure = max(.02, backing * backing * (.72 + .39 * wrap)
-    + 1.20 * fiberLight * fill - mix(.15, .015, height));
+  float exposure = backing * backing * (.72 + .39 * wrap) + 1.45 * fiberLight * fill;
   vec3 base = dye(exposure, diffuseLevel, fiberLight, fill);
   if (layer <= 0. && socket < .55) {
     vec2 curve = local.xy * .94;
@@ -191,13 +216,7 @@ void main() {
     vec3 lean = sweep - n * dot(n,sweep);
     vec3 foot = p - 3.05 * layer * n;
     vec3 root = foot - 1.05 * layer * lean;
-    vec3 comb = normalize(lean + vec3(.0001, .0002, .0003));
-    // Stretch the fine grain along the comb direction while keeping the
-    // underlying locks attached to the solid as it turns.
-    vec3 grain = (root - comb * dot(root, comb) * .54) * 2.4;
-    float locks = .60 * roots(root * 1.28) + .26 * roots(grain)
-      + .14 * roots(grain + .45 * comb);
-    float height = clamp(.5 + 1.65 * (locks - .5) + .16 * (roots(root * .62) - .5), 0., 1.);
+    float height = brushedHeight(root, lean);
     float alpha = 1.;
     vec2 fibers = socket > .1 ? strands(foot, n, lean, layer) : vec2(0.);
     // Farther strands occupy less area than the shorter backing fibers.

@@ -3,15 +3,17 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'volume.dart';
+import 'fiber_texture.dart';
 
 /// Owns the distance texture and shaders for one avatar material.
 class SurfaceRenderer {
-  SurfaceRenderer._(
-      FragmentProgram program, this._image, this._field, this._volume)
+  SurfaceRenderer._(FragmentProgram program, this._image, this._field,
+      this._volume, this._fibers)
       : _body = program.fragmentShader(),
         _capsule = program.fragmentShader();
 
   final Image _image;
+  final Image? _fibers;
   final SurfaceField _field;
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
@@ -36,7 +38,9 @@ class SurfaceRenderer {
     final decoded = Completer<Image>();
     decodeImageFromPixels(field.bytes, field.textureSide, field.textureSide,
         PixelFormat.rgba8888, decoded.complete);
-    return SurfaceRenderer._(program, await decoded.future, field, volume);
+    final fibers = fluffy ? await FiberTexture.image : null;
+    return SurfaceRenderer._(
+        program, await decoded.future, field, volume, fibers);
   }
 
   void body(Canvas canvas,
@@ -172,6 +176,8 @@ class SurfaceRenderer {
       shader.setFloat(i, values[i]);
     }
     shader.setImageSampler(0, _image);
+    final fibers = _fibers;
+    if (fibers != null) shader.setImageSampler(1, fibers);
     canvas.drawRect(Rect.fromCircle(center: center, radius: radius),
         Paint()..shader = shader);
   }

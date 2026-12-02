@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Use the reference seeded 3D root texture and directional filter for fluffy shading.
 - Match the reference eye enlargement and directional gaze clearance near the silhouette.
 - Sample tapered, individually rooted fibers along the fluffy fringe.
 - Improve fluffy outline coverage and directional fiber shading using upstream frame comparisons.

@@ -4,10 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
 import 'package:open_bot_avatar/src/surface_renderer.dart';
+import 'package:open_bot_avatar/src/fiber_texture.dart';
 import 'package:open_bot_avatar/src/volume.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('fiber atlas keeps the reference seed and first mip average', () {
+    final atlas = FiberTexture.atlas();
+    int texel(int x, int y, int channel) =>
+        atlas[(y * FiberTexture.side + x) * 4 + channel];
+    expect([texel(0, 0, 0), texel(1, 0, 0), texel(2, 0, 0)], [137, 142, 230]);
+    expect(texel(64, 0, 0), 99);
+    expect(texel(511, 511, 0), 121);
+    expect(texel(0, 0, 1), 95);
+    expect(texel(511, 511, 3), 255);
+  });
 
   test('fluffy shades the turned volume and hides eyes from behind', () async {
     final mug = getAvatarExample('mug')!;
