@@ -324,6 +324,27 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   return base;
 }
 
+vec3 coatRoot(vec3 p, float altitude, inout vec3 n) {
+  vec3 foot = p - altitude * n;
+  if (altitude > 0.) {
+    // The sampled field describes the body but is not a unit distance
+    // everywhere. Correct the root along its normal before sampling pile.
+    float residual = mapSDF(foot);
+    float gradient = mapSDF(foot + .5 * n) - mapSDF(foot - .5 * n);
+    vec3 projected = foot - n * clamp(residual / max(.25, gradient), -2., 2.);
+    // A step can cross a thin appendage or a crease. Keep it only if
+    // the sampled surface is closer at the new point.
+    if (abs(mapSDF(projected)) < abs(residual)) {
+      foot = projected;
+    } else {
+      vec3 midpoint = mix(foot, projected, .5);
+      if (abs(mapSDF(midpoint)) < abs(residual)) foot = midpoint;
+    }
+    n = calcNormal(foot);
+  }
+  return foot;
+}
+
 vec4 traceCoat(vec2 xy) {
   mat3 view = mat3(viewX, viewY, viewZ);
   mat3 inv = mat3(vec3(viewX.x,viewY.x,viewZ.x), vec3(viewX.y,viewY.y,viewZ.y), vec3(viewX.z,viewY.z,viewZ.z));
@@ -375,26 +396,22 @@ vec4 traceCoat(vec2 xy) {
       : 1.;
     if (wispCoverage <= 0.) continue;
     vec3 local;
-    vec3 foot = p - 3.05 * layer * n;
-    if (layer > 0.) {
-      // The sampled field describes the body but is not a unit distance
-      // everywhere. Correct the root along its normal before sampling pile.
-      float residual = mapSDF(foot);
-      float gradient = mapSDF(foot + .5 * n) - mapSDF(foot - .5 * n);
-      vec3 projected = foot - n * clamp(residual / max(.25, gradient), -2., 2.);
-      // A step can cross a thin appendage or a crease. Keep it only if
-      // the sampled surface is closer at the new point.
-      if (abs(mapSDF(projected)) < abs(residual)) {
-        foot = projected;
-      } else {
-        vec3 midpoint = mix(foot, projected, .5);
-        if (abs(mapSDF(midpoint)) < abs(residual)) foot = midpoint;
-      }
-      n = calcNormal(foot);
-    }
-    vec3 unseated = foot;
+    float altitude = 3.05 * layer;
+    vec3 foot = coatRoot(p, altitude, n);
     vec2 outward;
     float socket = socketDistance(foot, n, local, outward);
+    if (layer > 0. && !fiberOnly && socket < 3.6) {
+      // Raised pile packs down at the eye rim, just like individual fibers.
+      float loft = mix(.07, 1., smoothstep(.75, 3.7, socket));
+      altitude *= loft;
+      t = surfaceHit(ro, rd, start, stop, altitude, layerCoverage);
+      if (t < 0.) continue;
+      p = ro + rd * t;
+      n = calcNormal(p);
+      foot = coatRoot(p, altitude, n);
+      socket = socketDistance(foot, n, local, outward);
+    }
+    vec3 unseated = foot;
     if (layer <= 0. && socket < 3.6) {
       t = seatedHit(ro, rd, n, t, stop);
       if (t < 0.) continue;
