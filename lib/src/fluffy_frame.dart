@@ -42,6 +42,7 @@ class FluffyFrame {
       required double radius,
       required double scale,
       StrandSocketSampler? socket,
+      SocketFibers? socketFibers,
       Color ink = const Color(0xff151515)}) {
     final raster = FluffyRaster(pixels, radius);
     final lighting = FluffyLighting(color, DyeRamp(color));
@@ -50,19 +51,18 @@ class FluffyFrame {
     final drawn = scale <= 2.56 ? shells - 1 : shells;
     final mip = math.log(128 * radius / (15 * pixels)) / math.ln2;
 
-    CoatVertex capture(List<double> into, {Float32List? heights}) {
+    CoatVertex capture(List<double> into) {
       return (i, nx, ny, nz, x, y, z, lx, ly, lz) {
-        final height = _height(x, y, z, lx, ly, lz, mip, detail <= .5);
-        into.addAll([nx, ny, nz, height]);
-        if (heights != null) heights[i] = height;
+        into.addAll([nx, ny, nz, x, y, z, lx, ly, lz]);
       };
     }
 
     final cy = math.cos(view.yaw), sy = math.sin(view.yaw);
     final cp = math.cos(view.pitch), sp = math.sin(view.pitch);
     final pixelWidth = 2 * radius / pixels;
+    final fiberLod = (math.log(8 * pixelWidth) / math.ln2).clamp(0.0, 7.0);
     final mesh = geometry.mesh;
-    ({StrandSocket eye, double pocket})? sampleEye(
+    ({StrandSocket eye, double pocket, double? fibers})? sampleEye(
         int sample, double z, int a, int b, int c, double wb, double wc,
         {required bool strand, bool relief = false, bool center = false}) {
       if (socket == null) return null;
@@ -82,7 +82,7 @@ class FluffyFrame {
       final rootDepth = modelAttribute(2);
       final eye = socket(model, rootDepth, normalZ);
       if (eye == null) return null;
-      if (!relief) return (eye: eye, pocket: 0);
+      if (!relief) return (eye: eye, pocket: 0, fibers: null);
       final modelZ = sy * point.dx - cy * sp * point.dy + cy * cp * z;
       final nx = modelAttribute(3), ny = modelAttribute(4);
       final norm =
@@ -93,14 +93,16 @@ class FluffyFrame {
               (modelAttribute(1) - model.dy) * ny +
               (rootDepth - modelZ) * normalZ) /
           (norm * seat);
-      return (eye: eye, pocket: pocket);
+      final fibers = socketFibers?.sample(model.dx, model.dy, rootDepth,
+          nx / norm, ny / norm, normalZ / norm, fiberLod);
+      return (eye: eye, pocket: pocket, fibers: fibers);
     }
 
     CoatCoverage? keepCoat({bool strand = false}) {
       if (socket == null) return null;
-      return (sample, depth, a, b, c, wb, wc) {
-        final section =
-            sampleEye(sample, depth, a, b, c, wb, wc, strand: strand);
+      return (sample, id, depth, a, b, c, wb, wc) {
+        final section = sampleEye(sample, depth, a, b, c, wb, wc,
+            strand: strand, center: true);
         final cutoff = strand ? .10 - .08 * mesh.roots[a ~/ 8 * 8 + 6] : .10;
         return section == null || section.eye.distance >= cutoff;
       };
@@ -108,21 +110,40 @@ class FluffyFrame {
 
     final faces = mesh.indices.length ~/ 3;
     final bodyFaces = mesh.bodyIndices.length ~/ 3;
+    final surfaceLods = Float64List(bodyFaces + drawn * faces)
+      ..fillRange(0, bodyFaces + drawn * faces, double.nan);
     final bodyAttributes = <double>[];
     final shellAttributes = <double>[];
-    final shellHeights = Float32List(mesh.coarseVertices);
     final projected = geometry.projectSurfaces(view, shells, drawn,
         socket: socket,
         bodyVertex: capture(bodyAttributes),
-        shellVertex: capture(shellAttributes, heights: shellHeights));
+        shellVertex: capture(shellAttributes));
     raster.addSurface(projected.first, mesh.bodyIndices);
     final keepShell = keepCoat();
     for (var i = 1; i <= drawn; i++) {
-      raster.addSurface(projected[i], mesh.indices,
+      final layer = projected[i];
+      final cutoff = .21 + .59 * i / shells;
+      raster.addSurface(layer, mesh.indices,
           idOffset: bodyFaces + (i - 1) * faces,
-          heights: shellHeights,
-          cutoff: .21 + .59 * i / shells,
-          accepts: keepShell);
+          accepts: (sample, id, depth, a, b, c, wb, wc) {
+        if (keepShell?.call(sample, id, depth, a, b, c, wb, wc) == false)
+          return false;
+        final ia = 9 * a, ib = 9 * b, ic = 9 * c;
+        final wa = 1 - wb - wc;
+        double at(int k) =>
+            wa * shellAttributes[ia + k] +
+            wb * shellAttributes[ib + k] +
+            wc * shellAttributes[ic + k];
+        final index = -2 - id;
+        var lod = surfaceLods[index];
+        if (lod.isNaN) {
+          lod = mip + _brushLod(layer, shellAttributes, a, b, c, ia, ib, ic);
+          surfaceLods[index] = lod;
+        }
+        return _height(
+                at(3), at(4), at(5), at(6), at(7), at(8), lod, detail <= .5) >=
+            cutoff;
+      });
     }
     // Both vertices in a cross-section share the lighting attributes.
     final hair = Float64List(geometry.strandCount(scale) * 4 * 9);
@@ -140,58 +161,41 @@ class FluffyFrame {
       hair[at + 8] = lz;
     });
     raster.addStrands(hairMesh, accepts: keepCoat(strand: true));
-    final hairHeights = Float64List(hair.length ~/ 9)
-      ..fillRange(0, hair.length ~/ 9, -1);
-    double hairHeight(int vertex) {
-      final section = vertex ~/ 2;
-      final cached = hairHeights[section];
-      if (cached >= 0) return cached;
-      final i = section * 9;
-      return hairHeights[section] = _height(
-          hair[i + 3],
-          hair[i + 4],
-          hair[i + 5],
-          hair[i + 6],
-          hair[i + 7],
-          hair[i + 8],
-          mip,
-          detail <= .5);
-    }
-
+    final strandLods = Float64List(hairMesh.length ~/ 3)
+      ..fillRange(0, hairMesh.length ~/ 3, double.nan);
     final pixelsRgba = Uint8List(pixels * pixels * 4);
     for (var pixel = 0; pixel < pixelsRgba.length; pixel += 4) {
       var red = 0.0, green = 0.0, blue = 0.0, coverage = 0;
-      final first = raster.triangle[pixel];
-      final singleTriangle = first == raster.triangle[pixel + 1] &&
-          first == raster.triangle[pixel + 2] &&
-          first == raster.triangle[pixel + 3];
-      if (singleTriangle && first == -1) continue;
-      final sampleCount = singleTriangle ? 1 : 4;
-      double atSample(Float32List values, int s) => singleTriangle
-          ? (values[s] + values[s + 1] + values[s + 2] + values[s + 3]) / 4
-          : values[s];
-      for (var s = pixel; s < pixel + sampleCount; s++) {
+      if (raster.triangle[pixel] == -1 &&
+          raster.triangle[pixel + 1] == -1 &&
+          raster.triangle[pixel + 2] == -1 &&
+          raster.triangle[pixel + 3] == -1) continue;
+      var shaded = 0;
+      final point = raster.samplePoint(pixel, center: true);
+      for (var sample = 0; sample < 4; sample++) {
+        final bit = 1 << sample;
+        if (shaded & bit != 0) continue;
+        final s = pixel + sample;
         final id = raster.triangle[s];
         if (id == -1) continue;
+        var samples = 1;
+        for (var other = sample + 1; other < 4; other++) {
+          if (raster.triangle[pixel + other] == id) {
+            shaded |= 1 << other;
+            samples++;
+          }
+        }
         final int a, b, c;
         final List<double> attributes;
         final double layer;
-        ({double tip, double across, double variation})? strand;
-        final wb = atSample(raster.weightB, s),
-            wc = atSample(raster.weightC, s);
-        final wa = 1 - wb - wc;
+        final Float32List positions;
         if (id >= 0) {
           a = id;
           b = a + 1;
           c = a + 2;
           attributes = hair;
+          positions = hairMesh;
           layer = 0;
-          strand = (
-            tip:
-                (wa * (a % 8 ~/ 2) + wb * (b % 8 ~/ 2) + wc * (c % 8 ~/ 2)) / 3,
-            across: (a.isEven ? -1 : 1) * (1 - 2 * wb),
-            variation: mesh.roots[a ~/ 8 * 8 + 6],
-          );
         } else {
           final face = -2 - id;
           final fromBody = face < bodyFaces;
@@ -203,30 +207,58 @@ class FluffyFrame {
           c = indices[index + 2];
           attributes = fromBody ? bodyAttributes : shellAttributes;
           layer = shell / shells;
+          positions = projected[shell];
         }
-        final ia = id >= 0 ? 9 * (a ~/ 2) : 4 * a;
-        final ib = id >= 0 ? 9 * (b ~/ 2) : 4 * b;
-        final ic = id >= 0 ? 9 * (c ~/ 2) : 4 * c;
+        final ax = positions[a * 3], ay = positions[a * 3 + 1];
+        final bx = positions[b * 3] - ax, by = positions[b * 3 + 1] - ay;
+        final cx = positions[c * 3] - ax, cy = positions[c * 3 + 1] - ay;
+        final x = point.dx - ax, y = point.dy - ay;
+        final det = bx * cy - by * cx;
+        final wb = (x * cy - y * cx) / det;
+        final wc = (bx * y - by * x) / det;
+        final wa = 1 - wb - wc;
+        final depth = wa * positions[a * 3 + 2] +
+            wb * positions[b * 3 + 2] +
+            wc * positions[c * 3 + 2];
+        final strand = id < 0
+            ? null
+            : (
+                tip: (wa * (a % 8 ~/ 2) +
+                        wb * (b % 8 ~/ 2) +
+                        wc * (c % 8 ~/ 2)) /
+                    3,
+                across: (a.isEven ? -1 : 1) * (1 - 2 * wb),
+                variation: mesh.roots[a ~/ 8 * 8 + 6],
+              );
+        final ia = id >= 0 ? 9 * (a ~/ 2) : 9 * a;
+        final ib = id >= 0 ? 9 * (b ~/ 2) : 9 * b;
+        final ic = id >= 0 ? 9 * (c ~/ 2) : 9 * c;
         double attribute(int k) =>
             wa * attributes[ia + k] +
             wb * attributes[ib + k] +
             wc * attributes[ic + k];
 
         final nx = attribute(0), ny = attribute(1), nz = attribute(2);
-        final socketSample = sampleEye(
-            s, atSample(raster.depth, s), a, b, c, wb, wc,
-            strand: id >= 0, relief: true, center: singleTriangle);
+        final socketSample = sampleEye(s, depth, a, b, c, wb, wc,
+            strand: id >= 0, relief: true, center: true);
         final eye = socketSample?.eye;
         final pocket = socketSample?.pocket ?? 0;
         final d = eye?.distance ?? 4.0;
         final outward = eye?.outward ?? Offset.zero;
         final upper = (.96 * outward.dx - .28 * outward.dy);
         final buried = _smooth(-.12, .82, pocket);
-        final height = id >= 0
-            ? wa * hairHeight(a) + wb * hairHeight(b) + wc * hairHeight(c)
-            : attribute(3);
+        final lods = id >= 0 ? strandLods : surfaceLods;
+        final lodIndex = id >= 0 ? id : -2 - id;
+        var lod = lods[lodIndex];
+        if (lod.isNaN) {
+          lod = mip + _brushLod(positions, attributes, a, b, c, ia, ib, ic);
+          lods[lodIndex] = lod;
+        }
+        final height = _height(attribute(3), attribute(4), attribute(5),
+            attribute(6), attribute(7), attribute(8), lod, detail <= .5);
+        final fibers = socketSample?.fibers ?? height;
         final crease =
-            (1 - _smooth(-.12, 1.65 + 1.30 * upper + .6 * (height - .5), d)) *
+            (1 - _smooth(-.12, 1.65 + 1.30 * upper + .6 * (fibers - .5), d)) *
                 (.24 + .76 * buried);
         final gathered =
             (.22 - .52 * outward.dx + 1.14 * outward.dy).clamp(0.0, 1.22);
@@ -241,11 +273,11 @@ class FluffyFrame {
             crease: crease,
             pileRelief: strand == null
                 ? 0
-                : ((strand.tip - .46) * .16 + (height - .48) * .11) *
+                : ((strand.tip - .46) * .16 + (fibers - .48) * .11) *
                     (1 - _smooth(1.5, 3.65, d)),
             upper: upper,
             contact: (1 - _smooth(-.04, .38, d)) * (.35 + .65 * buried),
-            lipLight: (.14 + .22 * height) *
+            lipLight: (.14 + .22 * fibers) *
                 gathered *
                 lip *
                 (.40 + .60 * (eye?.openness ?? 0)));
@@ -281,18 +313,39 @@ class FluffyFrame {
           g = channel(color.g, ink.g, g);
           bColor = channel(color.b, ink.b, bColor);
         }
-        red += r;
-        green += g;
-        blue += bColor;
-        coverage++;
+        red += r * samples;
+        green += g * samples;
+        blue += bColor * samples;
+        coverage += samples;
       }
       if (coverage == 0) continue;
       pixelsRgba[pixel] = (255 * red / coverage).round();
       pixelsRgba[pixel + 1] = (255 * green / coverage).round();
       pixelsRgba[pixel + 2] = (255 * blue / coverage).round();
-      pixelsRgba[pixel + 3] = (255 * coverage / sampleCount).round();
+      pixelsRgba[pixel + 3] = (255 * coverage / 4).round();
     }
     return pixelsRgba;
+  }
+
+  // The shader's texture footprint follows gradients in model-space pile
+  // coordinates. A steep face compresses more texels into a screen pixel.
+  static double _brushLod(Float32List positions, List<double> attributes, int a,
+      int b, int c, int ia, int ib, int ic) {
+    final ax = positions[a * 3], ay = positions[a * 3 + 1];
+    final bx = positions[b * 3] - ax, by = positions[b * 3 + 1] - ay;
+    final cx = positions[c * 3] - ax, cy = positions[c * 3 + 1] - ay;
+    final det = bx * cy - by * cx;
+    if (det.abs() < 1e-12) return 0;
+    var dx2 = 0.0, dy2 = 0.0;
+    for (var k = 3; k < 6; k++) {
+      final db = attributes[ib + k] - attributes[ia + k];
+      final dc = attributes[ic + k] - attributes[ia + k];
+      final dx = (db * cy - dc * by) / det;
+      final dy = (dc * bx - db * cx) / det;
+      dx2 += dx * dx;
+      dy2 += dy * dy;
+    }
+    return math.log(math.max(1e-12, math.max(dx2, dy2))) / (2 * math.ln2);
   }
 
   static double _smooth(double low, double high, double value) {

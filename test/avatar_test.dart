@@ -237,6 +237,51 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('fluffy widget caches the material images for state marks',
+      (tester) async {
+    final mark = AvatarMarkDefinition(
+        id: 'paired',
+        builder: (_) => [
+              AvatarMarkPart.capsule(
+                  width: 10, height: 18, offset: const Offset(-12, 0)),
+              AvatarMarkPart.svg('M0 -8L8 0L0 8L-8 0Z',
+                  offset: const Offset(12, 0)),
+            ]);
+    final state = AvatarStateDefinition(
+      id: 'marks',
+      builder: (context) => context.base..showMark(mark),
+    );
+    final controller = AvatarController(state: state);
+    addTearDown(controller.dispose);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(Center(
+          child: OpenBotAvatar(
+        definition: getAvatarExample('mug')!,
+        material: AvatarMaterial.fluffy,
+        controller: controller,
+        still: true,
+        size: 64,
+      )));
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+              as AvatarPainter;
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      while (painter().markImages.length < 2 &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+      final images =
+          painter().markImages.values.map((entry) => entry.image).toList();
+      expect(images, hasLength(2));
+      controller.mood = AvatarMood.happy;
+      await tester.pump();
+      expect(painter().markImages.values.map((entry) => entry.image),
+          orderedEquals(images));
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('still mode uses static custom poses and updates from controller',
       (tester) async {
     final controller = AvatarController();

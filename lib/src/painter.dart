@@ -196,6 +196,7 @@ class AvatarPainter extends CustomPainter {
       this.bodyImage,
       this.liveBodyImage,
       this.markSurfaces = const {},
+      this.markImages = const {},
       this.devicePixelRatio = 1})
       : super(repaint: frame);
 
@@ -208,6 +209,7 @@ class AvatarPainter extends CustomPainter {
   final ({ui.Image image, Rect bounds})? bodyImage;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
   final Map<String, SurfaceRenderer?> markSurfaces;
+  final Map<Object, ({ui.Image image, Rect bounds})> markImages;
   final double devicePixelRatio;
 
   static double scaleForBody(AvatarPose pose) {
@@ -249,14 +251,7 @@ class AvatarPainter extends CustomPainter {
       final renderedSurface = surface;
       final image = liveBodyImage?.call() ?? bodyImage;
       if (image != null) {
-        canvas.drawImageRect(
-            image.image,
-            Rect.fromLTWH(0, 0, image.image.width.toDouble(),
-                image.image.height.toDouble()),
-            image.bounds,
-            Paint()
-              ..filterQuality = FilterQuality.low
-              ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1));
+        _drawMaterialImage(canvas, image);
       } else if (renderedSurface != null) {
         renderedSurface.body(canvas,
             eyes: geometry.eyeShapes(pose).toList(),
@@ -354,6 +349,18 @@ class AvatarPainter extends CustomPainter {
     if (groupOpen) canvas.restore();
   }
 
+  void _drawMaterialImage(
+      Canvas canvas, ({ui.Image image, Rect bounds}) image) {
+    canvas.drawImageRect(
+        image.image,
+        Rect.fromLTWH(
+            0, 0, image.image.width.toDouble(), image.image.height.toDouble()),
+        image.bounds,
+        Paint()
+          ..filterQuality = FilterQuality.low
+          ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1));
+  }
+
   void _marks(
       Canvas canvas, AvatarFrame current, Rect bounds, double pixelSize) {
     final placed =
@@ -372,7 +379,10 @@ class AvatarPainter extends CustomPainter {
       final localPixelSize = pixelSize / scale.abs();
       final capsule = part.capsule;
       final outline = part.outline;
-      if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
+      final image = markImages[capsule ?? part.svg];
+      if (image != null) {
+        _drawMaterialImage(canvas, image);
+      } else if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
         final renderer = surface;
         if (renderer == null) {
           canvas.drawRRect(
@@ -436,6 +446,7 @@ class AvatarPainter extends CustomPainter {
       liveBodyImage != null ||
       oldDelegate.surface != surface ||
       oldDelegate.markSurfaces != markSurfaces ||
+      oldDelegate.markImages != markImages ||
       oldDelegate.devicePixelRatio != devicePixelRatio;
 }
 

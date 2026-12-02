@@ -52,13 +52,16 @@ double _smooth(double low, double high, double value) {
 
 /// Projects model-space hair roots into screen-aligned tapered triangle strips.
 class FluffyStrands {
-  FluffyStrands(AvatarVolume volume, this.mesh)
-      : _pivot = _vector(volume.bounds.center.dx, volume.bounds.center.dy, 0),
-        _extent = _vector(
-          math.max(.001, volume.bounds.width / 2),
-          math.max(.001, volume.bounds.height / 2),
-          math.max(.55, volume.maxDepth / 2),
-        );
+  FluffyStrands(AvatarVolume volume, FluffyMesh mesh)
+      : this._(mesh, volume.bounds.center, volume.bounds.width / 2,
+            volume.bounds.height / 2, math.max(.55, volume.maxDepth / 2));
+
+  FluffyStrands.capsule(double radius, double halfStem, FluffyMesh mesh)
+      : this._(mesh, Offset.zero, radius, radius + halfStem, radius);
+
+  FluffyStrands._(this.mesh, Offset center, double x, double y, double z)
+      : _pivot = _vector(center.dx, center.dy, 0),
+        _extent = _vector(math.max(.001, x), math.max(.001, y), z);
 
   final FluffyMesh mesh;
   final _Vector _pivot, _extent;

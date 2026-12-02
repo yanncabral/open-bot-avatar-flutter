@@ -21,7 +21,7 @@ typedef EyePlane = ({Offset center, double height, Offset slope});
 /// The implied volume is symmetric in depth. Its front is a height field
 /// built from the distance to the outline or from a profile of revolution.
 class AvatarVolume {
-  static AvatarVolume? forMark(Path outline) {
+  static AvatarVolume? forMark(Path outline, {String? svg}) {
     final bounds = outline.getBounds();
     final step = bounds.longestSide / 84;
     final perimeter = outline
@@ -63,11 +63,24 @@ class AvatarVolume {
       0,
       1,
     ]));
+    List<List<Offset>>? polygons;
+    if (svg != null) {
+      final source = <List<Offset>>[];
+      parseAvatarPath(svg, centered: true, polygons: source);
+      polygons = [
+        for (final contour in source)
+          [
+            for (final point in contour)
+              (point - center) * scale + const Offset(50, 50),
+          ],
+      ];
+    }
     return AvatarVolume(
       path,
       const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0),
       6,
       markPlacement: (center: center, scale: scale),
+      polygons: polygons,
     );
   }
 

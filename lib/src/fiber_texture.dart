@@ -9,16 +9,18 @@ class FiberTexture {
 
   static const side = 512;
   static Future<Image>? _image;
+  // The tile is process-wide. Keep its engine callback independent of the
+  // zone of whichever widget or offscreen export requests it first.
+  static final Future<SocketFibers> socket = Zone.root.run(_buildSocketTile);
 
   static Future<Image> get image => _image ??= _decode();
 
   static Future<Image> _decode() async {
     final pixels = atlas();
-    final tile = await _socketTile();
+    final tile = (await socket).levels.first;
     for (var y = 0; y < 128; y++) {
       for (var x = 0; x < 128; x++) {
-        pixels[((384 + y) * side + 384 + x) * 4 + 1] =
-            tile.getUint8((y * 128 + x) * 4);
+        pixels[((384 + y) * side + 384 + x) * 4 + 1] = tile[y * 128 + x];
       }
     }
     final result = Completer<Image>();
@@ -28,7 +30,7 @@ class FiberTexture {
   }
 
   // The reference tile repeats across the seams of each planar projection.
-  static Future<ByteData> _socketTile() async {
+  static Future<SocketFibers> _buildSocketTile() async {
     const size = 128;
     const span = size * 1.0;
     final recorder = PictureRecorder();
@@ -79,7 +81,12 @@ class FiberTexture {
     try {
       final image = await picture.toImage(size, size);
       try {
-        return (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+        final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+        final tile = Uint8List(size * size);
+        for (var i = 0; i < tile.length; i++) {
+          tile[i] = data.getUint8(i * 4);
+        }
+        return SocketFibers(tile);
       } finally {
         image.dispose();
       }
@@ -132,5 +139,56 @@ class FiberTexture {
       volume = next;
     }
     return rgba;
+  }
+}
+
+/// The repeating fiber tile and its mip levels for model-space socket shading.
+class SocketFibers {
+  SocketFibers(Uint8List tile) : levels = [tile] {
+    for (var side = 128; side > 1; side ~/= 2) {
+      final previous = levels.last;
+      final half = side ~/ 2;
+      final next = Uint8List(half * half);
+      for (var y = 0; y < half; y++) {
+        for (var x = 0; x < half; x++) {
+          final a = 2 * (y * side + x);
+          next[y * half + x] = (previous[a] +
+                  previous[a + 1] +
+                  previous[a + side] +
+                  previous[a + side + 1] +
+                  2) ~/
+              4;
+        }
+      }
+      levels.add(next);
+    }
+  }
+
+  final List<Uint8List> levels;
+
+  double sample(double x, double y, double z, double nx, double ny, double nz,
+      double lod) {
+    final low = lod.floor();
+    final fraction = lod - low;
+    double read(double a, double b) {
+      double nearest(int level) {
+        final side = 128 >> level;
+        final tx = (a * side / 16).floor() & (side - 1);
+        final ty = (b * side / 16).floor() & (side - 1);
+        return levels[level][ty * side + tx] / 255;
+      }
+
+      final base = nearest(low);
+      return fraction == 0 ? base : base + fraction * (nearest(low + 1) - base);
+    }
+
+    double weight(double v) {
+      final a = v.abs();
+      return a * a * a * a * a;
+    }
+
+    final wx = weight(nx), wy = weight(ny), wz = weight(nz);
+    return (wx * read(z, y) + wy * read(x, z) + wz * read(x, y)) /
+        math.max(.00001, wx + wy + wz);
   }
 }

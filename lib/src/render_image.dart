@@ -68,6 +68,7 @@ Future<Image> renderAvatarImage({
       AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
   SurfaceRenderer? surface;
   FluffyBodyImage? bodyImage;
+  final markImages = <Object, FluffyBodyImage>{};
   final markSurfaces = <String, SurfaceRenderer>{};
   try {
     if (material != AvatarMaterial.flat && depth > 0) {
@@ -91,24 +92,48 @@ Future<Image> renderAvatarImage({
       }
       if (surface != null || fluffy) {
         final outlines = <String, ({Path path, double pixelsPerUnit})>{};
+        final capsules = <Rect, double>{};
         for (final (:part, :growth) in marks) {
-          final key = part.svg;
-          final path = part.outline;
-          if (key == null || path == null || path.getBounds().isEmpty) continue;
           final partScale = part.scale.isFinite ? part.scale : 1.0;
           final pixelsPerUnit = scale * (partScale * growth).abs();
           if (!pixelsPerUnit.isFinite || pixelsPerUnit <= 0) continue;
+          final capsule = part.capsule;
+          if (fluffy &&
+              capsule != null &&
+              !capsule.isEmpty &&
+              capsule.isFinite) {
+            if (capsule.height / capsule.width > 32) {
+              surface ??= await prepare(volume, highQuality);
+              continue;
+            }
+            if (pixelsPerUnit > (capsules[capsule] ?? 0)) {
+              capsules[capsule] = pixelsPerUnit;
+            }
+            continue;
+          }
+          final key = part.svg;
+          final path = part.outline;
+          if (key == null || path == null || path.getBounds().isEmpty) continue;
           if (pixelsPerUnit > (outlines[key]?.pixelsPerUnit ?? 0)) {
             outlines[key] = (path: path, pixelsPerUnit: pixelsPerUnit);
           }
         }
+        for (final MapEntry(key: capsule, value: density) in capsules.entries) {
+          markImages[capsule] =
+              await renderFluffyCapsule(capsule, color, density);
+        }
         for (final MapEntry(key: svg, value: (:path, :pixelsPerUnit))
             in outlines.entries) {
-          final model = AvatarVolume.forMark(path);
+          final model = AvatarVolume.forMark(path, svg: svg);
           if (model == null) continue;
-          final renderer = await prepare(model,
-              !fluffy && SurfaceRenderer.markHighQuality(model, pixelsPerUnit));
-          if (renderer != null) markSurfaces[svg] = renderer;
+          if (fluffy) {
+            markImages[svg] =
+                await renderFluffyMark(model, color, pixelsPerUnit);
+          } else {
+            final renderer = await prepare(
+                model, SurfaceRenderer.markHighQuality(model, pixelsPerUnit));
+            if (renderer != null) markSurfaces[svg] = renderer;
+          }
         }
       }
     }
@@ -135,6 +160,7 @@ Future<Image> renderAvatarImage({
           surface: surface,
           bodyImage: bodyImage,
           markSurfaces: markSurfaces,
+          markImages: markImages,
         ),
         logicalSize);
     try {
@@ -145,6 +171,9 @@ Future<Image> renderAvatarImage({
   } finally {
     surface?.dispose();
     bodyImage?.image.dispose();
+    for (final mark in markImages.values) {
+      mark.image.dispose();
+    }
     for (final renderer in markSurfaces.values) {
       renderer.dispose();
     }

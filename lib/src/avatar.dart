@@ -232,6 +232,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     });
   }
 
+  final _markImages = <Object, FluffyBodyImage>{};
+  final _markImageDensity = <Object, double>{};
+  final _markImageJobs = <Object, Object>{};
+  Color? _markImageColor;
+  int _markImageGeneration = 0;
+
   final _markSurfaces = <String, SurfaceRenderer?>{};
   final _markModels = <String, AvatarVolume?>{};
   final _highQualityMarks = <String>{};
@@ -416,6 +422,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final request = _surfaceRequest;
     final generation = _surfaceGeneration;
     if (request == null) return;
+    if (request.fluffy) {
+      _prepareFluffyMarks(marks);
+      return;
+    }
     final active = <String>{
       for (final entry in marks)
         if (entry.part.svg case final path?) path,
@@ -435,8 +445,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _highQualityMarks.remove(evicted);
         _markSurfaces.remove(evicted)?.dispose();
       }
-      final volume =
-          _markModels.putIfAbsent(svg, () => AvatarVolume.forMark(outline));
+      final volume = _markModels.putIfAbsent(
+          svg, () => AvatarVolume.forMark(outline, svg: svg));
       if (volume == null) continue;
       final pixelsPerUnit =
           _surfacePixelsPerUnit * (entry.part.scale * entry.growth).abs();
@@ -467,7 +477,103 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
   }
 
+  void _prepareFluffyMarks(List<PlacedMarkPart> marks) {
+    final color = widget.color;
+    if (_markImageColor != color) {
+      _clearMarkImages();
+      _markModels.clear();
+      _markImageColor = color;
+    }
+    final active = <Object>{
+      for (final entry in marks)
+        if (entry.part.capsule ?? entry.part.svg case final Object key) key,
+    };
+    final generation = _markImageGeneration;
+    for (final (:part, :growth) in marks) {
+      final scale = part.scale.isFinite ? part.scale : 1.0;
+      final pixelsPerUnit = _surfacePixelsPerUnit * (scale * growth).abs();
+      final key = part.capsule ?? part.svg;
+      if (key == null || !pixelsPerUnit.isFinite || pixelsPerUnit <= 0)
+        continue;
+      if (!_markImageDensity.containsKey(key) &&
+          _markImageDensity.length >= 12) {
+        final evicted = _markImageDensity.keys
+            .where((key) => !active.contains(key))
+            .firstOrNull;
+        if (evicted == null) continue;
+        _markImageDensity.remove(evicted);
+        _markImageJobs.remove(evicted);
+        _markImages.remove(evicted)?.image.dispose();
+        _markModels.remove(evicted);
+      }
+
+      final double density;
+      final Future<FluffyBodyImage> Function() render;
+      if (key is Rect &&
+          !key.isEmpty &&
+          key.isFinite &&
+          key.height / key.width <= 32) {
+        density = fluffyCapsuleDensity(key, pixelsPerUnit);
+        render = () => renderFluffyCapsule(key, color, pixelsPerUnit);
+      } else if (key is String && part.outline != null) {
+        final outline = part.outline!;
+        final volume = _markModels.putIfAbsent(
+            key, () => AvatarVolume.forMark(outline, svg: key));
+        if (volume == null) {
+          _markModels.remove(key);
+          continue;
+        }
+        density = fluffyOutlineDensity(volume, pixelsPerUnit);
+        render = () => renderFluffyMark(volume, color, pixelsPerUnit);
+      } else {
+        continue;
+      }
+      if (density <= (_markImageDensity[key] ?? 0) ||
+          _markImageJobs.containsKey(key)) continue;
+
+      _markImageDensity[key] = density;
+      final job = Object();
+      _markImageJobs[key] = job;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted ||
+            generation != _markImageGeneration ||
+            _markImageJobs[key] != job) return;
+        FluffyBodyImage? mark;
+        try {
+          mark = await render();
+        } on Exception {
+          // The Canvas mark remains available while the mesh is unavailable.
+        }
+        if (!mounted ||
+            generation != _markImageGeneration ||
+            _markImageJobs[key] != job) {
+          mark?.image.dispose();
+          return;
+        }
+        _markImageJobs.remove(key);
+        if (mark == null) return;
+        _markImages.remove(key)?.image.dispose();
+        _markImages[key] = mark;
+        final value = _frame.value;
+        _frame.value = AvatarFrame(value.pose, value.time, value.still,
+            placedMarks: value.placedMarks);
+        _prepareFluffyMarks(value.placedMarks ?? const []);
+      });
+    }
+  }
+
+  void _clearMarkImages() {
+    _markImageGeneration++;
+    for (final mark in _markImages.values) {
+      mark.image.dispose();
+    }
+    _markImages.clear();
+    _markImageDensity.clear();
+    _markImageJobs.clear();
+  }
+
   void _clearMarkSurfaces() {
+    _clearMarkImages();
     for (final renderer in _markSurfaces.values) {
       renderer?.dispose();
     }
@@ -561,6 +667,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                     ? () => _coat
                     : null,
                 markSurfaces: _markSurfaces,
+                markImages: _markImages,
                 devicePixelRatio: _devicePixelRatio,
               ),
             );

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,40 @@ void main() {
     expect(alpha(0, 0), 0);
     expect(alpha(32, 25), inInclusiveRange(30, 245));
     expect(alpha(32, 46), inInclusiveRange(30, 245));
+  });
+
+  test('fluffy export coats both capsule and SVG marks', () async {
+    final mark = AvatarMarkDefinition(
+        id: 'paired',
+        builder: (_) => [
+              AvatarMarkPart.capsule(
+                  width: 13, height: 25, offset: const Offset(-15, 0)),
+              AvatarMarkPart.svg('M0 -10L10 0L0 10L-10 0Z',
+                  offset: const Offset(15, 0)),
+            ]);
+    final state = AvatarStateDefinition(
+      id: 'paired',
+      builder: (context) => context.base..showMark(mark),
+    );
+    final definition = getAvatarExample('mug')!;
+    Future<ByteData> capture(AvatarMaterial material) async {
+      final image = await renderAvatarImage(
+          definition: definition,
+          state: state,
+          material: material,
+          reducedMotion: true);
+      addTearDown(image.dispose);
+      return (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    }
+
+    final flat = await capture(AvatarMaterial.flat);
+    final fluffy = await capture(AvatarMaterial.fluffy);
+    final y = 53;
+    for (final x in [35, 65]) {
+      final i = (y * 100 + x) * 4;
+      expect(fluffy.getUint8(i + 3), 255);
+      expect(fluffy.getUint32(i), isNot(flat.getUint32(i)));
+    }
   });
 
   test('a rectangular view box clips content in the square padding', () async {

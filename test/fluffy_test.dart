@@ -207,6 +207,16 @@ void main() {
     }
   });
 
+  test('capsule marks use the reference sphere and stem mesh', () {
+    const counts = [(0.0, 2426, 4848, 5983), (12.0, 4438, 8872, 11936)];
+    for (final (stem, vertices, triangles, roots) in counts) {
+      final mesh = FluffyMesh.capsule(12, stem);
+      expect(mesh.vertices.length, vertices * 6);
+      expect(mesh.indices.length, triangles * 3);
+      expect(mesh.roots.length, roots * 8);
+    }
+  });
+
   test('projected fluffy ribbons retain screen width and taper when turned',
       () {
     final mug = getAvatarExample('mug')!;
@@ -267,10 +277,8 @@ void main() {
     expect(raster.triangle.skip(4).take(4), containsAll([-1, 1]));
     expect(raster.triangle.skip(12), everyElement(-1));
     final covered = raster.triangle.indexOf(1);
-    expect(
-        raster.depth[covered],
-        closeTo(-1 + 2 * (raster.weightB[covered] + raster.weightC[covered]),
-            .00001));
+    final point = raster.samplePoint(covered);
+    expect(raster.depth[covered], closeTo(1 + point.dx + point.dy, .00001));
   });
 
   test('the solid fluffy mesh occludes ribbons behind it at an angle', () {

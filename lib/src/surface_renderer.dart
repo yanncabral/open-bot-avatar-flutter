@@ -125,7 +125,7 @@ class SurfaceRenderer {
   bool get highQuality => _atlas.key.$2;
 
   static bool markHighQuality(AvatarVolume model, double pixelsPerUnit) =>
-      _markDensity(model.markPlacement!.scale / pixelsPerUnit) >= 1.4;
+      markDensity(model.markPlacement!.scale / pixelsPerUnit) >= 1.4;
 
   void outlineMark(Canvas canvas, Color color, double pixelSize) {
     final placement = _volume.markPlacement!;
@@ -139,7 +139,7 @@ class SurfaceRenderer {
           eyeScale: 1,
           color: color,
           ink: const Color(0),
-          pixelSize: 1 / _markDensity(pixelSize * placement.scale),
+          pixelSize: 1 / markDensity(pixelSize * placement.scale),
           cy: 1,
           sy: 0,
           cp: 1,
@@ -149,7 +149,7 @@ class SurfaceRenderer {
     }
   }
 
-  static double _markDensity(double pixelSize) => math
+  static double markDensity(double pixelSize) => math
       .pow(2, (math.log(1.12 / pixelSize) / math.ln2).ceil())
       .clamp(.5, 8.0)
       .toDouble();
@@ -161,7 +161,7 @@ class SurfaceRenderer {
     final halfHeight = r * aspect;
     final h = math.max(0.0, halfHeight - r);
     final unit = bounds.width / (2 * r);
-    final density = _markDensity(pixelSize / unit);
+    final density = markDensity(pixelSize / unit);
     final radius =
         (math.sqrt(2 * r * r + halfHeight * halfHeight) + 4).ceilToDouble();
     canvas.save();

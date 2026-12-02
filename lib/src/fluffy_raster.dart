@@ -2,25 +2,25 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Offset;
 
-typedef CoatCoverage = bool Function(
-    int sample, double depth, int a, int b, int c, double wb, double wc);
+typedef CoatCoverage = bool Function(int sample, int id, double depth, int a,
+    int b, int c, double wb, double wc);
 
 /// Four-sample visibility buffer for an orthographically projected coat.
-/// Keeps the winning triangle and interpolation weights at each sample so
-/// visibility can be resolved before running the material's shading.
+/// Keeps the winning triangle at each sample so visibility can be
+/// resolved before running the material's shading.
 class FluffyRaster {
   FluffyRaster(this.size, this.radius)
       : depth = Float32List(size * size * 4)
           ..fillRange(0, size * size * 4, double.negativeInfinity),
         triangle = Int32List(size * size * 4)
-          ..fillRange(0, size * size * 4, -1),
-        weightB = Float32List(size * size * 4),
-        weightC = Float32List(size * size * 4);
+          ..fillRange(0, size * size * 4, -1);
 
   final int size;
   final double radius;
-  final Float32List depth, weightB, weightC;
+  final Float32List depth;
   final Int32List triangle;
+  late final _coverageDecisions = Int32List(size * size);
+  var _coverageStamp = 0;
 
   static const _sampleX = [.375, .875, .125, .625];
   static const _sampleY = [.125, .375, .625, .875];
@@ -36,14 +36,11 @@ class FluffyRaster {
   /// Adds an outward-facing surface. Surface triangles use negative
   /// identifiers below -1, leaving the nonnegative range for strand triangles.
   void addSurface(Float32List positions, Uint32List indices,
-      {int idOffset = 0,
-      Float32List? heights,
-      double cutoff = 0,
-      CoatCoverage? accepts}) {
+      {int idOffset = 0, CoatCoverage? accepts}) {
     for (var i = 0; i < indices.length; i += 3) {
       addTriangle(positions, indices[i], indices[i + 1], indices[i + 2],
           -2 - idOffset - i ~/ 3,
-          cullBack: true, heights: heights, cutoff: cutoff, accepts: accepts);
+          cullBack: true, accepts: accepts);
     }
   }
 
@@ -60,10 +57,7 @@ class FluffyRaster {
 
   /// Adds an orthographic triangle. A larger Z is closer to the viewer.
   void addTriangle(Float32List positions, int a, int b, int c, int id,
-      {bool cullBack = false,
-      Float32List? heights,
-      double cutoff = 0,
-      CoatCoverage? accepts}) {
+      {bool cullBack = false, CoatCoverage? accepts}) {
     final scale = size / (2 * radius);
     final ax = (positions[3 * a] + radius) * scale;
     final ay = (positions[3 * a + 1] + radius) * scale;
@@ -80,6 +74,7 @@ class FluffyRaster {
     final maxX = math.max(ax, math.max(bx, cx));
     final minY = math.min(ay, math.min(by, cy));
     final maxY = math.max(ay, math.max(by, cy));
+    final stamp = accepts == null ? 0 : ++_coverageStamp;
     final az = positions[3 * a + 2];
     final abz = positions[3 * b + 2] - az;
     final acz = positions[3 * c + 2] - az;
@@ -102,16 +97,23 @@ class FluffyRaster {
           final index = row + x * 4;
           final z = az + wb * abz + wc * acz;
           if (z < depth[index]) continue;
-          if (heights != null &&
-              (1 - wb - wc) * heights[a] + wb * heights[b] + wc * heights[c] <
-                  cutoff) {
-            continue;
+          if (accepts != null) {
+            final pixel = index ~/ 4;
+            final decision = _coverageDecisions[pixel];
+            if (decision == -stamp) continue;
+            if (decision != stamp) {
+              final px = x + .5 - ax, py = y + .5 - ay;
+              final centerB = (px * acy - py * acx) / det;
+              final centerC = (abx * py - aby * px) / det;
+              final centerDepth = az + centerB * abz + centerC * acz;
+              final show =
+                  accepts(index, id, centerDepth, a, b, c, centerB, centerC);
+              _coverageDecisions[pixel] = show ? stamp : -stamp;
+              if (!show) continue;
+            }
           }
-          if (accepts != null && !accepts(index, z, a, b, c, wb, wc)) continue;
           depth[index] = z;
           triangle[index] = id;
-          weightB[index] = wb;
-          weightC[index] = wc;
         }
       }
     }

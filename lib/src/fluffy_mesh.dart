@@ -23,6 +23,38 @@ class FluffyMesh {
       {double cell = 1.05, double? eyeScale}) {
     final (:field, :origin, :z0, :step, :nx, :ny, :nz, half: _) =
         SurfaceField._fluffyGrid(volume);
+    return _build(field, origin, z0, step, nx, ny, nz, cell,
+        eyes: volume.eyePlanes, eyeScale: eyeScale);
+  }
+
+  /// A capsule with a spherical cross-section and a vertical stem.
+  factory FluffyMesh.capsule(double radius, double halfStem,
+      {double cell = 1.05}) {
+    const step = 1.05;
+    const pad = 3 * step;
+    final origin = Offset(-radius - pad, -radius - halfStem - pad);
+    final nx = ((2 * radius + 2 * pad) / step).ceil() + 1;
+    final ny = ((2 * (radius + halfStem) + 2 * pad) / step).ceil() + 1;
+    final nz = nx;
+    final field = Float32List(nx * ny * nz);
+    for (var y = 0; y < ny; y++) {
+      final dy = math.max(0.0, (origin.dy + y * step).abs() - halfStem);
+      for (var x = 0; x < nx; x++) {
+        final dx = origin.dx + x * step;
+        final radial = dx * dx + dy * dy;
+        for (var z = 0; z < nz; z++) {
+          final depth = origin.dx + z * step;
+          field[(z * ny + y) * nx + x] =
+              radius - math.sqrt(radial + depth * depth);
+        }
+      }
+    }
+    return _build(field, origin, origin.dx, step, nx, ny, nz, cell);
+  }
+
+  static FluffyMesh _build(Float32List field, Offset origin, double z0,
+      double step, int nx, int ny, int nz, double cell,
+      {List<EyePlane> eyes = const [], double? eyeScale}) {
     final plane = nx * ny;
     final corners = [
       0,
@@ -106,12 +138,12 @@ class FluffyMesh {
         ? _merge(vertices, indices, field, origin, z0, step, nx, ny, nz, cell)
         : (Float32List.fromList(vertices), Uint32List.fromList(indices));
     final count = surface.length ~/ 6;
-    if (eyeScale == null || volume.eyePlanes.isEmpty) {
+    if (eyeScale == null || eyes.isEmpty) {
       return FluffyMesh._(surface, coarse, coarse, count, roots);
     }
     final refinedVertices = surface.toList(growable: true);
-    final refined = _refineSockets(
-        refinedVertices, coarse, volume.eyePlanes, eyeScale, cell, step);
+    final refined =
+        _refineSockets(refinedVertices, coarse, eyes, eyeScale, cell, step);
     return FluffyMesh._(
         Float32List.fromList(refinedVertices), coarse, refined, count, roots);
   }
