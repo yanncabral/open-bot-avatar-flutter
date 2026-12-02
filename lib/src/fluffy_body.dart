@@ -137,7 +137,9 @@ Future<FluffyBodyImage?> renderFluffyBody(
 }
 
 Future<FluffyBodyImage> renderFluffyMark(
-    AvatarVolume volume, Color color, double pixelsPerUnit) {
+    AvatarVolume volume, Color color, double pixelsPerUnit,
+    {bool Function()? isObsolete}) async {
+  if (isObsolete?.call() == true) throw const _CoatCancelled();
   final placement = volume.markPlacement!;
   final density = SurfaceRenderer.outlineDensity(volume, pixelsPerUnit);
   final width = volume.bounds.width / 2, height = volume.bounds.height / 2;
@@ -150,11 +152,14 @@ Future<FluffyBodyImage> renderFluffyMark(
   final center = placement.center +
       (volume.bounds.center - const Offset(50, 50)) / placement.scale;
   return _renderMark(mesh, radius, density, color,
-      Rect.fromCircle(center: center, radius: radius / placement.scale));
+      Rect.fromCircle(center: center, radius: radius / placement.scale),
+      isObsolete: isObsolete);
 }
 
 Future<FluffyBodyImage> renderFluffyCapsule(
-    Rect bounds, Color color, double pixelsPerUnit) {
+    Rect bounds, Color color, double pixelsPerUnit,
+    {bool Function()? isObsolete}) async {
+  if (isObsolete?.call() == true) throw const _CoatCancelled();
   const radius = 12.0;
   final aspect = (1000 * bounds.height / bounds.width).round() / 1000;
   final halfHeight = radius * aspect;
@@ -166,7 +171,8 @@ Future<FluffyBodyImage> renderFluffyCapsule(
   final mesh = FluffyStrands.capsule(
       radius, stem, FluffyMesh.capsule(radius, stem, cell: _cellSize(density)));
   return _renderMark(mesh, extent, density, color,
-      Rect.fromCircle(center: bounds.center, radius: extent * unit));
+      Rect.fromCircle(center: bounds.center, radius: extent * unit),
+      isObsolete: isObsolete);
 }
 
 double _cellSize(double density) => density <= 1.2
@@ -176,7 +182,8 @@ double _cellSize(double density) => density <= 1.2
         : 1.05;
 
 Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
-        double density, Color color, Rect bounds) =>
+        double density, Color color, Rect bounds,
+        {bool Function()? isObsolete}) =>
     _renderImage((
       geometry: mesh,
       sockets: const [],
@@ -189,7 +196,7 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
         radius: radius,
         density: density,
       ),
-    ), bounds);
+    ), bounds, isObsolete: isObsolete);
 
 Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
     {bool reuseWorker = false, bool Function()? isObsolete}) async {
@@ -245,6 +252,7 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
       at += tile.length;
     }
   }
+  if (isObsolete?.call() == true) throw const _CoatCancelled();
   return (
     image: await decodeRenderPixels(bytes, pixels, pixels, premultiplied: true),
     bounds: bounds

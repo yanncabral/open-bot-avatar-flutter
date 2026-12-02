@@ -417,7 +417,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   final _markImages = <Object, FluffyBodyImage>{};
   final _markImageDensity = <Object, double>{};
-  final _markImageJobs = <Object, Object>{};
+  final _markImageJobs = <Object, ({double density, Object token})>{};
   Color? _markImagePigment;
   int _markImageGeneration = 0;
 
@@ -698,6 +698,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       for (final entry in marks)
         if (entry.part.capsule ?? entry.part.svg case final Object key) key,
     };
+    _markImageJobs.removeWhere((key, _) {
+      if (active.contains(key)) return false;
+      if (!_markImageDensity.containsKey(key)) _markModels.remove(key);
+      return true;
+    });
     final generation = _markImageGeneration;
     for (final (:part, :growth) in marks) {
       final scale = part.scale.isFinite ? part.scale : 1.0;
@@ -708,13 +713,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           !pixelsPerUnit.isFinite ||
           pixelsPerUnit <= 0) continue;
       final double density;
-      final Future<FluffyBodyImage> Function() render;
+      final Future<FluffyBodyImage> Function(bool Function()) render;
       if (key is Rect &&
           !key.isEmpty &&
           key.isFinite &&
           key.height / key.width <= 32) {
         density = SurfaceRenderer.capsuleDensity(key, pixelsPerUnit);
-        render = () => renderFluffyCapsule(key, color, pixelsPerUnit);
+        render = (obsolete) => renderFluffyCapsule(key, color, pixelsPerUnit,
+            isObsolete: obsolete);
       } else if (key is String && part.outline != null) {
         final outline = part.outline!;
         final volume = _markModels.putIfAbsent(
@@ -724,25 +730,31 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           continue;
         }
         density = SurfaceRenderer.outlineDensity(volume, pixelsPerUnit);
-        render = () => renderFluffyMark(volume, color, pixelsPerUnit);
+        render = (obsolete) => renderFluffyMark(volume, color, pixelsPerUnit,
+            isObsolete: obsolete);
       } else {
         continue;
       }
-      if (density == _markImageDensity[key] || _markImageJobs.containsKey(key))
+      if (density == _markImageDensity[key]) {
+        _markImageJobs.remove(key);
         continue;
+      }
+      if (_markImageJobs[key]?.density == density) continue;
 
-      _markImageDensity[key] = density;
-      final job = Object();
+      final job = (density: density, token: Object());
       _markImageJobs[key] = job;
+      bool obsolete() =>
+          !mounted ||
+          generation != _markImageGeneration ||
+          _markImageJobs[key] != job;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted ||
-            generation != _markImageGeneration ||
-            _markImageJobs[key] != job) return;
+        if (obsolete()) return;
         FluffyBodyImage? mark;
         SurfaceRenderer? fallback;
         try {
-          mark = await render();
+          mark = await render(obsolete);
         } on Exception {
+          if (obsolete()) return;
           final volume = _markModels[key];
           if (volume != null) {
             try {
@@ -755,14 +767,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             }
           }
         }
-        if (!mounted ||
-            generation != _markImageGeneration ||
-            _markImageJobs[key] != job) {
+        if (obsolete()) {
           mark?.image.dispose();
           fallback?.dispose();
           return;
         }
         _markImageJobs.remove(key);
+        _markImageDensity[key] = density;
         if (mark != null) {
           _markImages.remove(key)?.image.dispose();
           _markImages[key] = mark;
@@ -784,9 +795,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     for (final key in _inactiveMarkOverflow(_markImageDensity.keys, active)) {
       _markImageDensity.remove(key);
-      _markImageJobs.remove(key);
-      _markImages.remove(key)?.image.dispose();
       _markModels.remove(key);
+      _markImages.remove(key)?.image.dispose();
       _markSurfaces.remove(key)?.dispose();
     }
   }

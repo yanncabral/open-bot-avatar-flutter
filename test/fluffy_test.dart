@@ -33,6 +33,31 @@ void main() {
     expect(above.image.width, 100);
   });
 
+  test('an obsolete fluffy mark skips image upload after rasterization',
+      () async {
+    var checks = 0;
+    var images = 0;
+    final previous = Image.onCreate;
+    Image.onCreate = (image) {
+      images++;
+      previous?.call(image);
+    };
+    try {
+      await expectLater(
+          renderFluffyCapsule(
+            const Rect.fromLTWH(-5.5, -5.5, 11, 11),
+            const Color(0xffff6a1a),
+            1,
+            isObsolete: () => ++checks > 1,
+          ),
+          throwsA(isA<Exception>()));
+      expect(checks, 2);
+      expect(images, 0);
+    } finally {
+      Image.onCreate = previous;
+    }
+  });
+
   test('obsolete coat exits before rasterizing the prepared mesh', () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final volume = geometry.volume(6);
