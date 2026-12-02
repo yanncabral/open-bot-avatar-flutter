@@ -435,12 +435,17 @@ void main() {
       for (final (index, id) in ink.indexed) {
         final source = paths[id]!;
         expect(source, contains(arc == 0 ? 'A' : 'Q'));
+        if (arc == .4 && index == 0) {
+          // Coordinates from the original Mug's eyePath at this blend.
+          expect(source, startsWith('M33.47 41.61Q34 41.52 34.53 41.61'));
+        }
+        final tolerance = arc == 0 ? .001 : .0051;
         final bounds = parseAvatarPath(source, centered: true).getBounds();
         final reference = captured[index].path.getBounds();
-        expect(bounds.topLeft.dx, closeTo(reference.left, .001));
-        expect(bounds.topLeft.dy, closeTo(reference.top, .001));
-        expect(bounds.bottomRight.dx, closeTo(reference.right, .001));
-        expect(bounds.bottomRight.dy, closeTo(reference.bottom, .001));
+        expect(bounds.topLeft.dx, closeTo(reference.left, tolerance));
+        expect(bounds.topLeft.dy, closeTo(reference.top, tolerance));
+        expect(bounds.bottomRight.dx, closeTo(reference.right, tolerance));
+        expect(bounds.bottomRight.dy, closeTo(reference.bottom, tolerance));
       }
     }
   });

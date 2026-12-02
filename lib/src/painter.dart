@@ -230,6 +230,7 @@ class AvatarGeometry {
               4 * eyeScale, 11 * eyeScale, open, inputs.arc, inputs.slit,
               svg: svg,
               svgOrigin: center,
+              svgCoordinate: _sceneRounded,
               socketOrigin: materialSockets && inputs.arc < 1 ? origin : null)
           .shift(center);
       if (svg != null) svgPaths!.add(svg.toString());
