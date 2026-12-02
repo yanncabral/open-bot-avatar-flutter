@@ -213,6 +213,12 @@ void main() {
 
   testWidgets('animated fluffy reuses nearby meshes and refreshes after a turn',
       (tester) async {
+    final mark = AvatarMarkDefinition(
+      id: 'floating-mark',
+      builder: (context) => [
+        AvatarMarkPart.capsule(width: 6, height: 10),
+      ],
+    );
     final controller = AvatarController(
       state: AvatarStateDefinition(
           id: 'floating',
@@ -224,9 +230,8 @@ void main() {
               yaw: -.3 + context.time * .002,
               gaze: Offset(context.time * .001, 0),
               blink: .9 + context.time,
-              dots: (context.time * .5).clamp(0.0, .44),
               ribbons: .5,
-            );
+            )..showMark(mark, (.46 + context.time * .05).clamp(.46, .50));
           }),
     );
     await tester.runAsync(() async {
@@ -251,6 +256,8 @@ void main() {
       } while (coat == null && DateTime.now().isBefore(deadline));
       expect(coat, isNotNull);
       expect(painter().frame.value.pose.ribbons, greaterThan(.01));
+      final markGrowth = painter().frame.value.placedMarks!.single.growth;
+      expect(markGrowth, greaterThan(0));
       final lift = painter().frame.value.pose.lift;
       final blink = painter().frame.value.pose.blink;
       final gaze = painter().frame.value.pose.gaze;
@@ -259,6 +266,8 @@ void main() {
       expect(painter().frame.value.pose.lift, isNot(lift));
       expect(painter().frame.value.pose.blink, isNot(blink));
       expect(painter().frame.value.pose.gaze, isNot(gaze));
+      expect(
+          painter().frame.value.placedMarks!.single.growth, isNot(markGrowth));
       expect(
           AvatarPainter.scaleForBody(painter().frame.value.pose), isNot(scale));
       expect(painter().liveBodyImage?.call()?.image, same(coat));
