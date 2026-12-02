@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.3
 
 - Export resting and blinking pill eyes as native rounded SVG rectangles.
 - Match live flat eye morph geometry to the reference coordinate precision.
