@@ -41,8 +41,12 @@ float sampleRootLevel(vec3 position, float level) {
   return mix(lo, hi, f.z);
 }
 
+float rasterFootprint() {
+  return 2. * radius / clamp(ceil(2. * radius / pixelSize), 32., 1024.);
+}
+
 float roots(vec3 position) {
-  float level = clamp(log2(max(1., 64. * pixelSize / 15.)), 0., 6.);
+  float level = clamp(log2(max(1., 64. * rasterFootprint() / 15.)), 0., 6.);
   // Blend the coarse levels so a small avatar can resize without jumping
   // between markedly different, low-resolution root patterns.
   if (level <= 2.) return sampleRootLevel(position, floor(level + .5));
@@ -129,7 +133,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     vec2 screenDelta = (mat3(viewX, viewY, viewZ) * lateral).xy;
     // A grazing view compresses a model-space section into fewer pixels.
     float foreshortening = length(screenDelta) / max(.001, crossDistance);
-    float aa = min(.19, pixelSize * .28 / max(.5, foreshortening));
+    float aa = min(.19, rasterFootprint() * .28 / max(.5, foreshortening));
     float strand = 1. - smoothstep(max(0., width - aa), width + aa, crossDistance);
     strand *= 1. - smoothstep(.89, 1., progress);
     float contribution = (1. - coverage) * strand;
@@ -224,8 +228,8 @@ float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer,
     if (t > stop) break;
   }
   // Preserve subpixel silhouettes when the ray narrowly misses this layer.
-  if (nearest < .5 * pixelSize) {
-    coverage = .5 * (1. - smoothstep(.055, .5 * pixelSize, nearest));
+  if (nearest < .5 * rasterFootprint()) {
+    coverage = .5 * (1. - smoothstep(.055, .5 * rasterFootprint(), nearest));
     return nearestT;
   }
   return -1.;
@@ -332,7 +336,7 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
     vec3 surfaceNormal = view * n;
     float facing = surfaceNormal.z < 0. ? min(-.15, surfaceNormal.z) : max(.15, surfaceNormal.z);
     vec2 screenGradient = gradient.xy - gradient.z * surfaceNormal.xy / facing;
-    float aa = clamp(.5 * pixelSize * (abs(screenGradient.x) + abs(screenGradient.y)),
+    float aa = clamp(.5 * rasterFootprint() * (abs(screenGradient.x) + abs(screenGradient.y)),
                      .075, 3.6);
     if (socket >= aa) return base;
     vec2 curve = local.xy * .94;
@@ -365,7 +369,7 @@ vec4 traceCoat(vec2 xy) {
   float start = radius - span, stop = radius + span;
   // Outside the packed field, mapSDF is bounded below by distance to
   // its box. Include the outer layer and its antialiasing in that bound.
-  float padding = 3.05 + max(.055, .5 * pixelSize);
+  float padding = 3.05 + max(.055, .5 * rasterFootprint());
   vec3 low = boxMin - padding, high = boxMin + boxSpan + padding;
   if (isCapsule > .5) {
     vec3 extent = vec3(capsuleDims.x, capsuleDims.x + capsuleDims.y, capsuleDims.x);
