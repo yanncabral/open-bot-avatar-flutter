@@ -7,6 +7,41 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 void main() {
+  testWidgets('follows platform reduced motion without a MediaQuery',
+      (tester) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    dispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    final samples = <bool>[];
+    final state = AvatarStateDefinition(
+        id: 'track-motion',
+        builder: (context) {
+          samples.add(context.reducedMotion);
+          return context.rest();
+        });
+    Widget avatar({bool? reducedMotion}) => Center(
+          child: OpenBotAvatar(
+            definition: getAvatarExample('mug')!,
+            state: state,
+            reducedMotion: reducedMotion,
+          ),
+        );
+
+    await tester.pumpWidget(avatar());
+    expect(samples, isNotEmpty);
+    expect(samples, everyElement(isTrue));
+    dispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    await tester.pump();
+    expect(samples.last, isFalse);
+    await tester.pumpWidget(avatar(reducedMotion: false));
+    dispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pump();
+    expect(samples.last, isFalse);
+  });
+
   testWidgets('applies declarative gaze and view without a controller',
       (tester) async {
     final definition = getAvatarExample('mug')!;

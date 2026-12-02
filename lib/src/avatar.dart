@@ -130,7 +130,7 @@ class OpenBotAvatar extends StatefulWidget {
   /// Paints a fixed pose. Controller changes still update it.
   final bool still;
 
-  /// Null follows the platform preference from the nearest [MediaQuery].
+  /// Null follows the nearest [MediaQuery] or the platform preference.
   final bool? reducedMotion;
 
   /// Null uses the definition name. An empty string makes it decorative.
@@ -156,7 +156,7 @@ typedef _CoatStyle = ({
 });
 
 class _OpenBotAvatarState extends State<OpenBotAvatar>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _ticker;
   late final ValueNotifier<AvatarFrame> _frame;
   late AvatarGeometry _geometry;
@@ -427,8 +427,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     super.initState();
     _geometry = AvatarGeometry(widget.definition);
     _ticker = createTicker(_tick);
-    final initial = _advance();
-    _frame = ValueNotifier(AvatarFrame(initial.pose, 0, _still));
+    _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
+    WidgetsBinding.instance.addObserver(this);
     widget.controller?.addListener(_refresh);
     if (widget.followPointer) _startFollowingPointer();
   }
@@ -506,7 +506,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   void _updateMotionPreference() {
     _reduce = widget.reducedMotion ??
-        (MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+        MediaQuery.maybeOf(context)?.disableAnimations ??
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+            .disableAnimations;
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() {
+    final previous = _reduce;
+    _updateMotionPreference();
+    if (_reduce != previous) _refresh();
   }
 
   void _refresh() {
@@ -872,6 +881,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.controller?.removeListener(_refresh);
     if (widget.followPointer) _stopFollowingPointer();
     _surfaceRequest = null;
