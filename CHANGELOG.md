@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.1
 
 - Give each shared edge sample one owner in fluffy software rasterization.
 - Interpolate fluffy socket pocket depth per vertex, matching the shader.
