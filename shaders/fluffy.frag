@@ -369,7 +369,11 @@ vec4 traceCoat(vec2 xy) {
     if (layerCoverage == 1.) start = max(start, t - .14);
     vec3 p = ro + rd * t;
     vec3 n = calcNormal(p);
-    if (pass == 1 && abs(dot(n, rd)) > .5) continue;
+    // Fade the extra wisp layer into a grazing view as the avatar turns.
+    float wispCoverage = pass == 1
+      ? 1. - smoothstep(.35, .60, abs(dot(n, rd)))
+      : 1.;
+    if (wispCoverage <= 0.) continue;
     vec3 local;
     vec3 foot = p - 3.05 * layer * n;
     if (layer > 0.) {
@@ -405,7 +409,7 @@ vec4 traceCoat(vec2 xy) {
     vec3 lean = sweep - n * dot(n,sweep);
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
-    float alpha = layerCoverage;
+    float alpha = layerCoverage * wispCoverage;
     // Keep the lateral component after recomputing the normal at the root.
     float fiberAltitude = max(0., dot(p - foot, n));
     vec3 fiberSample = p - n * fiberAltitude;
