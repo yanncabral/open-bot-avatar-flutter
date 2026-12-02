@@ -223,6 +223,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('tracks layout changes under a stationary pointer',
+      (tester) async {
+    final avatar = OpenBotAvatar(
+      definition: getAvatarExample('mug')!,
+      followPointer: true,
+      reducedMotion: true,
+    );
+    double gazeX() =>
+        (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+                as AvatarPainter)
+            .frame
+            .value
+            .pose
+            .gaze
+            .dx;
+    await tester
+        .pumpWidget(Align(alignment: Alignment.centerLeft, child: avatar));
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(390, 300));
+    await mouse.moveTo(const Offset(400, 300));
+    await tester.pumpAndSettle();
+    expect(gazeX(), greaterThan(0));
+
+    await tester
+        .pumpWidget(Align(alignment: Alignment.centerRight, child: avatar));
+    await tester.pumpAndSettle();
+    expect(gazeX(), lessThan(0));
+    await mouse.removePointer();
+  });
+
   testWidgets('still fluffy renders a mesh again after rotation',
       (tester) async {
     final controller = AvatarController();

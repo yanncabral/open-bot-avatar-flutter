@@ -415,12 +415,19 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   (int, int, int, int)? _lastEyes;
   Duration _lastTick = Duration.zero;
   Offset? _pointerPosition;
+  Offset? _sampledPointerTarget;
+  bool _pointerLayoutCheckPending = false;
   int? _viewId;
   int? _pointerDevice;
 
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
   AvatarMood get _targetMood => widget.controller?.mood ?? widget.mood;
   bool get _still => _reduce || widget.still;
+  Offset? get _lookAt =>
+      widget.controller == null ? widget.lookAt : widget.controller!.lookAt;
+  bool get _holdGaze => widget.controller?.holdGaze ?? widget.holdGaze;
+  bool get _checkPointerLayout =>
+      _still && _pointerPosition != null && _lookAt == null && !_holdGaze;
 
   @override
   void initState() {
@@ -527,6 +534,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       _lastTick = Duration.zero;
       _ticker.start();
     }
+    _watchPointerLayout();
   }
 
   void _tick(Duration elapsed) {
@@ -777,13 +785,15 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   ({AvatarPose pose, bool moving}) _advance() {
     final controller = widget.controller;
-    final lookAt = controller == null ? widget.lookAt : controller.lookAt;
+    final lookAt = _lookAt;
+    _sampledPointerTarget =
+        lookAt == null && !_holdGaze ? _pointerTarget() : null;
     final step = _animator.step(
       now: _time,
       state: _targetState,
       mood: _targetMood,
-      target: lookAt ?? _pointerTarget(),
-      holdGaze: controller?.holdGaze ?? widget.holdGaze,
+      target: lookAt ?? _sampledPointerTarget,
+      holdGaze: _holdGaze,
       reducedMotion: _still,
     );
     return (
@@ -793,6 +803,21 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           view: controller?.view ?? widget.view),
       moving: step.moving
     );
+  }
+
+  void _watchPointerLayout() {
+    if (!_checkPointerLayout || _pointerLayoutCheckPending) return;
+    _pointerLayoutCheckPending = true;
+    // Observe frames driven by the host while the avatar's ticker is parked.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _pointerLayoutCheckPending = false;
+      if (!mounted || !_checkPointerLayout) return;
+      if (_sampledPointerTarget != _pointerTarget()) {
+        _refresh();
+      } else {
+        _watchPointerLayout();
+      }
+    });
   }
 
   void _startFollowingPointer() {
