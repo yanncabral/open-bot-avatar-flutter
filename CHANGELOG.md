@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Preserve the constant gradient on very short ribbon pieces in SVG and vector frames.
 - Include the material margin in export extents at zero body depth.
 - Expose per-frame vector bounds for fitting exports around ribbons and state marks.
 - Skip distance atlas work for superseded glass mark textures.

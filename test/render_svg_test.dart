@@ -422,8 +422,7 @@ void main() {
         RegExp(r'<use href="#([^"]+)" fill="url\(').allMatches(svg);
     final expected = [
       for (final front in [false, true])
-        ...pieces.where((piece) =>
-            piece.front == front && (piece.end - piece.start).distance > .01),
+        ...pieces.where((piece) => piece.front == front),
     ];
     expect(ribbonIds, hasLength(expected.length));
     expect(expected, isNotEmpty);
@@ -437,6 +436,36 @@ void main() {
         expect(double.parse(coordinates[2]!), closeTo(point.dy, .00001));
       }
     }
+  });
+
+  test('subpixel ribbon spans use a constant gradient in vector exports', () {
+    final mug = getAvatarExample('mug')!;
+    final pose = AvatarPose(ribbons: 1, sweep: 2.4);
+    final geometry = AvatarGeometry(mug);
+    final pieces = geometry.ribbons(pose, geometry.volume(6).bounds);
+    final ordered = [
+      ...pieces.where((piece) => !piece.front),
+      ...pieces.where((piece) => piece.front),
+    ];
+    final index = ordered
+        .indexWhere((piece) => (piece.start - piece.end).distance <= .01);
+    expect(index, isNonNegative);
+
+    final gradients = buildAvatarFrame(definition: mug, pose: pose)
+        .commands
+        .whereType<AvatarPathCommand>()
+        .map((command) => command.gradient)
+        .whereType<AvatarLinearGradient>()
+        .toList();
+    expect(gradients, hasLength(ordered.length));
+    final gradient = gradients[index];
+    expect(gradient.from, ordered[index].start);
+    expect(gradient.to, gradient.from + const Offset(.01, 0));
+    expect(gradient.colors, everyElement(gradient.colors.first));
+    expect(
+        RegExp(r'<linearGradient ')
+            .allMatches(renderAvatarSvg(definition: mug, pose: pose)),
+        hasLength(ordered.length));
   });
 
   test('SVG clamps requested display dimensions like the reference', () {
