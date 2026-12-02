@@ -111,7 +111,11 @@ float strandProgress(float rise) {
 // coat as it turns. The grid orientations are blended near a planar seam.
 vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
                    vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket, float loft) {
-  const float density = 1.82;
+  // The mesh scatters 3.3 roots per unit of surface area. A planar grid
+  // needs more roots per projected unit when the surface tilts away.
+  float facing = abs(surface == 11. ? normal.x :
+                    surface == 21. ? normal.y : normal.z);
+  float density = sqrt(3.3 / max(.58, facing));
   float detail = min(1., 1. / (2.56 * pixelSize));
   float rootFraction = max(2., ceil(8. * sqrt(detail))) / 8.;
   // The shader samples round sections, so preserve area as roots are culled.
