@@ -15,6 +15,9 @@ part 'fluffy_webgl_shaders.dart';
 
 _WebCoat? _renderer;
 bool _unavailable = false;
+bool _fast = false;
+
+bool get webFluffyCanAnimate => _fast;
 
 Uint8List? renderWebFluffy(
   FluffyStrands geometry,
@@ -36,13 +39,19 @@ Uint8List? renderWebFluffy(
     }
     if (renderer.gl.isContextLost()) {
       _renderer = null;
+      _fast = false;
       return null;
     }
-    return renderer.render(
+    final watch = Stopwatch()..start();
+    final bytes = renderer.render(
         geometry, sockets, fibers, view, color, ink, pixels, radius, density);
+    // Software WebGL can be slower than the cooperative Dart rasterizer.
+    _fast = watch.elapsedMicroseconds <= 20000;
+    return bytes;
   } catch (_) {
     _renderer = null;
     _unavailable = true;
+    _fast = false;
     return null;
   }
 }

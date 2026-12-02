@@ -262,16 +262,15 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           cached.style == target.style &&
           _withinCoatTolerance(cached, target));
 
-  // Native workers can sample motion immediately. On the web, sample only
-  // after the pose has stayed reusable for several animation frames and
-  // avoid overlapping animated jobs on the browser's main isolate.
+  // Native workers and responsive WebGL can sample motion immediately.
+  // The cooperative web rasterizer waits for a reusable pose.
   bool get _canRenderCoat {
     if (_still) return true;
     if (kIsWeb && _liveCoatRunning) return false;
     final age = _time - _coatChangedAt;
     return age >= .15 ||
         (!_liveCoatRunning &&
-            (!kIsWeb || age >= .075) &&
+            (!kIsWeb || webFluffyCanAnimate || age >= .075) &&
             _time - _lastCoatStart >= _liveCoatInterval);
   }
 
@@ -364,7 +363,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           coat?.image.dispose();
         }
         if (mounted) {
-          _liveCoatInterval = .15;
+          _liveCoatInterval = kIsWeb && webFluffyCanAnimate ? 1 / 30 : .15;
           final displayed = _coat;
           _prepareCoat();
           if (_coat != displayed) _repaintMaterial();
@@ -376,9 +375,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         coat?.image.dispose();
         return;
       }
-      // Leave time for other work between native jobs. Use the last accepted
+      // Leave time for other work between jobs. Use the last accepted
       // frame's turnaround so small coats can refresh sooner than large ones.
-      if (!kIsWeb) {
+      if (kIsWeb) {
+        _liveCoatInterval = webFluffyCanAnimate ? 1 / 30 : .15;
+      } else {
         _liveCoatInterval = coat == null
             ? .15
             : (rasterTime.elapsedMicroseconds * .000002).clamp(.05, .25);

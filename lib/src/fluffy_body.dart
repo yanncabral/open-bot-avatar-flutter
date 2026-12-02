@@ -18,6 +18,9 @@ import 'render_resources.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
 
+export 'fluffy_webgl_stub.dart' if (dart.library.js_interop) 'fluffy_webgl.dart'
+    show webFluffyCanAnimate;
+
 typedef FluffyBodyImage = ({Image image, Rect bounds});
 
 class _CoatCancelled implements Exception {

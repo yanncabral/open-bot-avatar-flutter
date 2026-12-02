@@ -6,6 +6,8 @@ import 'fluffy_socket.dart';
 import 'fluffy_strands.dart';
 import 'motion.dart';
 
+bool get webFluffyCanAnimate => false;
+
 Uint8List? renderWebFluffy(
   FluffyStrands geometry,
   List<FluffySocket> sockets,
