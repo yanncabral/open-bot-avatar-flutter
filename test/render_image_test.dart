@@ -9,6 +9,44 @@ import 'package:open_bot_avatar/src/render_resources.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('raster materials shade equivalent Display P3 and sRGB colors',
+      () async {
+    const p3 = Color.from(
+        alpha: 1,
+        red: .75,
+        green: .2,
+        blue: .5,
+        colorSpace: ColorSpace.displayP3);
+    const srgb = Color.from(
+        alpha: 1,
+        red: .816751635887,
+        green: .115062329491,
+        blue: .508733677795);
+    final definition = getAvatarExample('mug')!;
+    for (final material in [AvatarMaterial.fluffy, AvatarMaterial.glass]) {
+      Future<Uint8List> raster(Color color) async {
+        final image = await renderAvatarImage(
+          definition: definition,
+          material: material,
+          color: color,
+          eyeColor: color,
+          reducedMotion: true,
+          size: 48,
+        );
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }
+
+      final wide = await raster(p3);
+      final standard = await raster(srgb);
+      expect(wide.any((byte) => byte != 0), isTrue);
+      expect(wide, standard, reason: material.name);
+    }
+  });
+
   test('fractional depth uses the same half-unit steps in every export',
       () async {
     final definition = getAvatarExample('mug')!;

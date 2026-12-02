@@ -9,6 +9,7 @@ import 'render_resources.dart';
 import 'fiber_texture.dart';
 import 'fluffy_socket.dart';
 import 'dye_ramp.dart';
+import 'srgb.dart';
 
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
 typedef _SurfaceRaster = ({Image image, List<double> uniforms});
@@ -259,7 +260,8 @@ class SurfaceRenderer {
     ];
     final usesGlassSockets = _fibers == null && boxes.isNotEmpty;
     final newSockets = usesGlassSockets && _prepareGlassSockets(eyes, boxes);
-    final pigment = color.withValues(alpha: 1);
+    final pigment = srgbColor(color).withValues(alpha: 1);
+    final eyeInk = srgbColor(ink);
     if (_fibers != null && _dyeColor != pigment) {
       final dye = DyeRamp(pigment);
       _dye?.image.dispose();
@@ -294,12 +296,12 @@ class SurfaceRenderer {
       capsuleRadius,
       capsuleStem,
       ...view,
-      color.r,
-      color.g,
-      color.b,
-      ink.r,
-      ink.g,
-      ink.b,
+      pigment.r,
+      pigment.g,
+      pigment.b,
+      eyeInk.r,
+      eyeInk.g,
+      eyeInk.b,
       for (var i = 0; i < 2; i++)
         if (i < boxes.length) ...[
           boxes[i].center.dx,

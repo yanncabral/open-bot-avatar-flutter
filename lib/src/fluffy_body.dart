@@ -15,6 +15,7 @@ import 'fluffy_webgl_stub.dart'
 import 'motion.dart';
 import 'painter.dart';
 import 'render_resources.dart';
+import 'srgb.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
 
@@ -128,8 +129,8 @@ Future<FluffyBodyImage?> renderFluffyBody(
     fibers: fibers,
     frame: (
       view: (yaw: pose.yaw, pitch: pose.pitch),
-      color: color,
-      ink: ink,
+      color: srgbColor(color),
+      ink: srgbColor(ink),
       pixels: pixels,
       radius: radius,
       density: density,
@@ -192,7 +193,7 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
       fibers: null,
       frame: (
         view: (yaw: 0, pitch: 0),
-        color: color,
+        color: srgbColor(color),
         ink: const Color(0),
         pixels: (2 * radius * density).ceil().clamp(32, 1024),
         radius: radius,

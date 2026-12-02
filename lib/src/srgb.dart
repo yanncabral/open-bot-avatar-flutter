@@ -23,3 +23,20 @@ double encodeSrgb(double value) =>
   }
   return (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0));
 }
+
+Color srgbColor(Color color) {
+  if (color.colorSpace == ColorSpace.displayP3) {
+    final (r, g, b) = linearSrgb(color);
+    return Color.from(
+        alpha: color.a,
+        red: encodeSrgb(r),
+        green: encodeSrgb(g),
+        blue: encodeSrgb(b));
+  }
+  if (color.colorSpace == ColorSpace.sRGB) return color;
+  return Color.from(
+      alpha: color.a,
+      red: color.r.clamp(0.0, 1.0),
+      green: color.g.clamp(0.0, 1.0),
+      blue: color.b.clamp(0.0, 1.0));
+}
