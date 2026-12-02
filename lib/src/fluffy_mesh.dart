@@ -1,6 +1,19 @@
 // Surface nets and strand placement adapted from Open Bot Avatar by Dominik Scholz (MIT).
 part of 'volume.dart';
 
+typedef _FluffySource = ({
+  Float32List field,
+  Offset origin,
+  double z0,
+  double step,
+  int nx,
+  int ny,
+  int nz,
+  List<double> vertices,
+  List<int> indices,
+  Float32List roots,
+});
+
 /// The undeformed coat mesh and its deterministic strand roots.
 class FluffyMesh {
   FluffyMesh._(this.vertices, this.indices, this.bodyIndices,
@@ -20,17 +33,26 @@ class FluffyMesh {
   final Float32List roots;
 
   static final _volumeRoots = Expando<Float32List>();
+  // A resize can cross several levels. Keep only the most recently used
+  // source lattice and surface so memory does not grow with the gallery.
+  static (AvatarVolume, _FluffySource)? _lastSource;
 
   factory FluffyMesh.bake(AvatarVolume volume,
       {double cell = 1.05, double? eyeScale}) {
-    final (:field, :origin, :z0, :step, :nx, :ny, :nz, half: _) =
-        SurfaceField._fluffyGrid(volume);
-    final mesh = _build(field, origin, z0, step, nx, ny, nz, cell,
-        eyes: volume.eyePlanes,
-        eyeScale: eyeScale,
-        sharedRoots: _volumeRoots[volume]);
-    _volumeRoots[volume] = mesh.roots;
-    return mesh;
+    final last = _lastSource;
+    final _FluffySource source;
+    if (last != null && identical(last.$1, volume)) {
+      source = last.$2;
+    } else {
+      final (:field, :origin, :z0, :step, :nx, :ny, :nz, half: _) =
+          SurfaceField._fluffyGrid(volume);
+      source = _source(field, origin, z0, step, nx, ny, nz,
+          sharedRoots: _volumeRoots[volume]);
+      _volumeRoots[volume] = source.roots;
+      _lastSource = (volume, source);
+    }
+    return _fromSource(source, cell,
+        eyes: volume.eyePlanes, eyeScale: eyeScale);
   }
 
   /// A capsule with a spherical cross-section and a vertical stem.
@@ -55,14 +77,13 @@ class FluffyMesh {
         }
       }
     }
-    return _build(field, origin, origin.dx, step, nx, ny, nz, cell);
+    return _fromSource(
+        _source(field, origin, origin.dx, step, nx, ny, nz), cell);
   }
 
-  static FluffyMesh _build(Float32List field, Offset origin, double z0,
-      double step, int nx, int ny, int nz, double cell,
-      {List<EyePlane> eyes = const [],
-      double? eyeScale,
-      Float32List? sharedRoots}) {
+  static _FluffySource _source(Float32List field, Offset origin, double z0,
+      double step, int nx, int ny, int nz,
+      {Float32List? sharedRoots}) {
     final plane = nx * ny;
     final corners = [
       0,
@@ -143,6 +164,34 @@ class FluffyMesh {
       indices[i + 1] = indices[i + 2];
       indices[i + 2] = b;
     }
+    return (
+      field: field,
+      origin: origin,
+      z0: z0,
+      step: step,
+      nx: nx,
+      ny: ny,
+      nz: nz,
+      vertices: vertices,
+      indices: indices,
+      roots: roots,
+    );
+  }
+
+  static FluffyMesh _fromSource(_FluffySource source, double cell,
+      {List<EyePlane> eyes = const [], double? eyeScale}) {
+    final (
+      :field,
+      :origin,
+      :z0,
+      :step,
+      :nx,
+      :ny,
+      :nz,
+      :vertices,
+      :indices,
+      :roots
+    ) = source;
     final (surface, coarse) = cell > step
         ? _merge(vertices, indices, field, origin, z0, step, nx, ny, nz, cell)
         : (Float32List.fromList(vertices), Uint32List.fromList(indices));
