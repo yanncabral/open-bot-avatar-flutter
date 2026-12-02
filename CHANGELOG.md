@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.0
 
 - Match the reference resolution at power-of-two density boundaries for material marks.
 - Use reference fill and perimeter sampling to scale SVG state marks for raster materials.
