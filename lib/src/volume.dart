@@ -22,6 +22,16 @@ typedef VolumeSlice = ({
   List<List<Offset>>? contours,
   Rect? authoredBounds,
 });
+VolumeSlice _coreSlice(Path outline, Path? winding, Rect bounds) => (
+      axis: VolumeAxis.depth,
+      at: 0,
+      inset: 0,
+      outline: outline,
+      windingOutline: winding,
+      contours: null,
+      authoredBounds: bounds,
+    );
+
 typedef _ThinBox = ({int left, int top, int right, int bottom, double peak});
 typedef EyePlane = ({Offset center, double height, Offset slope});
 
@@ -115,7 +125,7 @@ class AvatarVolume {
             (bounds, contour) =>
                 bounds?.expandToInclude(contour.bounds) ?? contour.bounds) ??
         outline.getBounds();
-    if (depth <= 0 || contours.isEmpty) {
+    if (contours.isEmpty) {
       _flatOutline = outline;
       eyePlanes = _planes(eyes, null);
       return;
@@ -152,13 +162,23 @@ class AvatarVolume {
       }
     }
 
-    final axis = _horizontalAxis(outline, solids, bounds);
+    final axis = depth <= 0 ? null : _horizontalAxis(outline, solids, bounds);
     final parts = _parts;
     for (final solid in solids) {
       final cuts = [
         for (final hole in holes)
           if (solid.path.contains(hole.probe)) hole.contour,
       ];
+      final sources = [solid.index, ...cuts.map((c) => c.index)];
+      if (depth <= 0) {
+        final sheet = Path()..addPath(solid.path, Offset.zero);
+        for (final cut in cuts) {
+          sheet.addPath(cut.path, Offset.zero);
+        }
+        _coreSources[sheet] = sources;
+        _flatSlices.add(_coreSlice(sheet, null, solid.bounds));
+        continue;
+      }
       final profile = axis != null
           ? _Profile.from(solid, axis, horizontal: true, holes: cuts)
           : solids.length > 1 && cuts.isEmpty
@@ -166,10 +186,10 @@ class AvatarVolume {
               : null;
       final part = _VolumePart(solid, cuts, profile, depth / 6);
       parts.add(part);
-      _coreSources[part.outline] = [solid.index, ...cuts.map((c) => c.index)];
+      _coreSources[part.outline] = sources;
     }
 
-    if (parts.isEmpty) {
+    if (parts.isEmpty && _flatSlices.isEmpty) {
       _flatOutline = outline;
     }
 
@@ -196,11 +216,14 @@ class AvatarVolume {
   late final List<EyePlane> eyePlanes;
   final _parts = <_VolumePart>[];
   Path? _flatOutline;
+  final _flatSlices = <VolumeSlice>[];
   late final int _sourceContourCount;
   final _coreSources = Map<Path, List<int>>.identity();
 
   /// Associates a central slice with its authored outer contour and cutouts.
-  String? coreSvgOutline(Path path, List<String> sourceContours) {
+  String? coreSvgOutline(
+      Path path, List<String> sourceContours, String fullSource) {
+    if (identical(path, _flatOutline)) return fullSource;
     final indices = _coreSources[path];
     if (indices == null || sourceContours.length != _sourceContourCount) {
       return null;
@@ -209,18 +232,8 @@ class AvatarVolume {
   }
 
   late final _depthStacks = <List<VolumeSlice>>[
-    if (_flatOutline case final outline?)
-      [
-        (
-          axis: VolumeAxis.depth,
-          at: 0.0,
-          inset: 0.0,
-          outline: outline,
-          windingOutline: null,
-          contours: null,
-          authoredBounds: bounds,
-        )
-      ],
+    if (_flatOutline case final outline?) [_coreSlice(outline, null, bounds)],
+    for (final slice in _flatSlices) [slice],
     for (final part in _parts) _orderedDepthSlices(part),
   ];
   static List<VolumeSlice> _orderedDepthSlices(_VolumePart part) {
@@ -665,15 +678,7 @@ class _VolumePart {
 
   Iterable<VolumeSlice> depthSlices() sync* {
     const axis = VolumeAxis.depth;
-    yield (
-      axis: axis,
-      at: 0,
-      inset: 0,
-      outline: outline,
-      windingOutline: _coreWinding,
-      contours: null,
-      authoredBounds: bounds,
-    );
+    yield _coreSlice(outline, _coreWinding, bounds);
     if (halfDepth <= .05) return;
     final wall = halfDepth - filletDepth;
     final distances = signedDistances;

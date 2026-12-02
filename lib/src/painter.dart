@@ -96,8 +96,9 @@ class AvatarGeometry {
   }
 
   final String sourcePath;
+  late final _svgSource = _canonicalSvgPath(sourcePath);
   late final _svgContours = RegExp('M[^M]*')
-      .allMatches(_canonicalSvgPath(sourcePath))
+      .allMatches(_svgSource)
       .map((match) => match[0]!)
       .toList();
   late final Path path;
@@ -312,6 +313,15 @@ class AvatarPainter extends CustomPainter {
     canvas.restore();
   }
 
+  // Replay flat sheets through the same commands as the vector export.
+  void paintVector(Canvas canvas, Size size) {
+    final commands = <AvatarDrawCommand>[];
+    paint(_SvgCanvas(commands), size);
+    for (final command in commands) {
+      command._paint(canvas);
+    }
+  }
+
   void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
       AvatarPose pose, double? logicalSize) {
     final side = project.cy.abs() < project.sy.abs();
@@ -413,17 +423,14 @@ class AvatarPainter extends CustomPainter {
       }
       canvas.save();
       canvas.transform(object.matrix);
-      if (canvas is _SvgCanvas && depth == 0 && !object.eye) {
-        canvas.drawSourcePath(object.path, bodyPaint, geometry.sourcePath);
-      } else if (object.contours case final contours?
-          when canvas is _SvgCanvas) {
+      if (object.contours case final contours? when canvas is _SvgCanvas) {
         canvas.drawSlicePath(object.path, bodyPaint, contours);
       } else if (object.eyeSvg case final data? when canvas is _SvgCanvas) {
         canvas.drawPath(object.path, eyePaint, pathData: () => data);
       } else if (canvas is _SvgCanvas && !object.eye) {
         canvas.drawPath(object.path, bodyPaint,
-            pathData: () =>
-                volume.coreSvgOutline(object.path, geometry._svgContours));
+            pathData: () => volume.coreSvgOutline(
+                object.path, geometry._svgContours, geometry._svgSource));
       } else {
         canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
       }

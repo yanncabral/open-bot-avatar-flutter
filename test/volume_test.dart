@@ -157,7 +157,11 @@ void main() {
   test('zero depth keeps the silhouette in the source plane', () {
     final flat = volume('mug', 0);
     expect(flat.horizontalSlices, isEmpty);
-    expect(flat.depthSlices.single.at, 0);
+    expect(flat.depthSlices, hasLength(2));
+    expect(flat.depthSlices.every((slice) => slice.at == 0), isTrue);
+    final handle = flat.depthSlices.last.outline;
+    expect(handle.contains(const Offset(75, 53)), isFalse);
+    expect(handle.contains(const Offset(83, 53)), isTrue);
     expect(flat.eyePlanes.every((plane) => plane.height == 0), isTrue);
   });
 

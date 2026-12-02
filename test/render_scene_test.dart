@@ -84,10 +84,12 @@ void main() {
     expect(frame.eyes.first.transform, contains('matrix3d(1,0,0.2983,0'));
   });
 
-  test('a zero-depth scene has only its authored front plane', () {
+  test('a zero-depth scene keeps each authored front layer', () {
     final definition = getAvatarExample('mug')!;
     final scene = renderAvatarScene(definition: definition, depth: 0);
     expect(RegExp(r'data-stack="x"[^>]*></div>').hasMatch(scene), isTrue);
+    expect('translateZ(0cqw)'.allMatches(scene), hasLength(2));
+    expect(scene, contains(RegExp(r'd="M68[^"]+ZM69[^"]+Z"')));
     expect(scene, contains(RegExp(r'd="M22(?:\.0)? 20(?:\.0)?L[^"]+C')));
     expect(() => renderAvatarScene(definition: definition, depth: double.nan),
         throwsArgumentError);

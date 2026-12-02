@@ -192,7 +192,12 @@ Future<Image> renderAvatarImage({
 Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
     AvatarPainter painter, double size) {
   try {
-    painter.paint(canvas, Size.square(size));
+    final bounds = Size.square(size);
+    if (painter.depth == 0) {
+      painter.paintVector(canvas, bounds);
+    } else {
+      painter.paint(canvas, bounds);
+    }
   } catch (_) {
     recorder.endRecording().dispose();
     rethrow;

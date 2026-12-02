@@ -34,10 +34,9 @@ String renderAvatarScene({
           .inflate(.3);
       final source = contours != null
           ? svgSliceContours(contours)
-          : depth == 0
-              ? _canonicalSvgPath(geometry.sourcePath)
-              : volume.coreSvgOutline(path, geometry._svgContours) ??
-                  _svgPath(path);
+          : volume.coreSvgOutline(
+                  path, geometry._svgContours, geometry._svgSource) ??
+              _svgPath(path);
       final viewBox = [box.left, box.top, box.width, box.height]
           .map(_sceneRounded)
           .join(' ');
