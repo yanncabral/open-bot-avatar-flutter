@@ -73,30 +73,34 @@ class FluffySocket {
     final raster = Float64List(tileSide);
     final coverage = Uint8List(tileSide * tileSide);
     final crossings = <double>[];
-    var top = double.infinity;
-    var bottom = double.negativeInfinity;
+    // Each row only needs edges that cross its vertical interval.
+    final edges = <(Offset, Offset)>[];
+    var previous = outline.last;
     for (final point in outline) {
-      top = math.min(top, point.dy);
-      bottom = math.max(bottom, point.dy);
+      if (previous.dy != point.dy) edges.add((previous, point));
+      previous = point;
     }
+    final active = <(Offset, Offset)>[];
     final cap = math.min(1.0, 1 / ratio);
     for (var row = 0; row < tileSide; row++) {
       final py = (row + .5 - halfTile) * unit;
-      if (py + unit / 2 < top || py - unit / 2 > bottom) continue;
+      active.clear();
+      for (final (a, b) in edges) {
+        if (math.min(a.dy, b.dy) <= py + unit / 2 &&
+            math.max(a.dy, b.dy) >= py - unit / 2) {
+          active.add((a, b));
+        }
+      }
+      if (active.isEmpty) continue;
       raster.fillRange(0, tileSide, 0);
       for (var subrow = 0; subrow < subrows; subrow++) {
         final scanY = (row + (subrow + .5) / subrows - halfTile) * unit;
         crossings.clear();
-        var previous = outline.last;
-        for (final point in outline) {
-          if ((previous.dy > scanY) != (point.dy > scanY)) {
-            final x = previous.dx +
-                (point.dx - previous.dx) *
-                    (scanY - previous.dy) /
-                    (point.dy - previous.dy);
+        for (final (a, b) in active) {
+          if ((a.dy > scanY) != (b.dy > scanY)) {
+            final x = a.dx + (b.dx - a.dx) * (scanY - a.dy) / (b.dy - a.dy);
             crossings.add(x / unit + halfTile);
           }
-          previous = point;
         }
         crossings.sort();
         for (var i = 0; i + 1 < crossings.length; i += 2) {

@@ -1,3 +1,7 @@
+## Unreleased
+
+- Reduce eye socket rasterization work for animated material finishes.
+
 ## 0.6.7
 
 - Match Flutter widget captures at fractional image pixel ratios.
