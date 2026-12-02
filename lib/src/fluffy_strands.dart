@@ -200,12 +200,13 @@ class FluffyStrands {
 
   /// Projects the body and its raised layers from a single deformed mesh.
   List<Float32List> projectSurfaces(AvatarView view, int shells, int drawn,
-      {StrandSocketSampler? socket,
+      {bool fineSockets = true,
+      StrandSocketSampler? socket,
       CoatVertex? bodyVertex,
       CoatVertex? shellVertex}) {
     final basis = _ViewBasis(view);
     final source = mesh.vertices;
-    final count = source.length ~/ 6;
+    final count = fineSockets ? source.length ~/ 6 : mesh.coarseVertices;
     final output = [
       Float32List(count * 3),
       for (var i = 0; i < drawn; i++) Float32List(mesh.coarseVertices * 3),

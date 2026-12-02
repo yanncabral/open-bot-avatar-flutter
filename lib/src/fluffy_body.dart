@@ -28,7 +28,7 @@ typedef _CoatJob = ({
   SocketFibers? fibers,
 });
 
-final _meshes = Expando<Map<(double, double?), FluffyStrands>>();
+final _meshes = Expando<Map<double, FluffyStrands>>();
 
 Future<FluffyBodyImage?> renderFluffyBody(
     AvatarGeometry geometry,
@@ -60,11 +60,14 @@ Future<FluffyBodyImage?> renderFluffyBody(
   ];
   final cell = _cellSize(density);
   final variants = _meshes[volume] ??= {};
-  final eyeScale = density > 2.56 * .75 ? geometry.eyeScale : null;
+  // The same cell width can be drawn with either set of body triangles
+  // when the widget crosses the socket detail threshold.
   final mesh = variants.putIfAbsent(
-      (cell, eyeScale),
+      cell,
       () => FluffyStrands(
-          volume, FluffyMesh.bake(volume, cell: cell, eyeScale: eyeScale))
+          volume,
+          FluffyMesh.bake(volume,
+              cell: cell, eyeScale: cell <= 2 ? geometry.eyeScale : null))
         ..prepareRoots());
   return _renderImage((
     geometry: mesh,
@@ -177,6 +180,7 @@ Uint8List _renderBand((_CoatJob, List<Uint8List>, int, int) band) {
     endRow: endRow,
     radius: job.radius,
     scale: job.density,
+    fineSockets: job.density > 2.56 * .75,
     ink: job.ink,
     socketFibers: job.fibers,
     socket: job.sockets.isEmpty

@@ -379,6 +379,31 @@ void main() {
     expect(partial, greaterThan(0));
   });
 
+  test('the refined socket mesh can draw the original coarse body', () {
+    final mug = getAvatarExample('mug')!;
+    final geometry = AvatarGeometry(mug);
+    final volume = geometry.volume(6);
+    final coarse = FluffyMesh.bake(volume, cell: 2);
+    final refined =
+        FluffyMesh.bake(volume, cell: 2, eyeScale: geometry.eyeScale);
+    expect(refined.vertices.length, greaterThan(coarse.vertices.length));
+    final center = volume.eyePlanes.first.center;
+    final eye = FluffySocket(
+        Path()..addOval(Rect.fromCenter(center: center, width: 6, height: 12)),
+        volume.socketDepth(center, geometry.eyeScale) + .8);
+    Uint8List render(FluffyMesh mesh) =>
+        FluffyFrame(FluffyStrands(volume, mesh)).render(
+          (yaw: .4, pitch: -.2),
+          const Color(0xffff6a1a),
+          pixels: 96,
+          radius: 62,
+          scale: 1.5,
+          socket: eye.sample,
+          fineSockets: false,
+        );
+    expect(render(refined), orderedEquals(render(coarse)));
+  });
+
   test('fluffy mesh shades a front eye and hides it on the back', () {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);

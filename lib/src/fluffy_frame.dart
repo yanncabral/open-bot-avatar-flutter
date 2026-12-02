@@ -22,6 +22,7 @@ class FluffyFrame {
       {required int pixels,
       required double radius,
       required double scale,
+      bool fineSockets = true,
       int startRow = 0,
       int? endRow,
       StrandSocketSampler? socket,
@@ -102,18 +103,22 @@ class FluffyFrame {
     }
 
     final faces = mesh.indices.length ~/ 3;
-    final bodyFaces = mesh.bodyIndices.length ~/ 3;
+    final bodyIndices = fineSockets ? mesh.bodyIndices : mesh.indices;
+    final bodyFaces = bodyIndices.length ~/ 3;
     final surfaceLods = Float64List(bodyFaces + drawn * faces)
       ..fillRange(0, bodyFaces + drawn * faces, double.nan);
-    final bodyAttributes = Float64List(mesh.vertices.length ~/ 6 * 9);
+    final bodyVertices =
+        fineSockets ? mesh.vertices.length ~/ 6 : mesh.coarseVertices;
+    final bodyAttributes = Float64List(bodyVertices * 9);
     final shellAttributes = Float64List(mesh.coarseVertices * 9);
     final shellWinner = Int32List(pixels * raster.rows);
     final shellHeight = Float64List(pixels * raster.rows);
     final projected = geometry.projectSurfaces(view, shells, drawn,
+        fineSockets: fineSockets,
         socket: socket,
         bodyVertex: capture(bodyAttributes),
         shellVertex: capture(shellAttributes));
-    raster.addSurface(projected.first, mesh.bodyIndices);
+    raster.addSurface(projected.first, bodyIndices);
     final keepShell = keepCoat();
     for (var i = 1; i <= drawn; i++) {
       final layer = projected[i];
@@ -197,7 +202,7 @@ class FluffyFrame {
           final fromBody = face < bodyFaces;
           final shell = fromBody ? 0 : 1 + (face - bodyFaces) ~/ faces;
           final index = (fromBody ? face : (face - bodyFaces) % faces) * 3;
-          final indices = fromBody ? mesh.bodyIndices : mesh.indices;
+          final indices = fromBody ? bodyIndices : mesh.indices;
           a = indices[index];
           b = indices[index + 1];
           c = indices[index + 2];
