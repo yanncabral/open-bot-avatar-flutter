@@ -575,6 +575,8 @@ vec4 traceCoat(vec2 xy) {
   // Compensate on partial pixels and preserve their premultiplied color.
   // Coarse pixels already gather more coverage from the shell footprint.
   float fringe = mix(1., .45, smoothstep(1.1, 2.75, rasterFootprint()));
+  // Capsules use an analytic distance field with a smoother silhouette.
+  if (isCapsule > .5) fringe = .15;
   return acc * (1. + fringe * (1. - acc.a));
 }
 
