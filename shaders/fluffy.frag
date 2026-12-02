@@ -311,7 +311,15 @@ void main() {
       // everywhere. Correct the root along its normal before sampling pile.
       float residual = mapSDF(foot);
       float gradient = mapSDF(foot + .5 * n) - mapSDF(foot - .5 * n);
-      foot -= n * clamp(residual / max(.25, gradient), -2., 2.);
+      vec3 projected = foot - n * clamp(residual / max(.25, gradient), -2., 2.);
+      // A step can cross a thin appendage or a crease. Keep it only if
+      // the sampled surface is closer at the new point.
+      if (abs(mapSDF(projected)) < abs(residual)) {
+        foot = projected;
+      } else {
+        vec3 midpoint = mix(foot, projected, .5);
+        if (abs(mapSDF(midpoint)) < abs(residual)) foot = midpoint;
+      }
       n = calcNormal(foot);
     }
     float socket = socketDistance(foot, n, local);
