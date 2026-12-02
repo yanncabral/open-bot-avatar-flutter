@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.0
 
 - Preserve the constant gradient on very short ribbon pieces in SVG and vector frames.
 - Include the material margin in export extents at zero body depth.
