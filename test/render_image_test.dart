@@ -64,6 +64,16 @@ void main() {
     expect(alpha(30, 60), 0);
   });
 
+  test('material extents include the finish margin', () {
+    final definition = getAvatarExample('mug')!;
+    final flat = avatarExtent(definition);
+    for (final material in [AvatarMaterial.fluffy, AvatarMaterial.glass]) {
+      expect(avatarExtent(definition, material: material), flat.inflate(3));
+      expect(avatarExtent(definition, depth: 0, material: material),
+          avatarExtent(definition, depth: 0));
+    }
+  });
+
   test('extent matches the reference size and leaves room for a deep side view',
       () async {
     final barbell = getAvatarExample('barbell')!;
