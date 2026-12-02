@@ -151,6 +151,20 @@ class AvatarVectorFrame {
   final String name;
   final List<AvatarDrawCommand> commands;
 
+  /// Bounds of the transformed paths in viewBox units, including ribbons
+  /// and state marks. Inflate when fitting a clip around antialiased edges.
+  late final Rect bounds = _computeBounds();
+
+  Rect _computeBounds() {
+    Rect? result;
+    for (final command in commands.whereType<AvatarPathCommand>()) {
+      final box = command._path.transform(command._matrix()).getBounds();
+      if (!box.isFinite || box.isEmpty) continue;
+      result = result?.expandToInclude(box) ?? box;
+    }
+    return result ?? Rect.zero;
+  }
+
   /// Draws the frame under the canvas's current transform and clip.
   void paint(Canvas canvas) {
     for (final command in commands) {
@@ -179,7 +193,6 @@ final class AvatarPathCommand extends AvatarDrawCommand {
 
   @override
   void _paint(Canvas canvas) {
-    final (:a, :b, :c, :d, :x, :y) = transform;
     final fill = gradient;
     final paint = Paint();
     if (fill == null) {
@@ -189,7 +202,14 @@ final class AvatarPathCommand extends AvatarDrawCommand {
           ui.Gradient.linear(fill.from, fill.to, fill.colors, fill.stops);
     }
     canvas.save();
-    canvas.transform(Float64List.fromList([
+    canvas.transform(_matrix());
+    canvas.drawPath(_path, paint);
+    canvas.restore();
+  }
+
+  Float64List _matrix() {
+    final (:a, :b, :c, :d, :x, :y) = transform;
+    return Float64List.fromList([
       a,
       b,
       0,
@@ -206,9 +226,7 @@ final class AvatarPathCommand extends AvatarDrawCommand {
       y,
       0,
       1,
-    ]));
-    canvas.drawPath(_path, paint);
-    canvas.restore();
+    ]);
   }
 }
 

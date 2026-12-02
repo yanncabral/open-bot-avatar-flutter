@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Expose per-frame vector bounds for fitting exports around ribbons and state marks.
 - Skip distance atlas work for superseded glass mark textures.
 - Cancel pending fluffy mark textures when a shape disappears or changes raster density.
 - Preserve the selected material for every visible part of a complex state mark.

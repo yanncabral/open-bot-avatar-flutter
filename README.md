@@ -139,7 +139,9 @@ definition and depth. The CSS scene uses the flat material.
 Pass `viewBox: avatarExtent(definition, depth: depth)` to either export to
 include room for wide turns and ribbons. For raster exports, also pass the
 finish as `avatarExtent`'s `material` to include its drawing margin. The default
-viewBox is 100 × 100.
+viewBox is 100 × 100. For a crop fitted to a specific flat pose, use
+`buildAvatarFrame(definition: definition, pose: pose).bounds.inflate(1)` as
+the view box.
 
 ## Run the example
 

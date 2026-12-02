@@ -194,6 +194,29 @@ void main() {
     }
   });
 
+  test('captured bounds include transformed marks and celebration ribbons', () {
+    final mug = getAvatarExample('mug')!;
+    final state = AvatarMarkDefinition(
+        id: 'offset-square',
+        builder: (_) => [
+              AvatarMarkPart.svg('M-1 -1H1V1H-1Z',
+                  offset: const Offset(75, -10), scale: 3),
+            ]);
+    final mark = buildAvatarFrame(
+        definition: mug,
+        pose: AvatarPose()..showMark(state),
+        reducedMotion: true);
+    final center = avatarExtent(mug).center + const Offset(75, -10);
+    expect((mark.bounds.center - center).distance, lessThan(1e-5));
+    expect(mark.bounds.size, const Size(6, 6));
+
+    final celebration = buildAvatarFrame(
+        definition: mug, state: AvatarState.done, time: 1.1, stateAge: 1.1);
+    expect(celebration.bounds.left, lessThan(0));
+    expect(celebration.bounds.bottom, greaterThan(100));
+    expect(avatarExtent(mug).contains(celebration.bounds.bottomRight), isTrue);
+  });
+
   test('captured vector frames replay gradients and opacity layers', () async {
     final pose = computeAvatarPose(
         avatarId: definition.id, state: AvatarState.working, time: 2.8);
