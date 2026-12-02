@@ -14,6 +14,15 @@ typedef _FluffySource = ({
   Float32List roots,
 });
 
+typedef _FluffyMeshJob = ({
+  _FluffyGrid? grid,
+  _FluffySource? source,
+  Float32List? roots,
+  List<EyePlane> eyes,
+  double cell,
+  double? eyeScale,
+});
+
 /// The undeformed coat mesh and its deterministic strand roots.
 class FluffyMesh {
   FluffyMesh._(this.vertices, this.indices, this.bodyIndices,
@@ -44,16 +53,48 @@ class FluffyMesh {
     if (last != null && identical(last.$1, volume)) {
       source = last.$2;
     } else {
-      final (:field, :origin, :z0, :step, :nx, :ny, :nz, half: _) =
-          SurfaceField._fluffyGrid(volume);
-      source = _source(field, origin, z0, step, nx, ny, nz,
-          sharedRoots: _volumeRoots[volume]);
+      source = _sourceFromGrid(
+          SurfaceField._fluffyGrid(volume), _volumeRoots[volume]);
       _volumeRoots[volume] = source.roots;
       _lastSource = (volume, source);
     }
     return _fromSource(source, cell,
         eyes: volume.eyePlanes, eyeScale: eyeScale);
   }
+
+  /// Builds numeric mesh data on a worker while keeping engine paths local.
+  static Future<FluffyMesh> bakeOffThread(AvatarVolume volume,
+      {required double cell, double? eyeScale}) async {
+    if (kIsWeb) return FluffyMesh.bake(volume, cell: cell, eyeScale: eyeScale);
+    final last = _lastSource;
+    final cached = last != null && identical(last.$1, volume) ? last.$2 : null;
+    final (source, mesh) = await compute(_runMeshJob, (
+      grid: cached == null ? SurfaceField._fluffyGrid(volume) : null,
+      source: cached,
+      roots: cached == null ? _volumeRoots[volume] : null,
+      eyes: volume.eyePlanes,
+      cell: cell,
+      eyeScale: eyeScale,
+    ));
+    final prepared = cached ?? source!;
+    final roots = _volumeRoots[volume] ??= prepared.roots;
+    _lastSource = (volume, prepared);
+    return FluffyMesh._(mesh.vertices, mesh.indices, mesh.bodyIndices,
+        mesh.coarseVertices, roots);
+  }
+
+  static (_FluffySource?, FluffyMesh) _runMeshJob(_FluffyMeshJob job) {
+    final source = job.source ?? _sourceFromGrid(job.grid!, job.roots);
+    return (
+      job.source == null ? source : null,
+      _fromSource(source, job.cell, eyes: job.eyes, eyeScale: job.eyeScale)
+    );
+  }
+
+  static _FluffySource _sourceFromGrid(_FluffyGrid grid, Float32List? roots) =>
+      _source(grid.field, grid.origin, grid.z0, grid.step, grid.nx, grid.ny,
+          grid.nz,
+          sharedRoots: roots);
 
   /// A capsule with a spherical cross-section and a vertical stem.
   factory FluffyMesh.capsule(double radius, double halfStem,

@@ -379,13 +379,13 @@ void main() {
     expect(partial, greaterThan(0));
   });
 
-  test('the refined socket mesh can draw the original coarse body', () {
+  test('the refined socket mesh can draw the original coarse body', () async {
     final mug = getAvatarExample('mug')!;
     final geometry = AvatarGeometry(mug);
     final volume = geometry.volume(6);
     final coarse = FluffyMesh.bake(volume, cell: 2);
-    final refined =
-        FluffyMesh.bake(volume, cell: 2, eyeScale: geometry.eyeScale);
+    final refined = await FluffyMesh.bakeOffThread(volume,
+        cell: 2, eyeScale: geometry.eyeScale);
     final widerCells = FluffyMesh.bake(volume, cell: 3);
     expect(refined.roots, same(coarse.roots));
     expect(widerCells.roots, same(coarse.roots));

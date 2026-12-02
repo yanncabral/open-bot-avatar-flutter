@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -265,12 +266,22 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       final geometry = style.geometry;
       FluffyBodyImage? coat;
       try {
-        coat = await renderFluffyBody(geometry, geometry.volume(style.depth),
-            pose, style.color, style.ink, style.pixelsPerUnit);
+        coat = await Zone.root.run(() async {
+          try {
+            return await renderFluffyBody(
+                geometry,
+                geometry.volume(style.depth),
+                pose,
+                style.color,
+                style.ink,
+                style.pixelsPerUnit);
+          } finally {
+            if (live) _liveCoatRunning = false;
+          }
+        });
       } on Exception {
         // The runtime shader remains available if rasterization fails.
       } finally {
-        if (live) _liveCoatRunning = false;
         _coatPending = false;
       }
       if (!mounted || _coatKey != request) {

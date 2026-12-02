@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
+
 import 'definition.dart';
 
 part 'surface_field.dart';

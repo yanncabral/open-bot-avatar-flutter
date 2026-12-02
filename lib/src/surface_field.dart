@@ -1,5 +1,16 @@
 part of 'volume.dart';
 
+typedef _FluffyGrid = ({
+  Float32List field,
+  Offset origin,
+  double z0,
+  double step,
+  int nx,
+  int ny,
+  int nz,
+  double half,
+});
+
 /// A distance volume packed into an opaque RGBA atlas.
 class SurfaceField {
   SurfaceField._(
@@ -106,16 +117,7 @@ class SurfaceField {
         halfDepth: half);
   }
 
-  static ({
-    Float32List field,
-    Offset origin,
-    double z0,
-    double step,
-    int nx,
-    int ny,
-    int nz,
-    double half,
-  }) _fluffyGrid(AvatarVolume volume) {
+  static _FluffyGrid _fluffyGrid(AvatarVolume volume) {
     // Surface-net lattice of the reference coat, before its mesh is generated.
     const step = 1.05;
     const pad = 3 * step;
