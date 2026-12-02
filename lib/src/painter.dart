@@ -335,13 +335,15 @@ class AvatarPainter extends CustomPainter {
       canvas.rotate(pose.roll * math.pi / 180);
       canvas.scale(pose.sx, pose.sy);
     });
-    if (bodyScale > .001) {
+    if (bodyScale > 0) {
       canvas.save();
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
-      final renderedSurface = depth > 0 ? surface : null;
-      final image = liveBodyImage?.call() ?? bodyImage;
+      // The reference falls back to flat slices for an almost replaced body.
+      final useMaterial = depth > 0 && bodyScale > .001;
+      final renderedSurface = useMaterial ? surface : null;
+      final image = useMaterial ? liveBodyImage?.call() ?? bodyImage : null;
       final finish = customMaterial;
-      final customImage = finish != null && depth > 0 && canvas is! _SvgCanvas
+      final customImage = finish != null && useMaterial && canvas is! _SvgCanvas
           ? _customBody(finish, volume, pose, project, 1 / pixelSize)
           : null;
       if (customImage != null) {

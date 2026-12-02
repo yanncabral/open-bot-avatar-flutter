@@ -269,6 +269,25 @@ void main() {
     }
   });
 
+  test('a replacing mark retains the body until its scale reaches zero', () {
+    final mug = getAvatarExample('mug')!;
+    final shrinking = buildAvatarFrame(
+        definition: mug,
+        pose: AvatarPose()..showMark(AvatarMark.dots, .545),
+        reducedMotion: true);
+    final replaced = buildAvatarFrame(
+        definition: mug,
+        pose: AvatarPose()..showMark(AvatarMark.dots, .55),
+        reducedMotion: true);
+
+    Iterable<AvatarPathCommand> eyes(AvatarVectorFrame frame) =>
+        frame.commands.whereType<AvatarPathCommand>().where((command) =>
+            command.color?.toARGB32() == avatarDefaultEyeColor.toARGB32());
+
+    expect(eyes(shrinking), hasLength(2));
+    expect(eyes(replaced), isEmpty);
+  });
+
   test('captured bounds include transformed marks and celebration ribbons', () {
     final mug = getAvatarExample('mug')!;
     final state = AvatarMarkDefinition(
