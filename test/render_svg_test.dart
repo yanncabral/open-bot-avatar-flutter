@@ -279,6 +279,28 @@ void main() {
     }
   });
 
+  test('SVG converts Display P3 and clips extended sRGB channels', () {
+    final svg = renderAvatarSvg(
+      definition: definition,
+      reducedMotion: true,
+      color: const Color.from(
+          alpha: .6,
+          red: .75,
+          green: .2,
+          blue: .5,
+          colorSpace: ColorSpace.displayP3),
+      eyeColor: const Color.from(
+          alpha: 1,
+          red: 1.1,
+          green: -.1,
+          blue: .5,
+          colorSpace: ColorSpace.extendedSRGB),
+    );
+    expect(svg, contains('fill="#d01d82"'));
+    expect(svg, contains('fill="#ff0080"'));
+    expect(svg, contains('<g opacity="0.6">'));
+  });
+
   test('SVG exports gradients for ribbons and vectors for marks', () {
     final working = renderAvatarSvg(
       definition: definition,

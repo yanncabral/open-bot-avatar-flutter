@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'motion.dart';
+import 'srgb.dart';
 
 typedef RibbonPiece = ({
   List<Offset> points,
@@ -284,22 +285,8 @@ List<List<Color>> ribbonPalette(Color color, int seed) {
 }
 
 (double, double, double) _toOklch(Color c) {
-  double linear(double v) =>
-      v <= .04045 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
   double root(double v) => math.pow(v, 1 / 3).toDouble();
-  var r = linear(c.r), g = linear(c.g), b = linear(c.b);
-  // Palette inputs are sRGB. Convert linear P3 explicitly so the palette
-  // is consistent on Flutter engines that only retag Color.withValues.
-  if (c.colorSpace == ColorSpace.displayP3) {
-    (r, g, b) = (
-      1.2249401 * r - .2249402 * g,
-      -.0420569 * r + 1.0420571 * g,
-      -.0196376 * r - .0786507 * g + 1.0982884 * b,
-    );
-  }
-  r = r.clamp(0.0, 1.0);
-  g = g.clamp(0.0, 1.0);
-  b = b.clamp(0.0, 1.0);
+  final (r, g, b) = linearSrgb(c);
   final l = root(.4122214708 * r + .5363325363 * g + .0514459929 * b);
   final m = root(.2119034982 * r + .6806995451 * g + .1073969566 * b);
   final s = root(.0883024619 * r + .2817188376 * g + .6299787005 * b);
@@ -343,11 +330,9 @@ Color _fromOklch(double light, double chroma, double hue, double alpha) {
   }
   // Gamut fitting permits a small overshoot. Keep it through interpolation,
   // as the reference clamps and rounds only the final gradient stops.
-  double encode(double v) =>
-      v <= .0031308 ? 12.92 * v : 1.055 * math.pow(v, 1 / 2.4) - .055;
   return Color.from(
       alpha: alpha,
-      red: encode(rgb[0]),
-      green: encode(rgb[1]),
-      blue: encode(rgb[2]));
+      red: encodeSrgb(rgb[0]),
+      green: encodeSrgb(rgb[1]),
+      blue: encodeSrgb(rgb[2]));
 }

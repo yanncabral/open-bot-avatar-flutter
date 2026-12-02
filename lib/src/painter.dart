@@ -12,6 +12,7 @@ import 'surface_renderer.dart';
 import 'motion.dart';
 import 'marks.dart';
 import 'ribbons.dart';
+import 'srgb.dart';
 import 'volume.dart';
 
 part 'render_svg.dart';

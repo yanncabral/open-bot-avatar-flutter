@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Convert Display P3 and clip extended sRGB colors when exporting SVG fills.
 - Convert wide-gamut colors to sRGB before deriving ribbon gradients.
 - Match reference ribbon path and gradient coordinate precision in SVG and CSS scene markup.
 

@@ -1,0 +1,25 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+double decodeSrgb(double value) => value <= .04045
+    ? value / 12.92
+    : math.pow((value + .055) / 1.055, 2.4).toDouble();
+
+double encodeSrgb(double value) =>
+    value <= .0031308 ? 12.92 * value : 1.055 * math.pow(value, 1 / 2.4) - .055;
+
+(double, double, double) linearSrgb(Color color) {
+  var r = decodeSrgb(color.r);
+  var g = decodeSrgb(color.g);
+  var b = decodeSrgb(color.b);
+  // Convert explicitly because some Flutter engines only retag
+  // Color.withValues(colorSpace: ColorSpace.sRGB).
+  if (color.colorSpace == ColorSpace.displayP3) {
+    (r, g, b) = (
+      1.2249401 * r - .2249402 * g,
+      -.0420569 * r + 1.0420571 * g,
+      -.0196376 * r - .0786507 * g + 1.0982884 * b,
+    );
+  }
+  return (r.clamp(0.0, 1.0), g.clamp(0.0, 1.0), b.clamp(0.0, 1.0));
+}

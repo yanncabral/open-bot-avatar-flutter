@@ -496,6 +496,10 @@ String _svgNumber(double value) {
 
 String _svgColor(Color color) {
   String hex(double channel) =>
-      ((channel * 255).round() & 255).toRadixString(16).padLeft(2, '0');
+      (channel.clamp(0.0, 1.0) * 255).round().toRadixString(16).padLeft(2, '0');
+  if (color.colorSpace == ui.ColorSpace.displayP3) {
+    final (r, g, b) = linearSrgb(color);
+    return '#${hex(encodeSrgb(r))}${hex(encodeSrgb(g))}${hex(encodeSrgb(b))}';
+  }
   return '#${hex(color.r)}${hex(color.g)}${hex(color.b)}';
 }
