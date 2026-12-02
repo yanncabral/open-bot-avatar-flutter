@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'definition.dart';
+import 'animator.dart';
 import 'surface_renderer.dart';
 import 'marks.dart';
 import 'volume.dart';
@@ -136,33 +137,24 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     bool fluffy
   })? _surfaceRequest;
   double _devicePixelRatio = 1;
-  late AvatarBehavior _state;
-  late AvatarMood _mood;
+  final _animator = AvatarAnimator();
   bool _reduce = false;
-  double _time = 0, _began = 0, _changed = 0, _attention = 0;
-  AvatarPose Function(double)? _before;
-  int _blendDepth = 0;
+  double _time = 0;
   Duration _lastTick = Duration.zero;
   Offset? _pointerPosition;
   int? _viewId;
   int? _pointerDevice;
-  Offset _gaze = Offset.zero;
 
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
   AvatarMood get _targetMood => widget.controller?.mood ?? widget.mood;
   bool get _still => _reduce || widget.still;
-  static const _transition = .42;
 
   @override
   void initState() {
     super.initState();
     _geometry = AvatarGeometry(widget.definition);
-    _state = _targetState;
-    _mood = _targetMood;
-    final age = _state.startAge;
-    _began = age.isFinite ? -math.max(0.0, age) : 0;
     _ticker = createTicker(_tick);
-    _frame = ValueNotifier(AvatarFrame(_pose(), 0, widget.still));
+    _frame = ValueNotifier(AvatarFrame(_advance(), 0, _still));
     widget.controller?.addListener(_refresh);
     if (widget.followPointer) _startFollowingPointer();
   }
@@ -235,34 +227,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _refresh() {
-    final next = _targetState;
-    final mood = _targetMood;
-    if (next.id != _state.id || mood != _mood) {
-      final previousState = _state;
-      final previousMood = _mood;
-      final snapshot = _blendDepth >= 4 ? _pose() : null;
-      final previousBlend = snapshot == null ? _before : null;
-      final began = _began;
-      _blendDepth = previousBlend == null ? 1 : _blendDepth + 1;
-      final progress = smooth((_time - _changed) / _transition);
-      final age = _time - _began;
-      final sameState = next.id == _state.id;
-      _before = _still
-          ? null
-          : (t) {
-              if (snapshot != null) return snapshot;
-              final previous = _look(
-                  previousState, previousMood, t, sameState ? t - began : age);
-              return previousBlend == null
-                  ? previous
-                  : AvatarPose.blend(previousBlend(t), previous, progress);
-            };
-      _changed = _time;
-      if (!sameState) _began = _time;
-    }
-    _state = next;
-    _mood = mood;
-    _advanceGaze(0);
     _publish();
     if (_still && _ticker.isActive) {
       _ticker.stop();
@@ -277,16 +241,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _lastTick = elapsed;
     _time += dt;
-    _advanceGaze(dt);
-    if (_time >= _changed + _transition) {
-      _before = null;
-      _blendDepth = 0;
-    }
     _publish();
   }
 
   void _publish() {
-    final frame = AvatarFrame(_pose(), _time, _still);
+    final frame = AvatarFrame(_advance(), _time, _still);
     final bounds = _geometry.volume(widget.depth).bounds;
     final marks = frame.layoutMarks(bounds, _geometry.seed);
     _prepareMarkSurfaces(marks);
@@ -344,47 +303,18 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _markSurfaces.clear();
   }
 
-  void _advanceGaze(double dt) {
+  AvatarPose _advance() {
     final controller = widget.controller;
-    if (controller?.holdGaze ?? false) return;
-    final raw = controller?.lookAt ?? _pointerTarget();
-    final target = raw != null && raw.isFinite
-        ? Offset(raw.dx.clamp(-1.0, 1.0), raw.dy.clamp(-1.0, 1.0))
-        : null;
-    final wanted = target ?? Offset.zero;
-    double ease(double tau) =>
-        _still ? 1 : 1 - math.exp(-dt.clamp(0.0, .1) / tau);
-    final next = Offset.lerp(_gaze, wanted, ease(target == null ? .3 : .12))!;
-    final wantedAttention = target == null ? 0.0 : 1.0;
-    final attention = _attention + (wantedAttention - _attention) * ease(.3);
-    final moving = (next.dx - wanted.dx).abs() > .002 ||
-        (next.dy - wanted.dy).abs() > .002 ||
-        (attention - wantedAttention).abs() > .002;
-    _gaze = moving ? next : wanted;
-    _attention = moving ? attention : wantedAttention;
-  }
-
-  AvatarPose _look(
-          AvatarBehavior state, AvatarMood mood, double time, double age) =>
-      computeAvatarPose(
-        avatarId: widget.definition.id,
-        state: state,
-        mood: mood,
-        time: time,
-        stateAge: age,
-        lookAt: _gaze,
-        gazeWeight: smooth(_attention),
-        reducedMotion: _still,
-        view: widget.controller?.view,
-      );
-
-  AvatarPose _pose() {
-    final current = _look(_state, _mood, _time, _time - _began);
-    final before = _before;
-    return before == null || _still
-        ? current
-        : AvatarPose.blend(
-            before(_time), current, smooth((_time - _changed) / _transition));
+    final step = _animator.step(
+      now: _time,
+      state: _targetState,
+      mood: _targetMood,
+      target: controller?.lookAt ?? _pointerTarget(),
+      holdGaze: controller?.holdGaze ?? false,
+      reducedMotion: _still,
+    );
+    return step.poseAt(
+        avatarId: widget.definition.id, time: _time, view: controller?.view);
   }
 
   void _startFollowingPointer() {

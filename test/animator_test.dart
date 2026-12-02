@@ -1,0 +1,108 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+
+void main() {
+  test('animator matches the reference across interrupted transitions', () {
+    final animator = AvatarAnimator();
+    // age, gaze weight, transition, yaw, roll, arc, dots and bang from e10afe4.
+    const expected = [
+      [3.87, 0, 1, -.257436898809, -.848627839667, 0, 0, 0],
+      [3.97, .195507525245, 1, -.179562359782, -.973263391074, 0, 0, 0],
+      [4.03, .371331675393, 0, -.099465177981, -1.043914372358, 0, 0, 0],
+      [
+        0,
+        .597543188735,
+        0,
+        -.130692178406,
+        -1.143485989281,
+        .118075801749,
+        0,
+        0
+      ],
+      [
+        0,
+        .444469783729,
+        0,
+        -.157943783759,
+        -.965868398547,
+        .166928745676,
+        0,
+        0
+      ],
+      [
+        0,
+        .444469783729,
+        0,
+        -.138419358765,
+        -1.478858465878,
+        .143045732176,
+        .143073102257,
+        0
+      ],
+      [
+        0,
+        .379358328496,
+        0,
+        -.149960531606,
+        -1.478100355527,
+        .844435252004,
+        .140987488521,
+        .014577259475
+      ],
+      [.44, .216159117195, 1, -.252019521151, .705548797561, 0, 0, 0],
+      [0, 1, 1, -.3, 3, 0, 0, 0],
+    ];
+    const times = [0.0, .10, .16, .25, .31, .41, .44, .88, 1.1];
+    const states = [
+      AvatarState.done,
+      AvatarState.done,
+      AvatarState.done,
+      AvatarState.working,
+      AvatarState.thinking,
+      AvatarState.blocked,
+      AvatarState.idle,
+      AvatarState.idle,
+      AvatarState.working,
+    ];
+    final poses = <AvatarAnimationStep>[];
+    for (final (i, now) in times.indexed) {
+      final step = animator.step(
+        now: now,
+        state: states[i],
+        mood: i == 2 || i == 3 ? AvatarMood.happy : AvatarMood.neutral,
+        target: switch (i) {
+          1 || 2 => const Offset(.6, -.4),
+          3 => const Offset(-.8, .8),
+          8 => const Offset(.5, .7),
+          _ => null,
+        },
+        holdGaze: i == 5,
+        reducedMotion: i == 8,
+      );
+      poses.add(step);
+      final pose = step.poseAt(avatarId: 'mug', time: now);
+      final actual = [
+        step.stateAge,
+        step.gazeWeight,
+        step.transition,
+        pose.yaw,
+        pose.roll,
+        pose.arc,
+        pose.dots,
+        pose.bang,
+      ];
+      for (final (field, value) in actual.indexed) {
+        expect(value, closeTo(expected[i][field], 1e-10),
+            reason: 'step $i, field $field');
+      }
+    }
+    expect(poses.last.moving, isFalse);
+    expect(poses.last.gaze, const Offset(.5, .7));
+    animator.reset();
+    final replay = animator.step(now: 0, state: AvatarState.done);
+    expect(replay.stateAge, poses.first.stateAge);
+    expect(replay.gaze, isNull);
+    expect(poses.first.poseAt(avatarId: 'mug').yaw,
+        closeTo(expected.first[3], 1e-10));
+  });
+}

@@ -69,6 +69,11 @@ Use `AvatarMarkPart.capsule` for circles and rounded bars. Keep an SVG outline
 stable and animate its offset, rotation or scale in the layout callback so the
 renderer can reuse its volume.
 
+For custom render loops, keep one `AvatarAnimator` per avatar. Call
+`step(now: seconds, state: state, target: pointer)` to ease gaze and state
+changes. Evaluate the result with `poseAt(avatarId: definition.id, time: seconds)`
+and pass that pose to a renderer.
+
 ## Capture a frame
 
 Evaluate a pose at a fixed time and capture it as a Flutter image without

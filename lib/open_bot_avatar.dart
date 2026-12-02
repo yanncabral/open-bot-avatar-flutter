@@ -2,6 +2,7 @@
 library;
 
 export 'src/avatar.dart';
+export 'src/animator.dart' show AvatarAnimator, AvatarAnimationStep;
 export 'src/definition.dart'
     show AvatarDefinition, AvatarEyes, AvatarValidation, validateAvatar;
 export 'src/examples.dart';
