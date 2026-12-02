@@ -241,7 +241,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       _coatAttempted = restored != null;
       _coat = restored?.coat;
     }
-    if (key == null || _coatPending || _coatAttempted) return;
+    if (key == null || _coat != null || _coatPending || _coatAttempted) return;
     if (!_canRenderCoat) return;
     _queueCoat();
   }
@@ -287,7 +287,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _coatPending = false;
         return;
       }
-      if (_coatAttempted || !_canRenderCoat) {
+      if (_coat != null || _coatAttempted || !_canRenderCoat) {
         _coatPending = false;
         return;
       }
