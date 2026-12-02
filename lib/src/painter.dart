@@ -29,7 +29,8 @@ double avatarRenderDepth(double depth) => depth.isFinite
     : avatarDefaultDepth;
 
 /// A square in viewBox units that contains the built-in poses and ribbons
-/// across rotations. [material] includes the finish's drawing margin.
+/// across rotations. [material] includes the finish's drawing margin,
+/// including when only the marks use that finish at zero depth.
 /// Add room for custom marks drawn outside this box.
 Rect avatarExtent(
   AvatarDefinition definition, {
@@ -41,9 +42,7 @@ Rect avatarExtent(
   final extent = AvatarGeometry(definition).extent(depth);
   if (customMaterial != null) return extent.inflate(customMaterial.margin);
   // Both reference surface finishes reserve three units around the frame.
-  return material == AvatarMaterial.flat || depth == 0
-      ? extent
-      : extent.inflate(3);
+  return material == AvatarMaterial.flat ? extent : extent.inflate(3);
 }
 
 typedef _GeometryKey = (

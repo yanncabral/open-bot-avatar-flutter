@@ -35,7 +35,7 @@ void main() {
         (await flat.toByteData())!.buffer.asUint8List());
     expect(
       avatarExtent(definition, material: AvatarMaterial.glass, depth: .24),
-      avatarExtent(definition, depth: 0),
+      avatarExtent(definition, depth: 0).inflate(3),
     );
   });
 
@@ -402,7 +402,7 @@ void main() {
     for (final material in [AvatarMaterial.fluffy, AvatarMaterial.glass]) {
       expect(avatarExtent(definition, material: material), flat.inflate(3));
       expect(avatarExtent(definition, depth: 0, material: material),
-          avatarExtent(definition, depth: 0));
+          avatarExtent(definition, depth: 0).inflate(3));
     }
   });
 
