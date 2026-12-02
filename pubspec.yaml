@@ -1,6 +1,6 @@
 name: open_bot_avatar
 description: Interactive Open Bot Avatar widgets for Flutter with animated states, JSON silhouettes, and three materials.
-version: 0.6.5
+version: 0.6.6
 repository: https://github.com/yanncabral/open-bot-avatar-flutter
 issue_tracker: https://github.com/yanncabral/open-bot-avatar-flutter/issues
 topics:

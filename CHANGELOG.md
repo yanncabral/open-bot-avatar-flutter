@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.6
 
 - Preserve the shrinking body until it fully disappears behind a state mark.
 - Export circle and capsule marks with the original semicircular contours.
