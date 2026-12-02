@@ -415,11 +415,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool _highRefresh = false;
   (int, int, int, int)? _lastEyes;
   Duration _lastTick = Duration.zero;
-  Offset? _pointerPosition;
+  _AvatarPointer? _pointer;
   Offset? _sampledPointerTarget;
   bool _pointerLayoutCheckPending = false;
-  int? _viewId;
-  int? _pointerDevice;
 
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
   AvatarMood get _targetMood => widget.controller?.mood ?? widget.mood;
@@ -428,7 +426,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       widget.controller == null ? widget.lookAt : widget.controller!.lookAt;
   bool get _holdGaze => widget.controller?.holdGaze ?? widget.holdGaze;
   bool get _checkPointerLayout =>
-      _still && _pointerPosition != null && _lookAt == null && !_holdGaze;
+      _still && _pointer?.position != null && _lookAt == null && !_holdGaze;
 
   @override
   void initState() {
@@ -438,19 +436,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
     WidgetsBinding.instance.addObserver(this);
     widget.controller?.addListener(_refresh);
-    if (widget.followPointer) _startFollowingPointer();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final view = View.maybeOf(context);
-    final viewId = view?.viewId;
     _devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ??
         view?.devicePixelRatio ??
         1;
-    if (viewId != _viewId) _pointerPosition = null;
-    _viewId = viewId;
+    _syncPointer(view?.viewId);
     _updateMotionPreference();
     _refresh();
   }
@@ -465,11 +460,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (oldWidget.definition != widget.definition)
       _geometry = AvatarGeometry(widget.definition);
     if (widget.followPointer != oldWidget.followPointer) {
-      if (widget.followPointer) {
-        _startFollowingPointer();
-      } else {
-        _stopFollowingPointer();
-      }
+      _syncPointer(View.maybeOf(context)?.viewId);
     }
     _updateMotionPreference();
     _refresh();
@@ -835,54 +826,20 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     });
   }
 
-  void _startFollowingPointer() {
-    GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
+  void _syncPointer(int? viewId) {
+    final target = widget.followPointer ? viewId : null;
+    if (_pointer?.viewId == target) return;
+    _pointer?.detach(_pointerChanged);
+    _pointer =
+        target == null ? null : _AvatarPointer.attach(target, _pointerChanged);
   }
 
-  void _stopFollowingPointer() {
-    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
-    _pointerPosition = null;
-    _pointerDevice = null;
-  }
-
-  @override
-  void didChangeViewFocus(ViewFocusEvent event) {
-    if (event.viewId == _viewId && event.state == ViewFocusState.unfocused) {
-      _releasePointer();
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _releasePointer();
-  }
-
-  void _releasePointer() {
-    if (_pointerPosition == null) return;
-    _pointerPosition = null;
-    _pointerDevice = null;
+  void _pointerChanged() {
     if (_still) _refresh();
   }
 
-  void _handlePointer(PointerEvent event) {
-    if (event.viewId != _viewId) return;
-    if (event is PointerHoverEvent ||
-        event is PointerMoveEvent ||
-        event is PointerDownEvent) {
-      _pointerPosition = event.position;
-      _pointerDevice = event.device;
-      if (_still) _refresh();
-    } else if (event.device == _pointerDevice &&
-        (event is PointerRemovedEvent ||
-            event is PointerCancelEvent ||
-            (event is PointerUpEvent &&
-                event.kind != PointerDeviceKind.mouse))) {
-      _releasePointer();
-    }
-  }
-
   Offset? _pointerTarget() {
-    final position = _pointerPosition;
+    final position = _pointer?.position;
     if (position == null) return null;
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return null;
@@ -939,7 +896,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller?.removeListener(_refresh);
-    if (widget.followPointer) _stopFollowingPointer();
+    _pointer?.detach(_pointerChanged);
     _surfaceRequest = null;
     _surfaceGeneration++;
     _clearMarkSurfaces();
@@ -949,5 +906,69 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _ticker.dispose();
     _frame.dispose();
     super.dispose();
+  }
+}
+
+/// Tracks the last pointer position while at least one avatar follows a view.
+class _AvatarPointer with WidgetsBindingObserver {
+  _AvatarPointer(this.viewId) {
+    WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
+  }
+
+  static final _views = <int, _AvatarPointer>{};
+  final int viewId;
+  final _listeners = <VoidCallback>{};
+  int? _device;
+  Offset? position;
+
+  static _AvatarPointer attach(int viewId, VoidCallback listener) {
+    final pointer = _views.putIfAbsent(viewId, () => _AvatarPointer(viewId));
+    pointer._listeners.add(listener);
+    return pointer;
+  }
+
+  void detach(VoidCallback listener) {
+    _listeners.remove(listener);
+    if (_listeners.isNotEmpty) return;
+    WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
+    _views.remove(viewId);
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.viewId == viewId && event.state == ViewFocusState.unfocused) {
+      _update(null, null);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _update(null, null);
+  }
+
+  void _handlePointer(PointerEvent event) {
+    if (event.viewId != viewId) return;
+    if (event is PointerHoverEvent ||
+        event is PointerMoveEvent ||
+        event is PointerDownEvent) {
+      _update(event.position, event.device);
+    } else if (event.device == _device &&
+        (event is PointerRemovedEvent ||
+            event is PointerCancelEvent ||
+            (event is PointerUpEvent &&
+                event.kind != PointerDeviceKind.mouse))) {
+      _update(null, null);
+    }
+  }
+
+  void _update(Offset? next, int? device) {
+    _device = device;
+    if (position == next) return;
+    position = next;
+    for (final listener in _listeners.toList()) {
+      if (_listeners.contains(listener)) listener();
+    }
   }
 }

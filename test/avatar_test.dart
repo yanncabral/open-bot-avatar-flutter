@@ -274,6 +274,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('new followers use the current pointer in the same view',
+      (tester) async {
+    const first = ValueKey('first');
+    const second = ValueKey('second');
+    Widget avatar(Key key) => OpenBotAvatar(
+          key: key,
+          definition: getAvatarExample('mug')!,
+          followPointer: true,
+          reducedMotion: true,
+        );
+    Widget group(List<Key> keys) => Center(
+          child: Row(
+            textDirection: TextDirection.ltr,
+            mainAxisSize: MainAxisSize.min,
+            children: keys.map(avatar).toList(),
+          ),
+        );
+    double gaze(Key key) {
+      final paint = find.descendant(
+          of: find.byKey(key), matching: find.byType(CustomPaint));
+      final painter =
+          tester.widget<CustomPaint>(paint).painter! as AvatarPainter;
+      return painter.frame.value.pose.gaze.dx;
+    }
+
+    await tester.pumpWidget(group([first]));
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(650, 300));
+    await mouse.moveTo(const Offset(660, 300));
+    expect(gaze(first), greaterThan(0));
+
+    await tester.pumpWidget(group([first, second]));
+    await tester.pumpAndSettle();
+    expect(gaze(second), greaterThan(0));
+
+    await tester.pumpWidget(group([]));
+    await tester.pumpWidget(group([second]));
+    await tester.pumpAndSettle();
+    expect(gaze(second), 0);
+    await mouse.removePointer();
+  });
+
   testWidgets('tracks layout changes under a stationary pointer',
       (tester) async {
     final avatar = OpenBotAvatar(
