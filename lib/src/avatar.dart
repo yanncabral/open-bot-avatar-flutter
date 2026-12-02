@@ -653,15 +653,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       if (svg == null || outline == null || outline.getBounds().isEmpty) {
         continue;
       }
-      final known = _markModels.containsKey(svg);
-      if (!known && _markModels.length >= 12) {
-        final evicted =
-            _markModels.keys.where((key) => !active.contains(key)).firstOrNull;
-        if (evicted == null) continue;
-        _markModels.remove(evicted);
-        _markSurfaceRequests.remove(evicted);
-        _markSurfaces.remove(evicted)?.dispose();
-      }
       final volume = _markModels.putIfAbsent(
           svg, () => AvatarVolume.forMark(outline, svg: svg));
       if (volume == null) continue;
@@ -689,6 +680,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         // The Canvas outline remains available while the shader is unavailable.
       });
     }
+    for (final key in _inactiveMarkOverflow(_markModels.keys, active)) {
+      _markModels.remove(key);
+      _markSurfaceRequests.remove(key);
+      _markSurfaces.remove(key)?.dispose();
+    }
   }
 
   void _prepareFluffyMarks(List<PlacedMarkPart> marks) {
@@ -711,19 +707,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           (scale * growth).abs() <= .0001 ||
           !pixelsPerUnit.isFinite ||
           pixelsPerUnit <= 0) continue;
-      if (!_markImageDensity.containsKey(key) &&
-          _markImageDensity.length >= 12) {
-        final evicted = _markImageDensity.keys
-            .where((key) => !active.contains(key))
-            .firstOrNull;
-        if (evicted == null) continue;
-        _markImageDensity.remove(evicted);
-        _markImageJobs.remove(evicted);
-        _markImages.remove(evicted)?.image.dispose();
-        _markModels.remove(evicted);
-        _markSurfaces.remove(evicted)?.dispose();
-      }
-
       final double density;
       final Future<FluffyBodyImage> Function() render;
       if (key is Rect &&
@@ -799,6 +782,20 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _prepareFluffyMarks(value.placedMarks ?? const []);
       });
     }
+    for (final key in _inactiveMarkOverflow(_markImageDensity.keys, active)) {
+      _markImageDensity.remove(key);
+      _markImageJobs.remove(key);
+      _markImages.remove(key)?.image.dispose();
+      _markModels.remove(key);
+      _markSurfaces.remove(key)?.dispose();
+    }
+  }
+
+  // Keep visible shapes even when a mark needs more than the warm cache.
+  static List<T> _inactiveMarkOverflow<T>(Iterable<T> keys, Set<T> active) {
+    final excess = keys.length - 12;
+    if (excess <= 0) return [];
+    return keys.where((key) => !active.contains(key)).take(excess).toList();
   }
 
   void _repaintMaterial() {

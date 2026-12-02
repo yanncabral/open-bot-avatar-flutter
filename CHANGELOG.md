@@ -1,3 +1,7 @@
+## Unreleased
+
+- Preserve the selected material for every visible part of a complex state mark.
+
 ## 0.5.0
 
 - Match the reference resolution at power-of-two density boundaries for material marks.

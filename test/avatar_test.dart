@@ -709,6 +709,50 @@ void main() {
     });
   });
 
+  testWidgets('all visible fluffy mark parts retain their material',
+      (tester) async {
+    final mark = AvatarMarkDefinition(
+      id: 'many-capsules',
+      builder: (_) => [
+        for (var i = 0; i < 13; i++)
+          AvatarMarkPart.capsule(width: 3 + i / 2, height: 10),
+      ],
+    );
+    final state = AvatarStateDefinition(
+      id: 'many-mark-parts',
+      builder: (context) => context.base..showMark(mark),
+    );
+    final controller = AvatarController(state: state);
+    addTearDown(controller.dispose);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(Center(
+        child: OpenBotAvatar(
+          definition: getAvatarExample('mug')!,
+          material: AvatarMaterial.fluffy,
+          controller: controller,
+          depth: 0,
+          size: 64,
+          still: true,
+        ),
+      ));
+      int ready() {
+        final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+        return (paint.painter! as AvatarPainter).markImages.length;
+      }
+
+      final deadline = DateTime.now().add(_coatTimeout);
+      while (ready() < 13 && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+      expect(ready(), 13);
+      controller.state = AvatarState.idle;
+      await tester.pump();
+      expect(ready(), lessThanOrEqualTo(12));
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('zero-depth glass marks follow pixel density in both directions',
       (tester) async {
     const outline = 'M-30 -30H30V30H-30Z';

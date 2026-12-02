@@ -224,6 +224,47 @@ void main() {
     });
   }
 
+  test('raster marks retain their pigment and apply opacity once', () async {
+    final definition = getAvatarExample('mug')!;
+    final mixed = AvatarMarkDefinition(
+        id: 'two-shapes',
+        builder: (_) => [
+              AvatarMarkPart.capsule(
+                  width: 13, height: 25, offset: const Offset(-15, 0)),
+              AvatarMarkPart.svg('M0 -10L10 0L0 10L-10 0Z',
+                  offset: const Offset(15, 0)),
+            ]);
+    for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+      Future<ByteData> pixels(Color color) async {
+        final image = await renderAvatarImage(
+          definition: definition,
+          pose: AvatarPose()..showMark(mixed),
+          material: material,
+          color: color,
+          reducedMotion: true,
+          depth: 0,
+        );
+        try {
+          return (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+        } finally {
+          image.dispose();
+        }
+      }
+
+      final opaque = await pixels(const Color(0xffff6a1a));
+      final faded = await pixels(const Color(0x80ff6a1a));
+      for (final x in [35, 65]) {
+        final offset = (53 * 100 + x) * 4;
+        expect(opaque.getUint8(offset + 3), greaterThan(30));
+        for (var channel = 0; channel < 4; channel++) {
+          expect(faded.getUint8(offset + channel),
+              closeTo(opaque.getUint8(offset + channel) * 128 / 255, 1),
+              reason: '${material.name}, x=$x, channel=$channel');
+        }
+      }
+    }
+  });
+
   test('glass mark resolution is independent of repeated outline order',
       () async {
     const path = 'M0 -16L16 0L0 16L-16 0Z';
