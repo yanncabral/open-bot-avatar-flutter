@@ -1,16 +1,27 @@
 part of 'volume.dart';
 
-/// A mirror-symmetric distance volume packed into an opaque RGBA atlas.
+/// A distance volume packed into an opaque RGBA atlas.
 class SurfaceField {
-  SurfaceField._(this.bytes, this.textureSide, this.gridXY, this.gridZ,
-      this.origin, this.stepXY, this.stepZ, this.halfDepth, this.radius);
+  SurfaceField._(
+      this.bytes,
+      this.textureWidth,
+      this.textureHeight,
+      this.gridX,
+      this.gridY,
+      this.gridZ,
+      this.columns,
+      this.origin,
+      this.z0,
+      this.stepXY,
+      this.stepZ,
+      this.halfDepth,
+      this.radius);
 
   static SurfaceField bake(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) {
+    if (fluffy) return _bakeFluffy(volume);
     final xy = highQuality ? 104 : 48;
     final nz = highQuality ? 36 : 18;
-    final tiles = math.sqrt(nz).ceil();
-    final side = xy * tiles;
     final bounds = volume.bounds;
     final span = bounds.longestSide + 9;
     final origin = bounds.center - Offset(span / 2, span / 2);
@@ -22,18 +33,9 @@ class SurfaceField {
     var field = Float32List(plane * nz)..fillRange(0, plane * nz, -32.0);
 
     for (final part in volume._parts) {
-      final distances = Float32List(plane);
-      for (var y = 0; y < xy; y++) {
-        for (var x = 0; x < xy; x++) {
-          final point = origin + Offset(x * stepXY, y * stepXY);
-          final d = part._distance(point);
-          distances[y * xy + x] = part.outline.contains(point) ? d : -d;
-        }
-      }
+      final distances = _distances(part, origin, stepXY, xy, xy);
       final profile = part.profile;
-      if (fluffy) {
-        _pileField(field, distances, part, origin, stepXY, stepZ, xy, nz);
-      } else if (profile != null) {
+      if (profile != null) {
         _revolvedField(field, distances, profile, part.scale, origin, stepXY,
             stepZ, xy, nz);
       } else {
@@ -43,7 +45,7 @@ class SurfaceField {
 
     // Separable smoothing with a reflected ghost slice across the equator.
     var temp = Float32List(field.length);
-    for (var pass = 0; pass < (fluffy ? 0 : 3); pass++) {
+    for (var pass = 0; pass < 3; pass++) {
       for (var z = 0; z < nz; z++) {
         for (var y = 0; y < xy; y++) {
           final row = z * plane + y * xy;
@@ -79,14 +81,83 @@ class SurfaceField {
       temp = previous;
     }
 
-    final bytes = Uint8List(side * side * 4);
+    return _pack(field, bounds,
+        origin: origin,
+        z0: -stepZ,
+        stepXY: stepXY,
+        stepZ: stepZ,
+        nx: xy,
+        ny: xy,
+        nz: nz,
+        halfDepth: halfDepth);
+  }
+
+  static SurfaceField _bakeFluffy(AvatarVolume volume) {
+    // Surface-net lattice of the reference coat, before its mesh is generated.
+    const step = 1.05;
+    const pad = 3 * step;
+    final bounds = volume.bounds;
+    final half =
+        volume._parts.fold(.55, (z, part) => math.max(z, part.halfDepth));
+    final origin = bounds.topLeft - const Offset(pad, pad);
+    final z0 = -half - pad;
+    final nx = ((bounds.width + 2 * pad) / step).ceil() + 1;
+    final ny = ((bounds.height + 2 * pad) / step).ceil() + 1;
+    final nz = ((2 * half + 2 * pad) / step).ceil() + 1;
+    final length = nx * ny * nz;
+    final field = Float32List(length)..fillRange(0, length, -32.0);
+    for (final part in volume._parts) {
+      final distances = _distances(part, origin, step, nx, ny);
+      _pileField(field, distances, part, origin, z0, step, nx, ny, nz);
+    }
+    return _pack(field, bounds,
+        origin: origin,
+        z0: z0,
+        stepXY: step,
+        stepZ: step,
+        nx: nx,
+        ny: ny,
+        nz: nz,
+        halfDepth: half);
+  }
+
+  static Float32List _distances(
+      _VolumePart part, Offset origin, double step, int nx, int ny) {
+    final distances = Float32List(nx * ny);
+    for (var y = 0; y < ny; y++) {
+      for (var x = 0; x < nx; x++) {
+        final point = origin + Offset(x * step, y * step);
+        final d = part._distance(point);
+        distances[y * nx + x] = part.outline.contains(point) ? d : -d;
+      }
+    }
+    return distances;
+  }
+
+  static SurfaceField _pack(
+    Float32List field,
+    Rect bounds, {
+    required Offset origin,
+    required double z0,
+    required double stepXY,
+    required double stepZ,
+    required int nx,
+    required int ny,
+    required int nz,
+    required double halfDepth,
+  }) {
+    final columns = math.sqrt(nz * ny / nx).ceil().clamp(1, nz);
+    final width = columns * nx;
+    final height = ((nz + columns - 1) ~/ columns) * ny;
+    final plane = nx * ny;
+    final bytes = Uint8List(width * height * 4);
     for (var z = 0; z < nz; z++) {
-      final tileX = (z % tiles) * xy;
-      final tileY = (z ~/ tiles) * xy;
-      for (var y = 0; y < xy; y++) {
-        for (var x = 0; x < xy; x++) {
-          final index = ((tileY + y) * side + tileX + x) * 4;
-          final value = ((field[z * plane + y * xy + x].clamp(-32, 32) + 32) *
+      final tileX = (z % columns) * nx;
+      final tileY = (z ~/ columns) * ny;
+      for (var y = 0; y < ny; y++) {
+        for (var x = 0; x < nx; x++) {
+          final index = ((tileY + y) * width + tileX + x) * 4;
+          final value = ((field[z * plane + y * nx + x].clamp(-32, 32) + 32) *
                   (65535 / 64))
               .round();
           bytes[index] = value >> 8;
@@ -99,14 +170,14 @@ class SurfaceField {
     final h = bounds.height / 2;
     final radius =
         (math.sqrt(r * r + h * h + halfDepth * halfDepth) + 4).ceilToDouble();
-    return SurfaceField._(
-        bytes, side, xy, nz, origin, stepXY, stepZ, halfDepth, radius);
+    return SurfaceField._(bytes, width, height, nx, ny, nz, columns, origin, z0,
+        stepXY, stepZ, halfDepth, radius);
   }
 
   final Uint8List bytes;
-  final int textureSide, gridXY, gridZ;
+  final int textureWidth, textureHeight, gridX, gridY, gridZ, columns;
   final Offset origin;
-  final double stepXY, stepZ, halfDepth, radius;
+  final double z0, stepXY, stepZ, halfDepth, radius;
 
   static double _blur(double a, double b, double c) =>
       .13 * a + .74 * b + .13 * c;
@@ -121,22 +192,23 @@ class SurfaceField {
       Float32List distances,
       _VolumePart part,
       Offset origin,
-      double stepXY,
-      double stepZ,
-      int xy,
+      double z0,
+      double step,
+      int nx,
+      int ny,
       int nz) {
-    final plane = xy * xy;
-    for (var y = 0; y < xy; y++) {
-      for (var x = 0; x < xy; x++) {
-        final at = y * xy + x;
+    final plane = nx * ny;
+    for (var y = 0; y < ny; y++) {
+      for (var x = 0; x < nx; x++) {
+        final at = y * nx + x;
         final sd = distances[at];
-        final p = origin + Offset(x * stepXY, y * stepXY);
+        final p = origin + Offset(x * step, y * step);
         final height =
             sd > 0 ? part.profile?.height(p, part.scale) ?? 0.0 : 0.0;
         final rounded = part.filletWidth > 0 && part.filletDepth > 0;
         final side = rounded ? math.max(0.0, 1 - sd / part.filletWidth) : 0.0;
         for (var z = 0; z < nz; z++) {
-          final depth = (z - 1).abs() * stepZ;
+          final depth = (z0 + z * step).abs();
           final top = rounded
               ? math.max(0.0, 1 + (depth - part.halfDepth) / part.filletDepth)
               : 0.0;

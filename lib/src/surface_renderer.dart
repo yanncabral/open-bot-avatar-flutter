@@ -36,7 +36,7 @@ class SurfaceRenderer {
     final field =
         SurfaceField.bake(volume, highQuality: highQuality, fluffy: fluffy);
     final decoded = Completer<Image>();
-    decodeImageFromPixels(field.bytes, field.textureSide, field.textureSide,
+    decodeImageFromPixels(field.bytes, field.textureWidth, field.textureHeight,
         PixelFormat.rgba8888, decoded.complete);
     final fibers = fluffy ? await FiberTexture.image : null;
     return SurfaceRenderer._(
@@ -109,22 +109,23 @@ class SurfaceRenderer {
     required double eyeScale,
   }) {
     final field = _field;
-    final tiles = field.textureSide ~/ field.gridXY;
     final boxes = eyes.map((path) => path.getBounds()).toList();
     final socketDepths = [
       for (var i = 0; i < boxes.length; i++)
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
     ];
     final values = <double>[
-      field.gridXY.toDouble(),
+      field.gridX.toDouble(),
+      field.gridY.toDouble(),
       field.gridZ.toDouble(),
-      tiles.toDouble(),
-      field.textureSide.toDouble(),
+      field.columns.toDouble(),
+      field.textureWidth.toDouble(),
+      field.textureHeight.toDouble(),
       field.origin.dx,
       field.origin.dy,
-      -field.stepZ,
-      field.stepXY * (field.gridXY - 1),
-      field.stepXY * (field.gridXY - 1),
+      field.z0,
+      field.stepXY * (field.gridX - 1),
+      field.stepXY * (field.gridY - 1),
       field.stepZ * (field.gridZ - 1),
       field.stepXY,
       field.stepZ,

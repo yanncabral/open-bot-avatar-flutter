@@ -1,5 +1,6 @@
 // Lighting and swept pile adapted from Open Bot Avatar by Dominik Scholz (MIT).
 #include <flutter/runtime_effect.glsl>
+#define OBA_FULL_VOLUME
 #include "surface.glsl"
 
 out vec4 result;

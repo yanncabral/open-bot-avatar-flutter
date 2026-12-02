@@ -1,5 +1,6 @@
 uniform sampler2D volumeField;
-uniform vec4 atlas; // grid XY, grid Z, tiles per side, atlas width
+uniform vec4 atlas; // grid X, Y, Z and tiles per row
+uniform vec2 atlasSize;
 uniform vec3 boxMin;                 // (x0, y0, z0) in viewBox units
 uniform vec3 boxSpan;                // (spanX, spanY, spanZ) in viewBox units
 uniform vec2 voxelStep;              // (stepXY, stepZ) for smooth normal gradients
@@ -24,14 +25,14 @@ uniform float inkAlpha;
 const float FAR = 3.8;
 
 float readTexel(vec2 xy, float z) {
-  vec2 tile = vec2(mod(z, atlas.z), floor(z / atlas.z)) * atlas.x;
-  vec2 channels = texture(volumeField, (tile + xy + 0.5) / atlas.w).rg;
+  vec2 tile = vec2(mod(z, atlas.w), floor(z / atlas.w)) * atlas.xy;
+  vec2 channels = texture(volumeField, (tile + xy + 0.5) / atlasSize).rg;
   return dot(channels, vec2(256., 1.)) * (255. * 64. / 65535.) - 32.;
 }
 
 float readPlane(vec2 pos, float z) {
   vec2 lo = floor(pos);
-  vec2 hi = min(lo + 1., vec2(atlas.x - 1.));
+  vec2 hi = min(lo + 1., atlas.xy - 1.);
   vec2 amount = fract(pos);
   return mix(mix(readTexel(lo, z), readTexel(vec2(hi.x, lo.y), z), amount.x),
              mix(readTexel(vec2(lo.x, hi.y), z), readTexel(hi, z), amount.x), amount.y);
@@ -44,16 +45,20 @@ float mapSDF(vec3 p) {
     q.y -= clamp(q.y, -capsuleDims.y, capsuleDims.y);
     return length(q) - capsuleDims.x;
   }
+#ifdef OBA_FULL_VOLUME
+  vec3 q = p;
+#else
   vec3 q = vec3(p.x, p.y, abs(p.z));
+#endif
   vec3 boxMax = boxMin + boxSpan;
   vec3 cl = clamp(q, boxMin, boxMax);
   vec3 outVec = q - cl;
   float outDist = length(outVec);
 
-  vec3 texel = (cl - boxMin) / boxSpan * (vec3(atlas.x, atlas.x, atlas.y) - 1.);
+  vec3 texel = (cl - boxMin) / boxSpan * (atlas.xyz - 1.);
   float z = floor(texel.z);
   float sdInsidePos = mix(readPlane(texel.xy, z),
-                          readPlane(texel.xy, min(z + 1., atlas.y - 1.)), fract(texel.z));
+                          readPlane(texel.xy, min(z + 1., atlas.z - 1.)), fract(texel.z));
 
   if (outDist > 0.0001) {
     return max(-sdInsidePos, 0.0) + outDist;

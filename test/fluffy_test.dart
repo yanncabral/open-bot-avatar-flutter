@@ -21,6 +21,33 @@ void main() {
     expect(texel(511, 511, 3), 255);
   });
 
+  test('fluffy volume samples a full rectangular grid at reference spacing',
+      () {
+    final definition = getAvatarExample('mug')!;
+    final volume =
+        AvatarVolume(parseAvatarPath(definition.path), definition.eyes, 6);
+    final field = SurfaceField.bake(volume, highQuality: false, fluffy: true);
+    expect(field.stepXY, 1.05);
+    expect(field.stepZ, 1.05);
+    expect(field.gridX, isNot(field.gridY));
+    expect(field.z0, closeTo(-31.15, .08));
+
+    double distance(int x, int y, int z) {
+      final px = (z % field.columns) * field.gridX + x;
+      final py = (z ~/ field.columns) * field.gridY + y;
+      final index = (py * field.textureWidth + px) * 4;
+      return (field.bytes[index] * 256 + field.bytes[index + 1]) * 64 / 65535 -
+          32;
+    }
+
+    final x = ((42 - field.origin.dx) / field.stepXY).round();
+    final y = ((49 - field.origin.dy) / field.stepXY).round();
+    final equator = (-field.z0 / field.stepZ).round();
+    expect(distance(x, y, 0), lessThan(0));
+    expect(distance(x, y, equator), greaterThan(0));
+    expect(distance(x, y, field.gridZ - 1), lessThan(0));
+  });
+
   test('fluffy shades the turned volume and hides eyes from behind', () async {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);

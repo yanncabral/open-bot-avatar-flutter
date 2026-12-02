@@ -14,12 +14,12 @@ void main() {
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
     final field = SurfaceField.bake(volume, highQuality: false);
     double sample(double x, double y, int z) {
-      final n = field.gridXY;
-      final columns = field.textureSide ~/ n;
+      final n = field.gridX;
+      final columns = field.columns;
       final i = ((x - field.origin.dx) / field.stepXY).round();
       final j = ((y - field.origin.dy) / field.stepXY).round();
       final offset =
-          ((z ~/ columns * n + j) * field.textureSide + z % columns * n + i) *
+          ((z ~/ columns * n + j) * field.textureWidth + z % columns * n + i) *
               4;
       final code = field.bytes[offset] * 256 + field.bytes[offset + 1];
       return code * (64 / 65535) - 32;
