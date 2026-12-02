@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Preserve antialiased eye coverage when reshaping the distance tiles used by glass and fluffy materials.
 - Sample seated glass eyes from distance tiles for smoother contours and matching highlights.
 - Match the reference glass distance field by sampling signed distances from the tessellated contours.
 - Resolve saved looks and expose resting view and celebration timing constants.

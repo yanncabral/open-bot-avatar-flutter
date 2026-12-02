@@ -18,80 +18,25 @@ class FluffySocket {
     height = bounds.height * exposure;
     final t = ((height / width - .35) / 1.15).clamp(0.0, 1.0);
     openness = t * t * (3 - 2 * t);
-    final outline = List.generate(48, (i) {
+    final outline = List.generate(96, (i) {
       final p =
-          metric.getTangentForOffset(metric.length * i / 48)!.position - center;
+          metric.getTangentForOffset(metric.length * i / 96)!.position - center;
       return Offset(p.dx, p.dy * exposure);
     });
-    final edges = [
-      for (var i = 0; i < outline.length; i++)
-        outline[i] - outline[(i + outline.length - 1) % outline.length],
-    ];
-    final edgeLengths = [
-      for (final edge in edges) math.max(.00001, edge.distanceSquared),
-    ];
-
-    // Rasterize the warped contour, then propagate its subpixel boundary
-    // distances. The atlas is small enough to rebuild as the eyelids move.
-    final coverage = Float32List(tileSide * tileSide);
     final unit = span / tileSide;
-    final cap = math.min(1.0, width / bounds.height);
-    final crossings = Float64List(outline.length);
-    for (var y = 0; y < tileSide; y++) {
-      final py = (y + .5 - tileSide / 2) * unit;
-      if (py.abs() > height / 2 + unit) continue;
-      final v = math.min(.9999, (2 * py / height).abs());
-      final capY = math.max(0.0, (v - 1 + cap) / cap);
-      final stadium = math.sqrt(1 - capY * capY);
-      final oval = math.pow(1 - math.pow(v, 2.2), 1 / 2.2);
-      final taper = ratio > 1 ? math.min(1.0, oval / stadium) : 1.0;
-      final cant = .04 * (1 - cap) * py;
-      var crossingCount = 0;
-      var start = outline.last;
-      for (final end in outline) {
-        if ((start.dy > py) != (end.dy > py)) {
-          final edge = end - start;
-          crossings[crossingCount++] =
-              start.dx + edge.dx * (py - start.dy) / edge.dy;
-        }
-        start = end;
-      }
-      for (var x = 0; x < tileSide; x++) {
-        final px = (x + .5 - tileSide / 2) * unit;
-        if (px.abs() > width / 2 + 2 * unit + cant.abs()) continue;
-        final point = Offset((px - cant) / taper, py);
-        var inside = false;
-        for (var i = 0; i < crossingCount; i++) {
-          if (point.dx < crossings[i]) inside = !inside;
-        }
-        var nearest = double.infinity;
-        var a = outline.last;
-        for (var i = 0; i < outline.length; i++) {
-          final b = outline[i], edge = edges[i];
-          final delta = point - a;
-          final progress =
-              ((delta.dx * edge.dx + delta.dy * edge.dy) / edgeLengths[i])
-                  .clamp(0.0, 1.0);
-          nearest =
-              math.min(nearest, (delta - edge * progress).distanceSquared);
-          a = b;
-        }
-        final distance = math.sqrt(nearest) * (inside ? 1 : -1);
-        coverage[y * tileSide + x] = (.5 + distance / unit).clamp(0.0, 1.0);
-      }
-    }
+    final coverage = _coverage(outline, unit, height, ratio);
     final distance = Float32List(coverage.length)
       ..fillRange(0, coverage.length, tileSide.toDouble());
     for (var y = 1; y < tileSide - 1; y++) {
       for (var x = 1; x < tileSide - 1; x++) {
         final i = y * tileSide + x;
-        final a = coverage[i];
+        final a = coverage[i] / 255;
         final inside = a >= .5;
         if ((a > 0 && a < 1) ||
-            (coverage[i - 1] >= .5) != inside ||
-            (coverage[i + 1] >= .5) != inside ||
-            (coverage[i - tileSide] >= .5) != inside ||
-            (coverage[i + tileSide] >= .5) != inside) {
+            (coverage[i - 1] >= 128) != inside ||
+            (coverage[i + 1] >= 128) != inside ||
+            (coverage[i - tileSide] >= 128) != inside ||
+            (coverage[i + tileSide] >= 128) != inside) {
           distance[i] = (a - .5).abs();
         }
       }
@@ -112,9 +57,67 @@ class FluffySocket {
     }
     _tile = Uint8List(distance.length);
     for (var i = 0; i < distance.length; i++) {
-      final signed = (coverage[i] >= .5 ? -1 : 1) * distance[i] * unit;
+      final signed = (coverage[i] >= 128 ? -1 : 1) * distance[i] * unit;
       _tile![i] = (255 * (.5 + signed / (2 * _pad)).clamp(0.0, 1.0)).round();
     }
+  }
+
+  static Uint8List _coverage(
+      List<Offset> outline, double unit, double height, double ratio) {
+    // Rasterize the seated outline first, then resample each row through
+    // the bead transform. This keeps the antialiasing in the source contour.
+    const subrows = 8;
+    const halfTile = tileSide / 2;
+    final raster = Float64List(tileSide);
+    final coverage = Uint8List(tileSide * tileSide);
+    final crossings = <double>[];
+    final cap = math.min(1.0, 1 / ratio);
+    for (var row = 0; row < tileSide; row++) {
+      final py = (row + .5 - halfTile) * unit;
+      if (py.abs() > height / 2 + unit / 2) continue;
+      raster.fillRange(0, tileSide, 0);
+      for (var subrow = 0; subrow < subrows; subrow++) {
+        final scanY = (row + (subrow + .5) / subrows - halfTile) * unit;
+        crossings.clear();
+        var previous = outline.last;
+        for (final point in outline) {
+          if ((previous.dy > scanY) != (point.dy > scanY)) {
+            final x = previous.dx +
+                (point.dx - previous.dx) *
+                    (scanY - previous.dy) /
+                    (point.dy - previous.dy);
+            crossings.add(x / unit + halfTile);
+          }
+          previous = point;
+        }
+        crossings.sort();
+        for (var i = 0; i + 1 < crossings.length; i += 2) {
+          final left = crossings[i].clamp(0.0, tileSide.toDouble());
+          final right = crossings[i + 1].clamp(0.0, tileSide.toDouble());
+          for (var x = left.floor(); x < right.ceil(); x++) {
+            raster[x] += math.min(right, x + 1) - math.max(left, x);
+          }
+        }
+      }
+      for (var x = 0; x < tileSide; x++) {
+        raster[x] = (raster[x] * (255 / subrows)).roundToDouble();
+      }
+      final v = math.min(.9999, (2 * py / height).abs());
+      final capY = math.max(0.0, (v - 1 + cap) / cap);
+      final stadium = math.sqrt(1 - capY * capY);
+      final oval = math.pow(1 - math.pow(v, 2.2), 1 / 2.2);
+      final taper = ratio > 1 ? math.min(1.0, oval / stadium) : 1.0;
+      final cant = .04 * (1 - cap) * (row + .5 - halfTile);
+      for (var x = 0; x < tileSide; x++) {
+        final source = (x + .5 - halfTile - cant) / taper + halfTile - .5;
+        final left = source.floor();
+        if (left < 0 || left + 1 >= tileSide) continue;
+        coverage[row * tileSide + x] =
+            (raster[left] + (raster[left + 1] - raster[left]) * (source - left))
+                .round();
+      }
+    }
+    return coverage;
   }
 
   static const tileSide = 96;
