@@ -3,6 +3,18 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
 
 void main() {
+  test('JSON fill sampling uses the reference boundary at 600 units', () {
+    AvatarValidation rectangle(double left) => validateAvatar({
+          'version': 1,
+          'id': 'threshold',
+          'name': 'Threshold',
+          'body': {'path': 'M$left 30H60.5V45H$left'},
+          'eyes': {'x': 40.5, 'y': 37.5, 'spacing': 14, 'scale': 1},
+        });
+    expect(rectangle(20.4).ok, isTrue);
+    expect(rectangle(20.5).errors, [contains('600 square units')]);
+  });
+
   test('JSON validation reports independent fields and path errors together',
       () {
     final result = validateAvatar({

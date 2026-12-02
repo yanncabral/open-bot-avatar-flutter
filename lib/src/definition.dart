@@ -124,7 +124,12 @@ AvatarValidation validateAvatar(Object? input) {
 
   if (data != null) {
     try {
-      _validateOutline(parseAvatarPath(data), eyes, errors);
+      final polygons = <List<Offset>>[];
+      parseAvatarPath(data, polygons: polygons);
+      _validateOutline(
+          polygons.where((polygon) => polygon.length >= 3).toList(),
+          eyes,
+          errors);
     } on FormatException catch (error) {
       errors.add('body.path: ${error.message}');
     }
@@ -146,8 +151,9 @@ void _checkFields(Map<Object?, Object?> object, String prefix,
   }
 }
 
-void _validateOutline(Path path, AvatarEyes? eyes, List<String> errors) {
-  final bounds = _outlineBounds(path);
+void _validateOutline(
+    List<List<Offset>> polygons, AvatarEyes? eyes, List<String> errors) {
+  final bounds = _outlineBounds(polygons);
   if (!bounds.isFinite) {
     errors.add('The silhouette must fit in the 6–94 safe area.');
     return;
@@ -163,30 +169,64 @@ void _validateOutline(Path path, AvatarEyes? eyes, List<String> errors) {
   }
   var area = 0;
   for (var y = bounds.top.floor() + .5; y < bounds.bottom && area < 600; y++) {
+    final edges = _crossingsAt(polygons, y).toList()
+      ..sort((a, b) => a.x.compareTo(b.x));
+    var winding = 0, edge = 0;
     for (var x = bounds.left.floor() + .5; x < bounds.right; x++) {
-      if (path.contains(Offset(x, y))) area++;
+      while (edge < edges.length && edges[edge].x < x) {
+        winding += edges[edge++].direction;
+      }
+      if (winding != 0) area++;
     }
   }
   if (area < 600) {
     errors.add('The silhouette needs at least 600 square units of fill.');
   }
-  if (eyes != null &&
-      !eyeOutlinesFit(path, eyes, eyes.scale, Offset.zero, 1.2)) {
+  bool contains(Offset point) {
+    var winding = 0;
+    for (final edge in _crossingsAt(polygons, point.dy)) {
+      if (edge.x > point.dx) winding += edge.direction;
+    }
+    return winding != 0;
+  }
+
+  if (eyes != null && !_eyesFit(contains, eyes, eyes.scale, Offset.zero, 1.2)) {
     errors.add('Both eyes need 1.2 units of margin inside the silhouette.');
+  }
+}
+
+Iterable<({double x, int direction})> _crossingsAt(
+    List<List<Offset>> polygons, double y) sync* {
+  for (final polygon in polygons) {
+    var a = polygon.last;
+    for (final b in polygon) {
+      if ((a.dy <= y) != (b.dy <= y)) {
+        yield (
+          x: a.dx + (y - a.dy) * (b.dx - a.dx) / (b.dy - a.dy),
+          direction: b.dy > a.dy ? 1 : -1,
+        );
+      }
+      a = b;
+    }
   }
 }
 
 /// Test the stadium perimeter including its straight sides, and optionally
 /// the wider happy arc that can be displayed at the same eye settings.
 bool eyeOutlinesFit(
-    Path path, AvatarEyes eyes, double scale, Offset gaze, double margin,
+        Path path, AvatarEyes eyes, double scale, Offset gaze, double margin,
+        {bool includeArc = false}) =>
+    _eyesFit(path.contains, eyes, scale, gaze, margin, includeArc: includeArc);
+
+bool _eyesFit(bool Function(Offset) contains, AvatarEyes eyes, double scale,
+    Offset gaze, double margin,
     {bool includeArc = false}) {
   final radius = 2 * scale + margin;
   final flank = 3.5 * scale;
   final arcRadius = 1.2 * scale + margin;
   for (final side in [-1, 1]) {
     final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
-    bool outside(Offset point) => !path.contains(center + point);
+    bool outside(Offset point) => !contains(center + point);
     if (outside(Offset.zero)) return false;
     for (var i = 0; i < 16; i++) {
       final angle = i * math.pi / 8;
@@ -214,16 +254,13 @@ bool eyeOutlinesFit(
   return true;
 }
 
-Rect _outlineBounds(Path path) {
+Rect _outlineBounds(List<List<Offset>> polygons) {
   var left = double.infinity;
   var right = double.negativeInfinity;
   var top = double.infinity;
   var bottom = double.negativeInfinity;
-  for (final contour in path.computeMetrics()) {
-    final count = (contour.length * 4).ceil().clamp(1, 4000);
-    for (var i = 0; i <= count; i++) {
-      final point =
-          contour.getTangentForOffset(contour.length * i / count)!.position;
+  for (final contour in polygons) {
+    for (final point in contour) {
       left = math.min(left, point.dx);
       right = math.max(right, point.dx);
       top = math.min(top, point.dy);
