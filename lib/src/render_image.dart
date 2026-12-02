@@ -11,12 +11,19 @@ import 'volume.dart';
 /// Rasterizes a frame with the same painter as the OpenBotAvatar widget.
 ///
 /// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
-/// animation. [time] is in seconds and controls the mark layout. The caller
+/// animation. Without a [pose], state, mood, and view compute the frame.
+/// [time] is in seconds and controls the mark layout. The caller
 /// owns the resulting image and should dispose it after use. Pass a [viewBox]
 /// from [avatarExtent] to fit the full animation envelope inside the image.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
+  AvatarBehavior state = AvatarState.idle,
+  AvatarMood mood = AvatarMood.neutral,
+  AvatarView? view,
+  double? stateAge,
+  Offset? lookAt,
+  double gazeWeight = 1,
   AvatarMaterial material = AvatarMaterial.flat,
   Color color = const Color(0xffff6a1a),
   Color eyeColor = const Color(0xff151515),
@@ -41,7 +48,15 @@ Future<Image> renderAvatarImage({
   final current = AvatarFrame(
     pose ??
         computeAvatarPose(
-            avatarId: definition.id, time: clock, reducedMotion: reducedMotion),
+            avatarId: definition.id,
+            state: state,
+            mood: mood,
+            view: view,
+            stateAge: stateAge,
+            lookAt: lookAt,
+            gazeWeight: gazeWeight,
+            time: clock,
+            reducedMotion: reducedMotion),
     clock,
     reducedMotion,
   );

@@ -65,6 +65,31 @@ void main() {
     expect(render(0), isNot(contains(' width="0"')));
   });
 
+  test('SVG resolves pose options like an explicit pose', () {
+    const view = (yaw: .4, pitch: .25);
+    final explicit = renderAvatarSvg(
+      definition: definition,
+      pose: computeAvatarPose(
+        avatarId: definition.id,
+        state: AvatarState.waiting,
+        mood: AvatarMood.happy,
+        view: view,
+        reducedMotion: true,
+      ),
+      reducedMotion: true,
+    );
+    expect(
+      renderAvatarSvg(
+        definition: definition,
+        state: AvatarState.waiting,
+        mood: AvatarMood.happy,
+        view: view,
+        reducedMotion: true,
+      ),
+      explicit,
+    );
+  });
+
   test('SVG exposes the requested viewBox for a padded export', () {
     final svg = renderAvatarSvg(
       definition: definition,
