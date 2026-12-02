@@ -60,7 +60,7 @@ float brushedHeight(vec3 root, vec3 lean) {
 // Roots are jittered in model space, so the same fibers remain attached to the
 // coat as it turns. The grid orientations are blended near a planar seam.
 vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
-                   vec3 normal, vec3 sweep, vec2 edge, float edgePull) {
+                   vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket) {
   const float density = 1.82;
   float detail = min(1., 1. / (2.56 * pixelSize));
   float rootFraction = max(2., ceil(8. * sqrt(detail))) / 8.;
@@ -80,6 +80,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     vec2 id = cell + vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.);
     if (rootFraction < 1. && hash(vec3(id, surface + 47.)) >= rootFraction) continue;
     float variation = hash(vec3(id, surface));
+    if (socket < .10 - .08 * variation) continue;
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
     float fiberLength = mix(1.6, 3.8, lengthSeed);
     float progress = (sqrt(.09 + .72 * rise / fiberLength) - .30) / .36;
@@ -119,9 +120,9 @@ vec4 strands(vec3 point, vec3 normal, vec3 lean, float altitude, float socket, v
   vec2 radial = local * vec2(1.7, 1.) + vec2(.001);
   vec2 edge = vec2(-radial.y, radial.x) / max(length(radial), .001);
   float edgePull = .88 * (1. - smoothstep(.4, 3.5, socket));
-  return weights.x * strandSection(point.zy, lean.zy, 11., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull) +
-         weights.y * strandSection(point.xz, lean.xz, 21., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull) +
-         weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull);
+  return weights.x * strandSection(point.zy, lean.zy, 11., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket) +
+         weights.y * strandSection(point.xz, lean.xz, 21., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket) +
+         weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket);
 }
 
 vec3 toLab(vec3 rgb) {
@@ -321,7 +322,7 @@ void main() {
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
     float alpha = bodyCoverage;
-    vec4 fibers = socket > .1 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec4(0.);
+    vec4 fibers = socket > .02 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec4(0.);
     // Farther strands occupy less area than the shorter backing fibers.
     if (pass < 4) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
