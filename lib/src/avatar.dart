@@ -571,8 +571,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       } else {
         continue;
       }
-      if (density <= (_markImageDensity[key] ?? 0) ||
-          _markImageJobs.containsKey(key)) continue;
+      if (density == _markImageDensity[key] || _markImageJobs.containsKey(key))
+        continue;
 
       _markImageDensity[key] = density;
       final job = Object();

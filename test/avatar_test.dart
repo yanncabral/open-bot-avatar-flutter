@@ -304,15 +304,25 @@ void main() {
       final images =
           painter().markImages.values.map((entry) => entry.image).toList();
       expect(images, hasLength(2));
-      final capsuleImage =
-          painter().markImages[const Rect.fromLTWH(-5, -9, 10, 18)]!.image;
-      expect(capsuleImage.width, 64);
+      int capsuleWidth() => painter()
+          .markImages[const Rect.fromLTWH(-5, -9, 10, 18)]!
+          .image
+          .width;
+      expect(capsuleWidth(), 64);
       scale = 2;
       controller.mood = AvatarMood.happy;
       await tester.pump();
       expect(painter().frame.value.placedMarks!.first.part.scale, 2);
       expect(painter().markImages.values.map((entry) => entry.image),
           orderedEquals(images));
+      tester.view.devicePixelRatio = 1;
+      await tester.pump();
+      final resizedDeadline = DateTime.now().add(const Duration(seconds: 5));
+      while (capsuleWidth() != 32 && DateTime.now().isBefore(resizedDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+      expect(capsuleWidth(), 32);
       await tester.pumpWidget(const SizedBox());
     });
   });
