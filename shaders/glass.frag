@@ -316,7 +316,10 @@ void main() {
   vec3 probePos = pivot + invView * vec3(screenXY, 0.0);
   float edgeDist = abs(mapSDF(probePos));
 
-  if (pixelSize < 0.85 && edgeDist < max(2.2, pixelSize * 3.0)) {
+  // The reference draws at least a 32-pixel material square and downsamples
+  // it. Supersample tiny avatars to retain subpixel glass and reflections.
+  if (2.0 * radius < 32.0 * pixelSize ||
+      (pixelSize < 0.85 && edgeDist < max(2.2, pixelSize * 3.0))) {
     vec2 o1 = vec2( 0.375,  0.125) * pixelSize;
     vec2 o2 = vec2(-0.125,  0.375) * pixelSize;
     vec2 o3 = vec2(-0.375, -0.125) * pixelSize;
