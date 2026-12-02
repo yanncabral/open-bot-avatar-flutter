@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'definition.dart';
+import 'fluffy_body.dart';
 import 'eyes.dart';
 import 'animator.dart';
 import 'surface_renderer.dart';
@@ -124,12 +125,113 @@ class OpenBotAvatar extends StatefulWidget {
   State<OpenBotAvatar> createState() => _OpenBotAvatarState();
 }
 
+typedef _CoatKey = ({
+  AvatarGeometry geometry,
+  double depth,
+  double bodyScale,
+  double yaw,
+  double pitch,
+  Offset gaze,
+  double blink,
+  double squintLeft,
+  double squintRight,
+  double arc,
+  double slit,
+  Color color,
+  Color ink,
+  double pixelsPerUnit,
+});
+
 class _OpenBotAvatarState extends State<OpenBotAvatar>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   late final ValueNotifier<AvatarFrame> _frame;
   late AvatarGeometry _geometry;
   SurfaceRenderer? _surface;
+  FluffyBodyImage? _coat;
+  _CoatKey? _coatKey;
+  double _coatChangedAt = 0;
+  bool _coatPending = false;
+  bool _coatAttempted = false;
+
+  void _prepareCoat() {
+    final pose = _frame.value.pose;
+    final key = widget.material == AvatarMaterial.fluffy &&
+            widget.depth > 0 &&
+            _surfacePixelsPerUnit.isFinite &&
+            _surfacePixelsPerUnit > 0
+        ? (
+            geometry: _geometry,
+            depth: widget.depth,
+            bodyScale: AvatarPainter.scaleForBody(pose),
+            yaw: pose.yaw,
+            pitch: pose.pitch,
+            gaze: _geometry.eyeOffset(pose.gaze),
+            blink: pose.blink,
+            squintLeft: pose.squintLeft,
+            squintRight: pose.squintRight,
+            arc: pose.arc,
+            slit: pose.slit,
+            color: widget.color,
+            ink: widget.eyeColor,
+            pixelsPerUnit: _surfacePixelsPerUnit
+          )
+        : null;
+    if (_coatKey != key) {
+      _coatKey = key;
+      _coatChangedAt = _time;
+      _coatAttempted = false;
+      _coat?.image.dispose();
+      _coat = null;
+    }
+    if (key == null || key.bodyScale <= .001 || _coatPending || _coatAttempted)
+      return;
+    // The coat can be reused across root-only motion. Avoid submitting
+    // jobs for a view or eye shape that is currently changing each tick.
+    if (!_still && _time - _coatChangedAt < .15) return;
+    _queueCoat();
+  }
+
+  void _queueCoat() {
+    _coatPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final request = _coatKey;
+      if (!mounted || request == null) {
+        _coatPending = false;
+        return;
+      }
+      if (!_still && _time - _coatChangedAt < .15) {
+        _coatPending = false;
+        return;
+      }
+      _coatAttempted = true;
+      final geometry = request.geometry;
+      FluffyBodyImage? coat;
+      try {
+        coat = await renderFluffyBody(
+            geometry,
+            geometry.volume(request.depth),
+            _frame.value.pose,
+            request.color,
+            request.ink,
+            request.pixelsPerUnit);
+      } on Exception {
+        // The runtime shader remains available if rasterization fails.
+      } finally {
+        _coatPending = false;
+      }
+      if (!mounted || _coatKey != request) {
+        coat?.image.dispose();
+        if (mounted) {
+          _prepareCoat();
+          if (_coatPending) WidgetsBinding.instance.ensureVisualUpdate();
+        }
+        return;
+      }
+      setState(() => _coat = coat);
+    });
+  }
+
   final _markSurfaces = <String, SurfaceRenderer?>{};
   final _markModels = <String, AvatarVolume?>{};
   final _highQualityMarks = <String>{};
@@ -289,6 +391,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _prepareMarkSurfaces(marks);
     _frame.value =
         AvatarFrame(frame.pose, frame.time, frame.still, placedMarks: marks);
+    _prepareCoat();
     final pose = current.pose;
     final previousEyes = _lastEyes;
     final gaze = _geometry.eyeOffset(pose.gaze);
@@ -444,6 +547,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         child: LayoutBuilder(
           builder: (context, constraints) {
             _prepareSurface(constraints.biggest.shortestSide);
+            _prepareCoat();
             return CustomPaint(
               painter: AvatarPainter(
                 geometry: _geometry,
@@ -453,6 +557,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 depth: widget.depth,
                 material: widget.material,
                 surface: _surface,
+                liveBodyImage: widget.material == AvatarMaterial.fluffy
+                    ? () => _coat
+                    : null,
                 markSurfaces: _markSurfaces,
                 devicePixelRatio: _devicePixelRatio,
               ),
@@ -480,6 +587,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _surfaceGeneration++;
     _clearMarkSurfaces();
     _surface?.dispose();
+    _coat?.image.dispose();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();

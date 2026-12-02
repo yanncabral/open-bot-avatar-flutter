@@ -28,29 +28,47 @@ class DyeRamp {
             .round() /
         255;
 
-    final recorder = PictureRecorder();
-    final canvas = Canvas(recorder);
-    final paint = Paint()..isAntiAlias = false;
-    for (var i = 0; i < 96; i++) {
+    _colors = List.generate(96, (i) {
       final delta = .82 * (math.pow((i + .5) * 2.4 / 96, 1 / 3) - 1);
       final light = delta < 0
           ? mid - _shoulder(-delta, mid)
           : mid + _shoulder(delta, top - mid);
       final scale =
           math.min(1.0, mid / math.max(.001, l)) * math.min(1.0, light / mid);
-      paint.color = _fit(light, a * scale, b * scale);
-      canvas.drawRect(Rect.fromLTWH(i.toDouble(), 0, 1, 1), paint);
+      return _fit(light, a * scale, b * scale);
+    });
+  }
+
+  late final List<Color> _colors;
+  late final Image image = _buildImage();
+  late final double yellow;
+
+  Image _buildImage() {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final paint = Paint()..isAntiAlias = false;
+    for (final (i, color) in _colors.indexed) {
+      canvas.drawRect(
+          Rect.fromLTWH(i.toDouble(), 0, 1, 1), paint..color = color);
     }
     final picture = recorder.endRecording();
     try {
-      image = picture.toImageSync(96, 1);
+      return picture.toImageSync(96, 1);
     } finally {
       picture.dispose();
     }
   }
 
-  late final Image image;
-  late final double yellow;
+  (double, double, double) sample(double exposure) {
+    final i = (exposure * 40 - .5).clamp(0.0, 95.0);
+    final lo = _colors[i.floor()], hi = _colors[i.ceil()];
+    final fraction = i - i.floor();
+    return (
+      lo.r + fraction * (hi.r - lo.r),
+      lo.g + fraction * (hi.g - lo.g),
+      lo.b + fraction * (hi.b - lo.b),
+    );
+  }
 
   static double _smooth(double lo, double hi, double v) {
     final t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);

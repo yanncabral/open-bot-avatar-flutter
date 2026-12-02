@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,11 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
 import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/fiber_texture.dart';
+import 'package:open_bot_avatar/src/fluffy_strands.dart';
+import 'package:open_bot_avatar/src/fluffy_raster.dart';
+import 'package:open_bot_avatar/src/fluffy_lighting.dart';
+import 'package:open_bot_avatar/src/fluffy_frame.dart';
+import 'package:open_bot_avatar/src/fluffy_socket.dart';
 import 'package:open_bot_avatar/src/dye_ramp.dart';
 import 'package:open_bot_avatar/src/volume.dart';
 
@@ -65,6 +72,29 @@ void main() {
     }
   });
 
+  test('coat lighting retains directional rim sheen and strand glints', () {
+    const color = Color(0xffc46320);
+    final lighting = FluffyLighting(color, DyeRamp(color));
+    final lit = lighting.shade(nx: .66, ny: -.75, nz: 0, height: .5);
+    final unlit = lighting.shade(nx: -.66, ny: .75, nz: 0, height: .5);
+    expect(
+        lit.$1 + lit.$2 + lit.$3, greaterThan(unlit.$1 + unlit.$2 + unlit.$3));
+
+    final root = lighting.shade(
+        nx: 0,
+        ny: 0,
+        nz: 1,
+        height: .5,
+        strand: (tip: 0, across: 0, variation: .8));
+    final tip = lighting.shade(
+        nx: 0,
+        ny: 0,
+        nz: 1,
+        height: .5,
+        strand: (tip: .8, across: 0, variation: .8));
+    expect(tip.$1 + tip.$2 + tip.$3, greaterThan(root.$1 + root.$2 + root.$3));
+  });
+
   test('fiber atlas keeps the reference seed and first mip average', () {
     final atlas = FiberTexture.atlas();
     int texel(int x, int y, int channel) =>
@@ -101,6 +131,187 @@ void main() {
     expect(distance(x, y, 0), lessThan(0));
     expect(distance(x, y, equator), greaterThan(0));
     expect(distance(x, y, field.gridZ - 1), lessThan(0));
+  });
+
+  test('fluffy surface nets enclose the body and grow deterministic roots', () {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
+    final mesh = FluffyMesh.bake(volume);
+    final repeated = FluffyMesh.bake(volume);
+
+    expect(mesh.vertices.length % 6, 0);
+    expect(mesh.indices.length, greaterThan(0));
+    expect(mesh.indices.length % 3, 0);
+    expect(mesh.roots.length, greaterThan(mesh.vertices.length));
+    expect(mesh.roots.length % 8, 0);
+    expect(mesh.roots, orderedEquals(repeated.roots));
+    final coarse = FluffyMesh.bake(volume, cell: 3);
+    expect(coarse.indices.length, lessThan(mesh.indices.length ~/ 2));
+    expect(coarse.roots, orderedEquals(mesh.roots));
+    final refined = FluffyMesh.bake(volume, cell: 3, eyeScale: 1);
+    expect(refined.indices, orderedEquals(coarse.indices));
+    expect(refined.roots, orderedEquals(coarse.roots));
+    expect(refined.bodyIndices.length, greaterThan(refined.indices.length));
+    expect(refined.bodyIndices.length, lessThan(refined.indices.length * 16));
+    expect(refined.bodyIndices.any((index) => index >= refined.coarseVertices),
+        isTrue);
+
+    var outward = 0, inward = 0;
+    for (var i = 0; i < mesh.indices.length; i += 3) {
+      final a = mesh.indices[i] * 6;
+      final b = mesh.indices[i + 1] * 6;
+      final c = mesh.indices[i + 2] * 6;
+      final v = mesh.vertices;
+      final abx = v[b] - v[a],
+          aby = v[b + 1] - v[a + 1],
+          abz = v[b + 2] - v[a + 2];
+      final acx = v[c] - v[a],
+          acy = v[c + 1] - v[a + 1],
+          acz = v[c + 2] - v[a + 2];
+      final dot = (aby * acz - abz * acy) * v[a + 3] +
+          (abz * acx - abx * acz) * v[a + 4] +
+          (abx * acy - aby * acx) * v[a + 5];
+      if (dot > 0) outward++;
+      if (dot < 0) inward++;
+    }
+    expect(outward, greaterThan(0));
+    expect(inward, 0);
+
+    // Adjacent triangles traverse each shared edge in opposite directions.
+    final edges = <(int, int), int>{};
+    for (var i = 0; i < mesh.indices.length; i += 3) {
+      for (var j = 0; j < 3; j++) {
+        final a = mesh.indices[i + j], b = mesh.indices[i + (j + 1) % 3];
+        final key = a < b ? (a, b) : (b, a);
+        edges.update(key, (winding) => winding + (a < b ? 1 : -1),
+            ifAbsent: () => a < b ? 1 : -1);
+      }
+    }
+    expect(edges.values.where((winding) => winding != 0), isEmpty);
+  });
+
+  test('projected fluffy ribbons retain screen width and taper when turned',
+      () {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
+    final mesh = FluffyMesh.bake(volume);
+    final projector = FluffyStrands(volume, mesh);
+    final front = projector.project((yaw: 0, pitch: 0), 3);
+    final turned = projector.project((yaw: .7, pitch: -.3), 3);
+    expect(front.length, mesh.roots.length ~/ 8 * 24);
+    expect(turned.length, front.length);
+    expect(projector.project((yaw: 0, pitch: 0), .4).length,
+        lessThan(front.length));
+
+    double width(List<double> strip, int section) {
+      final i = section * 6;
+      expect(strip[i + 2], strip[i + 5]);
+      return Offset(strip[i] - strip[i + 3], strip[i + 1] - strip[i + 4])
+          .distance;
+    }
+
+    final seed = mesh.roots[7];
+    final rootWidth = 2 * (.073 + .11 * seed);
+    expect(width(front, 0), closeTo(rootWidth, .00002));
+    expect(width(turned, 0), closeTo(rootWidth, .00002));
+    expect(width(turned, 3), closeTo(.06 * rootWidth, .00002));
+    expect(turned.take(24), isNot(orderedEquals(front.take(24))));
+
+    final raster = FluffyRaster(96, 78)..addStrands(turned);
+    expect(raster.triangle.where((id) => id >= 0).length, greaterThan(1000));
+    expect(raster.triangle.first, -1);
+  });
+
+  test('fluffy raster resolves projected depth and partial pixel coverage', () {
+    final raster = FluffyRaster(2, 1);
+    final projected = Float32List.fromList([
+      -1,
+      -1,
+      0,
+      1,
+      -1,
+      0,
+      -1,
+      1,
+      0,
+      -1,
+      -1,
+      -1,
+      1,
+      -1,
+      1,
+      -1,
+      1,
+      1,
+    ]);
+    raster.addTriangle(projected, 0, 1, 2, 0);
+    raster.addTriangle(projected, 3, 4, 5, 1);
+    expect(raster.triangle.take(4), orderedEquals([0, 1, 0, 1]));
+    expect(raster.triangle.skip(4).take(4), containsAll([-1, 1]));
+    expect(raster.triangle.skip(12), everyElement(-1));
+    final covered = raster.triangle.indexOf(1);
+    expect(
+        raster.depth[covered],
+        closeTo(-1 + 2 * (raster.weightB[covered] + raster.weightC[covered]),
+            .00001));
+  });
+
+  test('the solid fluffy mesh occludes ribbons behind it at an angle', () {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
+    final mesh = FluffyMesh.bake(volume);
+    final projector = FluffyStrands(volume, mesh);
+    const view = (yaw: .7, pitch: -.3);
+    final ribbons = projector.project(view, 1.2);
+    final isolated = FluffyRaster(96, 78)..addStrands(ribbons);
+    final combined = FluffyRaster(96, 78)
+      ..addSurface(projector.projectSurface(view, 0), mesh.indices)
+      ..addStrands(ribbons);
+
+    var occluded = 0;
+    var visible = 0;
+    for (var i = 0; i < isolated.triangle.length; i++) {
+      if (isolated.triangle[i] < 0) continue;
+      if (combined.triangle[i] < -1) {
+        expect(combined.depth[i], greaterThan(isolated.depth[i]));
+        occluded++;
+      } else if (combined.triangle[i] >= 0) {
+        visible++;
+      }
+    }
+    expect(occluded, greaterThan(100));
+    expect(visible, greaterThan(100));
+  });
+
+  test('fluffy mesh shades a front eye and hides it on the back', () {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
+    final mesh = FluffyMesh.bake(volume, cell: 2, eyeScale: 1);
+    final frame = FluffyFrame(FluffyStrands(volume, mesh));
+    final center = volume.eyePlanes.first.center;
+    final opening = Path()
+      ..addOval(Rect.fromCenter(center: center, width: 6, height: 12));
+    final socket = FluffySocket(opening, volume.socketDepth(center, 1) + .8);
+    expect(socket.sample(center, 0, 1)?.distance, lessThan(0));
+    expect(socket.sample(center, 0, -1), isNull);
+
+    const color = Color(0xffff6a1a);
+    Uint8List image(double yaw, {bool eye = false}) =>
+        frame.render((yaw: yaw, pitch: 0), color,
+            pixels: 120,
+            radius: 78,
+            scale: .77,
+            socket: eye ? socket.sample : null);
+    final plain = image(0);
+    final front = image(0, eye: true);
+    final relative = center - volume.bounds.center;
+    final x = ((relative.dx + 78) * 120 / 156).floor();
+    final y = ((relative.dy + 78) * 120 / 156).floor();
+    final pixel = (y * 120 + x) * 4;
+    expect(front[pixel], lessThan(plain[pixel] - 40));
+    expect(front[pixel + 3], 255);
+    final back = image(math.pi, eye: true);
+    expect(back, orderedEquals(image(math.pi)));
   });
 
   test('fluffy shades the turned volume and hides eyes from behind', () async {

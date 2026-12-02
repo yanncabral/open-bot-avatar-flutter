@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'definition.dart';
+import 'fluffy_body.dart';
 import 'motion.dart';
 import 'painter.dart';
 import 'surface_renderer.dart';
@@ -66,6 +67,7 @@ Future<Image> renderAvatarImage({
   final frame = ValueNotifier(
       AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
   SurfaceRenderer? surface;
+  FluffyBodyImage? bodyImage;
   final markSurfaces = <String, SurfaceRenderer>{};
   try {
     if (material != AvatarMaterial.flat && depth > 0) {
@@ -81,8 +83,13 @@ Future<Image> renderAvatarImage({
         }
       }
 
-      surface = await prepare(volume, highQuality);
-      if (surface != null) {
+      if (fluffy) {
+        bodyImage = await renderFluffyBody(
+            geometry, volume, current.pose, color, eyeColor, scale);
+      } else {
+        surface = await prepare(volume, highQuality);
+      }
+      if (surface != null || fluffy) {
         final outlines = <String, ({Path path, double pixelsPerUnit})>{};
         for (final (:part, :growth) in marks) {
           final key = part.svg;
@@ -126,6 +133,7 @@ Future<Image> renderAvatarImage({
           color: color,
           eyeColor: eyeColor,
           surface: surface,
+          bodyImage: bodyImage,
           markSurfaces: markSurfaces,
         ),
         logicalSize);
@@ -136,6 +144,7 @@ Future<Image> renderAvatarImage({
     }
   } finally {
     surface?.dispose();
+    bodyImage?.image.dispose();
     for (final renderer in markSurfaces.values) {
       renderer.dispose();
     }

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'definition.dart';
 
 part 'surface_field.dart';
+part 'fluffy_mesh.dart';
 
 enum VolumeAxis { depth, horizontal }
 

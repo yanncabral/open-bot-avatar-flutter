@@ -158,6 +158,85 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('still fluffy renders a mesh again after rotation',
+      (tester) async {
+    final controller = AvatarController();
+    await tester.runAsync(() async {
+      await tester.pumpWidget(Center(
+        child: OpenBotAvatar(
+          definition: getAvatarExample('mug')!,
+          material: AvatarMaterial.fluffy,
+          controller: controller,
+          size: 64,
+          still: true,
+        ),
+      ));
+      ui.Image? coat() =>
+          (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+                  as AvatarPainter)
+              .liveBodyImage
+              ?.call()
+              ?.image;
+      Future<ui.Image?> waitForCoat() async {
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (coat() == null && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+        return coat();
+      }
+
+      final front = await waitForCoat();
+      expect(front, isNotNull);
+      controller.view = (yaw: 1, pitch: 0);
+      await tester.pump();
+      final turned = await waitForCoat();
+      expect(turned, isNotNull);
+      expect(turned, isNot(same(front)));
+      await tester.pumpWidget(const SizedBox());
+    });
+    controller.dispose();
+  });
+
+  testWidgets('animated fluffy reuses geometry across root-only motion',
+      (tester) async {
+    final controller = AvatarController(
+      state: AvatarStateDefinition(
+          id: 'floating',
+          builder: (context) {
+            return AvatarPose(lift: -context.time);
+          }),
+    );
+    await tester.runAsync(() async {
+      await tester.pumpWidget(Center(
+        child: OpenBotAvatar(
+          definition: getAvatarExample('mug')!,
+          material: AvatarMaterial.fluffy,
+          controller: controller,
+          size: 64,
+        ),
+      ));
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+              as AvatarPainter;
+      await tester.pump(const Duration(milliseconds: 200));
+      final deadline = DateTime.now().add(const Duration(seconds: 5));
+      ui.Image? coat;
+      do {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+        coat = painter().liveBodyImage?.call()?.image;
+      } while (coat == null && DateTime.now().isBefore(deadline));
+      expect(coat, isNotNull);
+      final lift = painter().frame.value.pose.lift;
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(painter().frame.value.pose.lift, isNot(lift));
+      expect(painter().liveBodyImage?.call()?.image, same(coat));
+      await tester.pumpWidget(const SizedBox());
+    });
+    controller.dispose();
+  });
+
   testWidgets('still mode uses static custom poses and updates from controller',
       (tester) async {
     final controller = AvatarController();

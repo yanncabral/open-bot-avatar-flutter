@@ -93,6 +93,29 @@ class SurfaceField {
   }
 
   static SurfaceField _bakeFluffy(AvatarVolume volume) {
+    final (:field, :origin, :z0, :step, :nx, :ny, :nz, :half) =
+        _fluffyGrid(volume);
+    return _pack(field, volume.bounds,
+        origin: origin,
+        z0: z0,
+        stepXY: step,
+        stepZ: step,
+        nx: nx,
+        ny: ny,
+        nz: nz,
+        halfDepth: half);
+  }
+
+  static ({
+    Float32List field,
+    Offset origin,
+    double z0,
+    double step,
+    int nx,
+    int ny,
+    int nz,
+    double half,
+  }) _fluffyGrid(AvatarVolume volume) {
     // Surface-net lattice of the reference coat, before its mesh is generated.
     const step = 1.05;
     const pad = 3 * step;
@@ -110,15 +133,16 @@ class SurfaceField {
       final distances = _distances(part, origin, step, nx, ny);
       _pileField(field, distances, part, origin, z0, step, nx, ny, nz);
     }
-    return _pack(field, bounds,
-        origin: origin,
-        z0: z0,
-        stepXY: step,
-        stepZ: step,
-        nx: nx,
-        ny: ny,
-        nz: nz,
-        halfDepth: half);
+    return (
+      field: field,
+      origin: origin,
+      z0: z0,
+      step: step,
+      nx: nx,
+      ny: ny,
+      nz: nz,
+      half: half
+    );
   }
 
   static Float32List _distances(

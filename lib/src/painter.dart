@@ -142,6 +142,21 @@ class AvatarGeometry {
         gaze.dx * (gaze.dx >= 0 ? _right : _left) * 1.5 * eyeScale,
         gaze.dy * (gaze.dy >= 0 ? _down : _up) * 1.1 * eyeScale,
       );
+  Iterable<Path> eyeShapes(AvatarPose pose) sync* {
+    final scale = eyeScale;
+    final gaze = eyeOffset(pose.gaze);
+    for (final side in [-1, 1]) {
+      final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
+      final squint = side < 0 ? pose.squintLeft : pose.squintRight;
+      final width = 4 * scale;
+      final height = 11 * scale;
+      final open = eyeOpening(width, height, pose.blink, squint);
+      final arc = unit(pose.arc);
+      final slit = unit(pose.slit).clamp(0.0, 1 - arc);
+      final shape = eyeShape(width, height, open, arc, slit).shift(center);
+      yield shape;
+    }
+  }
 }
 
 class AvatarFrame {
@@ -176,6 +191,8 @@ class AvatarPainter extends CustomPainter {
       required this.depth,
       required this.material,
       this.surface,
+      this.bodyImage,
+      this.liveBodyImage,
       this.markSurfaces = const {},
       this.devicePixelRatio = 1})
       : super(repaint: frame);
@@ -186,8 +203,19 @@ class AvatarPainter extends CustomPainter {
   final double depth;
   final AvatarMaterial material;
   final SurfaceRenderer? surface;
+  final ({ui.Image image, Rect bounds})? bodyImage;
+  final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
   final Map<String, SurfaceRenderer?> markSurfaces;
   final double devicePixelRatio;
+
+  static double scaleForBody(AvatarPose pose) {
+    final marks = pose.marks;
+    final totalWeight = marks.fold(0.0, (sum, entry) => sum + entry.weight);
+    final scale = 1 - smooth(totalWeight / .55);
+    return marks.any((entry) => entry.weight > .45)
+        ? scale
+        : math.max(scale, 1 - smooth(.45 / .55));
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -199,12 +227,7 @@ class AvatarPainter extends CustomPainter {
     final pixelSize = 100 / (side * devicePixelRatio);
     final bounds = volume.bounds;
     final project = _Projection(pose, bounds.center);
-    final marks = pose.marks;
-    final totalWeight = marks.fold(0.0, (sum, entry) => sum + entry.weight);
-    final scale = 1 - smooth(totalWeight / .55);
-    final bodyScale = marks.any((entry) => entry.weight > .45)
-        ? scale
-        : math.max(scale, 1 - smooth(.45 / .55));
+    final bodyScale = scaleForBody(pose);
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
     canvas.scale(side / 100);
@@ -222,9 +245,19 @@ class AvatarPainter extends CustomPainter {
       canvas.save();
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
       final renderedSurface = surface;
-      if (renderedSurface != null) {
+      final image = liveBodyImage?.call() ?? bodyImage;
+      if (image != null) {
+        canvas.drawImageRect(
+            image.image,
+            Rect.fromLTWH(0, 0, image.image.width.toDouble(),
+                image.image.height.toDouble()),
+            image.bounds,
+            Paint()
+              ..filterQuality = FilterQuality.low
+              ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1));
+      } else if (renderedSurface != null) {
         renderedSurface.body(canvas,
-            eyes: _eyeShapes(pose).toList(),
+            eyes: geometry.eyeShapes(pose).toList(),
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,
@@ -266,7 +299,7 @@ class AvatarPainter extends CustomPainter {
           eye: false
         ),
     ];
-    final shapes = _eyeShapes(pose).toList();
+    final shapes = geometry.eyeShapes(pose).toList();
     for (var i = 0; i < shapes.length; i++) {
       final plane = volume.eyePlanes[i];
       if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
@@ -317,23 +350,6 @@ class AvatarPainter extends CustomPainter {
       canvas.restore();
     }
     if (groupOpen) canvas.restore();
-  }
-
-  Iterable<Path> _eyeShapes(AvatarPose pose) sync* {
-    final scale = geometry.eyeScale;
-    final eyes = geometry.eyes;
-    final gaze = geometry.eyeOffset(pose.gaze);
-    for (final side in [-1, 1]) {
-      final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
-      final squint = side < 0 ? pose.squintLeft : pose.squintRight;
-      final width = 4 * scale;
-      final height = 11 * scale;
-      final open = eyeOpening(width, height, pose.blink, squint);
-      final arc = unit(pose.arc);
-      final slit = unit(pose.slit).clamp(0.0, 1 - arc);
-      final shape = eyeShape(width, height, open, arc, slit).shift(center);
-      yield shape;
-    }
   }
 
   void _marks(
@@ -414,6 +430,8 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.eyeColor != eyeColor ||
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
+      oldDelegate.bodyImage != bodyImage ||
+      liveBodyImage != null ||
       oldDelegate.surface != surface ||
       oldDelegate.markSurfaces != markSurfaces ||
       oldDelegate.devicePixelRatio != devicePixelRatio;

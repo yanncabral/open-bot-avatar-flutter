@@ -1,0 +1,112 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' show Offset;
+
+typedef CoatCoverage = bool Function(
+    int sample, double depth, int a, int b, int c, double wb, double wc);
+
+/// Four-sample visibility buffer for an orthographically projected coat.
+/// Keeps the winning triangle and interpolation weights at each sample so
+/// visibility can be resolved before running the material's shading.
+class FluffyRaster {
+  FluffyRaster(this.size, this.radius)
+      : depth = Float32List(size * size * 4)
+          ..fillRange(0, size * size * 4, double.negativeInfinity),
+        triangle = Int32List(size * size * 4)
+          ..fillRange(0, size * size * 4, -1),
+        weightB = Float32List(size * size * 4),
+        weightC = Float32List(size * size * 4);
+
+  final int size;
+  final double radius;
+  final Float32List depth, weightB, weightC;
+  final Int32List triangle;
+
+  static const _sampleX = [.375, .875, .125, .625];
+  static const _sampleY = [.125, .375, .625, .875];
+
+  Offset samplePoint(int index) {
+    final pixel = index ~/ 4, sample = index % 4;
+    final scale = 2 * radius / size;
+    return Offset((pixel % size + _sampleX[sample]) * scale - radius,
+        (pixel ~/ size + _sampleY[sample]) * scale - radius);
+  }
+
+  /// Adds an outward-facing surface. Surface triangles use negative
+  /// identifiers below -1, leaving the nonnegative range for strand triangles.
+  void addSurface(Float32List positions, Uint32List indices,
+      {int idOffset = 0,
+      Float32List? heights,
+      double cutoff = 0,
+      CoatCoverage? accepts}) {
+    for (var i = 0; i < indices.length; i += 3) {
+      addTriangle(positions, indices[i], indices[i + 1], indices[i + 2],
+          -2 - idOffset - i ~/ 3,
+          cullBack: true, heights: heights, cutoff: cutoff, accepts: accepts);
+    }
+  }
+
+  /// Adds projected hair ribbons, with eight XYZ vertices per ribbon.
+  /// The identifier written to [triangle] is the strip vertex's index.
+  void addStrands(Float32List positions, {CoatCoverage? accepts}) {
+    for (var root = 0; root < positions.length ~/ 3; root += 8) {
+      for (var face = 0; face < 6; face++) {
+        final a = root + face;
+        addTriangle(positions, a, a + 1, a + 2, a, accepts: accepts);
+      }
+    }
+  }
+
+  /// Adds an orthographic triangle. A larger Z is closer to the viewer.
+  void addTriangle(Float32List positions, int a, int b, int c, int id,
+      {bool cullBack = false,
+      Float32List? heights,
+      double cutoff = 0,
+      CoatCoverage? accepts}) {
+    final scale = size / (2 * radius);
+    final ax = (positions[3 * a] + radius) * scale;
+    final ay = (positions[3 * a + 1] + radius) * scale;
+    final bx = (positions[3 * b] + radius) * scale;
+    final by = (positions[3 * b + 1] + radius) * scale;
+    final cx = (positions[3 * c] + radius) * scale;
+    final cy = (positions[3 * c + 1] + radius) * scale;
+    final abx = bx - ax, aby = by - ay;
+    final acx = cx - ax, acy = cy - ay;
+    final det = abx * acy - aby * acx;
+    if (det.abs() < 1e-10 || (cullBack && det < 0)) return;
+
+    final left = math.max(0, math.min(ax, math.min(bx, cx)).floor());
+    final right = math.min(size - 1, math.max(ax, math.max(bx, cx)).floor());
+    final top = math.max(0, math.min(ay, math.min(by, cy)).floor());
+    final bottom = math.min(size - 1, math.max(ay, math.max(by, cy)).floor());
+    final az = positions[3 * a + 2];
+    final abz = positions[3 * b + 2] - az;
+    final acz = positions[3 * c + 2] - az;
+
+    for (var y = top; y <= bottom; y++) {
+      for (var x = left; x <= right; x++) {
+        final pixel = (y * size + x) * 4;
+        for (var sample = 0; sample < 4; sample++) {
+          final px = x + _sampleX[sample] - ax;
+          final py = y + _sampleY[sample] - ay;
+          final wb = (px * acy - py * acx) / det;
+          final wc = (abx * py - aby * px) / det;
+          if (wb < 0 || wc < 0 || wb + wc > 1) continue;
+          final index = pixel + sample;
+          final z = az + wb * abz + wc * acz;
+          if (z < depth[index]) continue;
+          if (heights != null &&
+              (1 - wb - wc) * heights[a] + wb * heights[b] + wc * heights[c] <
+                  cutoff) {
+            continue;
+          }
+          if (accepts != null && !accepts(index, z, a, b, c, wb, wc)) continue;
+          depth[index] = z;
+          triangle[index] = id;
+          weightB[index] = wb;
+          weightC[index] = wc;
+        }
+      }
+    }
+  }
+}
