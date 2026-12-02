@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'definition.dart';
+import 'eyes.dart';
 import 'animator.dart';
 import 'surface_renderer.dart';
 import 'marks.dart';
@@ -140,6 +141,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   final _animator = AvatarAnimator();
   bool _reduce = false;
   double _time = 0;
+  double? _due;
+  bool _highRefresh = false;
+  (int, int, int, int)? _lastEyes;
   Duration _lastTick = Duration.zero;
   Offset? _pointerPosition;
   int? _viewId;
@@ -154,7 +158,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     super.initState();
     _geometry = AvatarGeometry(widget.definition);
     _ticker = createTicker(_tick);
-    _frame = ValueNotifier(AvatarFrame(_advance(), 0, _still));
+    final initial = _advance();
+    _frame = ValueNotifier(AvatarFrame(initial.pose, 0, _still));
     widget.controller?.addListener(_refresh);
     if (widget.followPointer) _startFollowingPointer();
   }
@@ -227,6 +232,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _refresh() {
+    _due = null;
     _publish();
     if (_still && _ticker.isActive) {
       _ticker.stop();
@@ -241,16 +247,53 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _lastTick = elapsed;
     _time += dt;
-    _publish();
+    if (dt > .001 && dt < .1) _highRefresh = dt < .0095;
+    final due = _due;
+    if (due != null && _time + .0015 < due) return;
+    final calm = _publish();
+    final render = context.findRenderObject();
+    final size = render is RenderBox && render.hasSize
+        ? render.size.shortestSide
+        : widget.size;
+    final interval = (size > 0 && size < 128) || calm
+        ? 1 / 30
+        : _highRefresh
+            ? 1 / 60
+            : 0.0;
+    final next = (due ?? _time) + interval;
+    _due = interval == 0
+        ? null
+        : next > _time + .0015
+            ? next
+            : _time + interval;
   }
 
-  void _publish() {
-    final frame = AvatarFrame(_advance(), _time, _still);
+  bool _publish() {
+    final current = _advance();
+    final frame = AvatarFrame(current.pose, _time, _still);
     final bounds = _geometry.volume(widget.depth).bounds;
     final marks = frame.layoutMarks(bounds, _geometry.seed);
     _prepareMarkSurfaces(marks);
     _frame.value =
         AvatarFrame(frame.pose, frame.time, frame.still, placedMarks: marks);
+    final pose = current.pose;
+    final previousEyes = _lastEyes;
+    final gaze = _geometry.eyeOffset(pose.gaze);
+    final width = 4 * _geometry.eyeScale;
+    final height = 11 * _geometry.eyeScale;
+    _lastEyes = (
+      (gaze.dx * 20).round(),
+      (gaze.dy * 20).round(),
+      (eyeOpening(width, height, pose.blink, pose.squintLeft) * 20).round(),
+      (eyeOpening(width, height, pose.blink, pose.squintRight) * 20).round(),
+    );
+    return !current.moving &&
+        _targetMood == AvatarMood.neutral &&
+        const [AvatarState.idle, AvatarState.waiting, AvatarState.done]
+            .contains(_targetState) &&
+        pose.ribbons <= .01 &&
+        marks.isEmpty &&
+        _lastEyes == previousEyes;
   }
 
   void _prepareMarkSurfaces(List<PlacedMarkPart> marks) {
@@ -303,7 +346,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _markSurfaces.clear();
   }
 
-  AvatarPose _advance() {
+  ({AvatarPose pose, bool moving}) _advance() {
     final controller = widget.controller;
     final step = _animator.step(
       now: _time,
@@ -313,8 +356,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       holdGaze: controller?.holdGaze ?? false,
       reducedMotion: _still,
     );
-    return step.poseAt(
-        avatarId: widget.definition.id, time: _time, view: controller?.view);
+    return (
+      pose: step.poseAt(
+          avatarId: widget.definition.id, time: _time, view: controller?.view),
+      moving: step.moving
+    );
   }
 
   void _startFollowingPointer() {

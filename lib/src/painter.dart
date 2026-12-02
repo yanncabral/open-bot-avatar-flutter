@@ -319,10 +319,7 @@ class AvatarPainter extends CustomPainter {
       final squint = side < 0 ? pose.squintLeft : pose.squintRight;
       final width = 4 * scale;
       final height = 11 * scale;
-      final open = math.max(
-          width * .55,
-          height *
-              math.max(.09, (1 - unit(pose.blink)) * (1 - unit(squint) * .4)));
+      final open = eyeOpening(width, height, pose.blink, squint);
       final arc = unit(pose.arc);
       final slit = unit(pose.slit).clamp(0.0, 1 - arc);
       final shape = eyeShape(width, height, open, arc, slit).shift(center);

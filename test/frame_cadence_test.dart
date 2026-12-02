@@ -1,0 +1,74 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+
+void main() {
+  final definition = getAvatarExample('mug')!;
+
+  testWidgets('limits drawing to 30 Hz for a small avatar and 60 Hz at 120 Hz',
+      (tester) async {
+    var evaluations = 0;
+    final state = AvatarStateDefinition(
+        id: 'counter',
+        builder: (context) {
+          evaluations++;
+          return context.base;
+        });
+    Future<int> frames(double size, Duration vsync) async {
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+            child: OpenBotAvatar(
+                definition: definition, state: state, size: size)),
+      ));
+      await tester.pump(vsync);
+      evaluations = 0;
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(vsync);
+      }
+      final frames = evaluations;
+      await tester.pumpWidget(const SizedBox());
+      return frames;
+    }
+
+    expect(await frames(100, const Duration(microseconds: 16667)),
+        inInclusiveRange(11, 13));
+    expect(await frames(200, const Duration(microseconds: 8333)),
+        inInclusiveRange(11, 13));
+    expect(await frames(200, const Duration(microseconds: 11111)), 24);
+  });
+
+  testWidgets('a muted ticker stops drawing but resumes on the advanced clock',
+      (tester) async {
+    var last = 0.0;
+    var draws = 0;
+    final state = AvatarStateDefinition(
+        id: 'clock',
+        builder: (context) {
+          last = context.time;
+          draws++;
+          return context.base;
+        });
+    Widget widget(bool enabled) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: TickerMode(
+              enabled: enabled,
+              child: OpenBotAvatar(
+                definition: definition,
+                state: state,
+                size: 200,
+              )),
+        );
+    await tester.pumpWidget(widget(true));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pumpWidget(widget(false));
+    final paused = draws;
+    final before = last;
+    await tester.pump(const Duration(seconds: 2));
+    expect(draws, paused);
+    await tester.pumpWidget(widget(true));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(last, greaterThanOrEqualTo(before + 2));
+    await tester.pumpWidget(const SizedBox());
+  });
+}

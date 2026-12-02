@@ -1,6 +1,15 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+double eyeOpening(double width, double height, double blink, double squint) =>
+    math.max(
+        width * .55,
+        height *
+            math.max(
+                .09,
+                (1 - blink.clamp(0.0, 1.0)) *
+                    (1 - squint.clamp(0.0, 1.0) * .4)));
+
 // Sample all three outlines from the top, clockwise, so their contours
 // interpolate even when the aspect ratios are very different.
 Path eyeShape(double w, double h, double open, double arc, double slit) {

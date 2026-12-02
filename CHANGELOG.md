@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match upstream redraw cadence for small, calm, and high-refresh avatars.
 - Share the reference animator between widgets and custom render loops, including interrupted transitions.
 - Expose avatarExtent and optional export viewBoxes to capture turns and ribbons without cropping.
 - Interpolate side-profile rims and use continuous cross-sections for revolved bodies.
