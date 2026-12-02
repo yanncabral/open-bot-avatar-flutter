@@ -328,5 +328,5 @@ void main() {
   } else {
     rgba = traceRay(screenXY, invView, jewelTint, absorbSigma, rasterPixel);
   }
-  result = rgba * tintAlpha;
+  result = rgba;
 }

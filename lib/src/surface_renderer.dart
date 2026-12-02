@@ -205,11 +205,12 @@ class SurfaceRenderer {
       for (var i = 0; i < boxes.length; i++)
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
     ];
-    if (_fibers != null && _dyeColor != color) {
-      final dye = DyeRamp(color);
+    final pigment = color.withValues(alpha: 1);
+    if (_fibers != null && _dyeColor != pigment) {
+      final dye = DyeRamp(pigment);
       _dye?.image.dispose();
       _dye = dye;
-      _dyeColor = color;
+      _dyeColor = pigment;
     }
     final values = <double>[
       field.gridX.toDouble(),
@@ -266,7 +267,6 @@ class SurfaceRenderer {
       for (var i = 0; i < 2; i++)
         ..._outline(i < eyes.length ? eyes[i] : null,
             i < boxes.length ? boxes[i].center : Offset.zero),
-      color.a,
       ink.a,
       if (_dye case final dye?) dye.yellow,
     ];
@@ -288,7 +288,12 @@ class SurfaceRenderer {
     final source =
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
     canvas.drawImageRect(
-        image, source, bounds, Paint()..filterQuality = FilterQuality.low);
+        image,
+        source,
+        bounds,
+        Paint()
+          ..filterQuality = FilterQuality.low
+          ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1));
   }
 
   Image _rasterize(FragmentShader shader, List<double> values, Rect bounds,

@@ -19,7 +19,6 @@ uniform vec3 ink;                    // eye ink color (0..1)
 uniform vec4 eyeRegion[2];           // face-plane center, square span, max host depth
 uniform vec2 eyeSize[2];
 uniform vec2 eyeOutline[48]; // 24 perimeter samples per eye, in face coordinates
-uniform float tintAlpha;
 uniform float inkAlpha;
 
 const float FAR = 3.8;

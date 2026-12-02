@@ -426,5 +426,5 @@ vec4 traceCoat(vec2 xy) {
 }
 
 void main() {
-  result = traceCoat(FlutterFragCoord().xy - pivot.xy) * tintAlpha;
+  result = traceCoat(FlutterFragCoord().xy - pivot.xy);
 }
