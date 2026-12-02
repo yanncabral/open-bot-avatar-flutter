@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Use the explicit look target in still mode, matching upstream thumbnails.
 - Share the current pointer position among avatars in the same Flutter view.
 - Release pointer tracking when the avatar view loses focus or the app leaves the foreground.
 - Prepare fluffy meshes and socket textures concurrently and skip rasterization for superseded frames.

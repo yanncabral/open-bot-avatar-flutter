@@ -116,13 +116,13 @@ class OpenBotAvatar extends StatefulWidget {
   final AvatarMaterial material;
   final double size, depth;
 
-  /// Follows mouse or touch input in the same Flutter view. A controller target wins.
+  /// Follows mouse or touch input in the same Flutter view in live mode.
   final bool followPointer;
 
   /// Fixed look target in normalized coordinates when no controller is set.
   final Offset? lookAt;
 
-  /// Freezes the current look when no controller is set.
+  /// Freezes the current look in live mode when no controller is set.
   final bool holdGaze;
 
   /// Extra yaw and pitch in radians when no controller is set.
@@ -459,7 +459,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     if (oldWidget.definition != widget.definition)
       _geometry = AvatarGeometry(widget.definition);
-    if (widget.followPointer != oldWidget.followPointer) {
+    if (widget.followPointer != oldWidget.followPointer ||
+        widget.still != oldWidget.still) {
       _syncPointer(View.maybeOf(context)?.viewId);
     }
     _updateMotionPreference();
@@ -785,7 +786,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       state: _targetState,
       mood: _targetMood,
       target: lookAt ?? _sampledPointerTarget,
-      holdGaze: _holdGaze,
+      holdGaze: !widget.still && _holdGaze,
       reducedMotion: _still,
     );
     final view = controller?.view ?? widget.view;
@@ -796,8 +797,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           avatarId: widget.definition.id,
           state: step.state,
           mood: step.mood,
-          lookAt: step.gaze,
-          gazeWeight: step.gazeWeight,
+          lookAt: lookAt,
           reducedMotion: true,
           view: view,
         ),
@@ -827,7 +827,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _syncPointer(int? viewId) {
-    final target = widget.followPointer ? viewId : null;
+    final target = widget.followPointer && !widget.still ? viewId : null;
     if (_pointer?.viewId == target) return;
     _pointer?.detach(_pointerChanged);
     _pointer =

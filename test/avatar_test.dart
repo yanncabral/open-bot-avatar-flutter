@@ -48,7 +48,7 @@ void main() {
     Widget avatar(Offset lookAt, double yaw, {bool holdGaze = false}) => Center(
           child: OpenBotAvatar(
             definition: definition,
-            still: true,
+            reducedMotion: true,
             lookAt: lookAt,
             holdGaze: holdGaze,
             view: (yaw: yaw, pitch: 0),
@@ -200,7 +200,7 @@ void main() {
             child: OpenBotAvatar(
               definition: getAvatarExample('mug')!,
               followPointer: follow,
-              still: true,
+              reducedMotion: true,
               state: AvatarStateDefinition(
                   id: 'observer',
                   builder: (context) {
@@ -314,6 +314,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(gaze(second), 0);
     await mouse.removePointer();
+  });
+
+  testWidgets('still mode uses the explicit target instead of the pointer',
+      (tester) async {
+    final controller = AvatarController();
+    addTearDown(controller.dispose);
+    Widget avatar(bool still) => Center(
+          child: OpenBotAvatar(
+            definition: getAvatarExample('mug')!,
+            controller: controller,
+            still: still,
+            reducedMotion: true,
+            followPointer: true,
+          ),
+        );
+    double gaze() {
+      final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      return (paint.painter! as AvatarPainter).frame.value.pose.gaze.dx;
+    }
+
+    await tester.pumpWidget(avatar(false));
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(600, 300));
+    await mouse.moveTo(const Offset(610, 300));
+    expect(gaze(), greaterThan(0));
+    controller.holdGaze = true;
+
+    await tester.pumpWidget(avatar(true));
+    expect(gaze(), 0);
+    await mouse.moveTo(const Offset(620, 300));
+    expect(gaze(), 0);
+    controller.lookAt = const Offset(-.5, 0);
+    expect(gaze(), lessThan(0));
+    controller.lookAt = null;
+
+    await tester.pumpWidget(avatar(false));
+    expect(gaze(), 0);
+    controller.holdGaze = false;
+    await mouse.moveTo(const Offset(630, 300));
+    expect(gaze(), greaterThan(0));
+    await mouse.removePointer();
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('tracks layout changes under a stationary pointer',

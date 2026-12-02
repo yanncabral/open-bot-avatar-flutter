@@ -49,7 +49,7 @@ Set `controller.lookAt` to an `Offset` with axes between −1 and 1. Clear it wi
 
 When building without a controller, set `lookAt`, `holdGaze`, and `view` directly on `OpenBotAvatar`.
 
-Use `still: true` for a fixed pose. By default the widget respects Flutter's system animation preference. Override it with `reducedMotion`. The avatar's name is its default accessibility label. Pass an empty label to make the image decorative.
+Use `still: true` for a fixed pose. In still mode, use `lookAt` to set gaze explicitly. By default the widget respects Flutter's system animation preference. Override it with `reducedMotion`. The avatar's name is its default accessibility label. Pass an empty label to make the image decorative.
 
 Custom behavior uses `AvatarStateDefinition` with a stable ID and a pose builder. The builder receives the animation time, state age, mood, and reduced-motion preference. Use `context.pose(yaw: .25)` to override just the fields you need while retaining the current mood. Use `context.rest()` when the pose should include the standard breathing and blinking.
 
