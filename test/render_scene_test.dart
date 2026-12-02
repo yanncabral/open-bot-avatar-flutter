@@ -116,6 +116,9 @@ void main() {
     expect(ids, isNotEmpty);
     expect(marked, contains('fill="currentColor"'));
     expect(gradients(marked), ids);
+    expect(marked, isNot(contains('<use ')));
+    expect(RegExp(r'<path d="M[^"]+Z" fill="url\(#').allMatches(marked),
+        hasLength(ids.length));
     for (final id in ids) {
       expect(marked, contains('fill="url(#$id)"'));
     }

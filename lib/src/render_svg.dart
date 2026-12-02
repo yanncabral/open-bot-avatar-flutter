@@ -291,16 +291,16 @@ typedef AvatarAffineTransform = ({
 /// Records the affine transforms and filled geometry emitted by the flat
 /// painter. The other Canvas operations are outside this vector export path.
 class _SvgCanvas implements Canvas {
-  _SvgCanvas([this.commands, this.sliceSize]) : _themeFills = false;
+  _SvgCanvas([this.commands, this.sliceSize]) : _sceneOverlay = false;
 
   _SvgCanvas.sceneOverlay()
       : commands = null,
         sliceSize = null,
-        _themeFills = true;
+        _sceneOverlay = true;
 
   final List<AvatarDrawCommand>? commands;
   final double? sliceSize;
-  final bool _themeFills;
+  final bool _sceneOverlay;
   static const _identity = (a: 1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0);
   final _defs = StringBuffer();
   final _draws = StringBuffer();
@@ -388,7 +388,7 @@ class _SvgCanvas implements Canvas {
 
   String _matrixText() {
     final m = _matrix;
-    if (_themeFills) {
+    if (_sceneOverlay) {
       return '${_sceneRounded(m.a, 10000)} ${_sceneRounded(m.b, 10000)} '
           '${_sceneRounded(m.c, 10000)} ${_sceneRounded(m.d, 10000)} '
           '${_sceneRounded(m.x)} ${_sceneRounded(m.y)}';
@@ -430,13 +430,17 @@ class _SvgCanvas implements Canvas {
           'stop-color="${_svgColor(color)}" stop-opacity="${_svgNumber(color.a)}"/>');
     }
     final key = '$attributes>$stops';
-    final id = _themeFills
+    final id = _sceneOverlay
         ? 'oba-g${avatarSeed(key).toRadixString(36)}'
         : '@@g${_gradients++}';
-    if (!_themeFills || _sceneGradients.add(id)) {
+    if (!_sceneOverlay || _sceneGradients.add(id)) {
       _defs.write('<linearGradient id="$id" $key</linearGradient>');
     }
-    _drawPath(path, 'url(#$id)', 1, pathData: pathData);
+    if (_sceneOverlay) {
+      _draws.write('<path d="${pathData()}" fill="url(#$id)"/>');
+    } else {
+      _drawPath(path, 'url(#$id)', 1, pathData: pathData);
+    }
   }
 
   void drawSourcePath(Path path, Paint paint, String source) {
@@ -453,7 +457,7 @@ class _SvgCanvas implements Canvas {
 
   void _drawSolidPath(Path path, Color color,
       {String? source, String? Function()? pathData}) {
-    if (_themeFills) {
+    if (_sceneOverlay) {
       final data = source == null
           ? pathData?.call() ?? _svgPath(path)
           : _canonicalSvgPath(source);

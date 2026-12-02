@@ -1,7 +1,7 @@
 ## Unreleased
 
 - Keep CSS ribbon gradient identifiers stable when unrelated state marks change.
-- Inline CSS scene mark paths so overlays need no document-wide IDs for marks.
+- Inline CSS scene ribbon and mark paths, keeping IDs only for gradients.
 - Match reference affine matrix precision for CSS scene mark overlays.
 - Let CSS scene state marks inherit the host theme color.
 - Skip custom mark parts with empty or non-finite bounds across all renderers.
