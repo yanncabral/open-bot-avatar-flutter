@@ -17,7 +17,8 @@ typedef VolumeSlice = ({
   VolumeAxis axis,
   double at,
   double inset,
-  Path outline
+  Path outline,
+  Path? windingOutline,
 });
 typedef _ThinBox = ({int left, int top, int right, int bottom, double peak});
 typedef EyePlane = ({Offset center, double height, Offset slope});
@@ -185,7 +186,15 @@ class AvatarVolume {
   Path? _flatOutline;
   late final _depthStacks = <List<VolumeSlice>>[
     if (_flatOutline case final outline?)
-      [(axis: VolumeAxis.depth, at: 0.0, inset: 0.0, outline: outline)],
+      [
+        (
+          axis: VolumeAxis.depth,
+          at: 0.0,
+          inset: 0.0,
+          outline: outline,
+          windingOutline: null
+        )
+      ],
     for (final part in _parts)
       part.depthSlices().toList()..sort((a, b) => a.at.compareTo(b.at)),
   ];
@@ -424,6 +433,7 @@ class _VolumePart {
   _VolumePart(_Contour solid, List<_Contour> holes, this.profile, this.scale)
       : bounds = solid.bounds,
         outline = Path()..addPath(solid.path, Offset.zero),
+        _coreWinding = _orientedCore(solid, holes),
         segments = [
           for (final contour in [solid, ...holes])
             for (var i = 0; i < contour.points.length; i++)
@@ -491,6 +501,7 @@ class _VolumePart {
 
   final Rect bounds;
   final Path outline;
+  final Path _coreWinding;
   final _Profile? profile;
   final double scale;
   final List<_Edge> segments;
@@ -580,7 +591,13 @@ class _VolumePart {
 
   Iterable<VolumeSlice> depthSlices() sync* {
     const axis = VolumeAxis.depth;
-    yield (axis: axis, at: 0, inset: 0, outline: outline);
+    yield (
+      axis: axis,
+      at: 0,
+      inset: 0,
+      outline: outline,
+      windingOutline: _coreWinding
+    );
     if (halfDepth <= .05) return;
     final wall = halfDepth - filletDepth;
     final distances = signedDistances;
@@ -605,8 +622,20 @@ class _VolumePart {
           ? _profileSlice(profile!, level)
           : _contour(distances, inset, box);
       if (path.getBounds().isEmpty) return;
-      yield (axis: axis, at: -level, inset: gap, outline: path);
-      yield (axis: axis, at: level, inset: gap, outline: path);
+      yield (
+        axis: axis,
+        at: -level,
+        inset: gap,
+        outline: path,
+        windingOutline: path
+      );
+      yield (
+        axis: axis,
+        at: level,
+        inset: gap,
+        outline: path,
+        windingOutline: path
+      );
     }
 
     final used = [0.0];
@@ -758,7 +787,7 @@ class _VolumePart {
         return Offset(math.min(height, rowHeights[inside]), y);
       }
 
-      final path = Path()..fillType = PathFillType.evenOdd;
+      final path = Path();
       var row = 0;
       while (row < rows) {
         if (rowDistances[row] <= 0) {
@@ -785,7 +814,8 @@ class _VolumePart {
         axis: VolumeAxis.horizontal,
         at: origin.dx + col * step,
         inset: 0,
-        outline: path
+        outline: path,
+        windingOutline: path,
       );
     }
   }
@@ -854,7 +884,8 @@ class _VolumePart {
       }
     }
 
-    final path = Path()..fillType = PathFillType.evenOdd;
+    final path = Path();
+    final contours = <List<Offset>>[];
     var inset = double.infinity;
     var pointIndex = 0;
     final visited = <int>{};
@@ -877,10 +908,32 @@ class _VolumePart {
       for (final point in contour) {
         if (pointIndex++ % 3 == 0) inset = math.min(inset, _distance(point));
       }
-      _drawSliceLoop(path, contour);
+      contours.add(contour);
+    }
+    for (final contour in contours) {
+      var nested = 0;
+      for (final other in contours) {
+        if (!identical(contour, other) && _insideLoop(other, contour.first)) {
+          nested++;
+        }
+      }
+      _drawSliceLoop(path, _orientedLoop(contour, nested.isEven));
     }
     return (path: path, inset: inset.isFinite ? inset : 0);
   }
+}
+
+bool _insideLoop(List<Offset> loop, Offset point) {
+  var inside = false;
+  var a = loop.last;
+  for (final b in loop) {
+    if ((a.dy > point.dy) != (b.dy > point.dy) &&
+        point.dx < a.dx + (point.dy - a.dy) * (b.dx - a.dx) / (b.dy - a.dy)) {
+      inside = !inside;
+    }
+    a = b;
+  }
+  return inside;
 }
 
 // Simplify the traced section, then round gentle bends between edge midpoints.
@@ -888,7 +941,35 @@ class _VolumePart {
 void _appendSliceLoop(Path path, List<Offset> loop,
     {bool preserveWidth = false}) {
   final contour = _simplifySliceLoop(loop, preserveWidth: preserveWidth);
-  if (contour.length >= 3) _drawSliceLoop(path, contour);
+  if (contour.length >= 3) _drawSliceLoop(path, _orientedLoop(contour, true));
+}
+
+Path _orientedCore(_Contour solid, List<_Contour> holes) {
+  final path = Path();
+  void append(_Contour contour, bool positive) {
+    final points = _orientedLoop(contour.points, positive);
+    if (identical(points, contour.points)) {
+      path.addPath(contour.path, Offset.zero);
+    } else {
+      path.addPolygon(points, true);
+    }
+  }
+
+  append(solid, true);
+  for (final hole in holes) {
+    append(hole, false);
+  }
+  return path;
+}
+
+List<Offset> _orientedLoop(List<Offset> points, bool positive) {
+  var area = 0.0;
+  var previous = points.last;
+  for (final point in points) {
+    area += _sliceCross(previous, point);
+    previous = point;
+  }
+  return (area >= 0) == positive ? points : points.reversed.toList();
 }
 
 List<Offset> _simplifySliceLoop(List<Offset> loop,

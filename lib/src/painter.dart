@@ -306,11 +306,18 @@ class AvatarPainter extends CustomPainter {
       logicalSize: logicalSize,
     );
     final order = side ? -project.sy * project.cp : project.cy * project.cp;
-    final objects = <({double depth, Path path, Float64List matrix, bool eye})>[
+    final objects = <({
+      double depth,
+      Path path,
+      Path? winding,
+      Float64List matrix,
+      bool eye
+    })>[
       for (final slice in slices)
         (
           depth: slice.at * order,
           path: slice.outline,
+          winding: slice.windingOutline,
           matrix:
               side ? project.sideMatrix(slice.at) : project.matrix(slice.at),
           eye: false
@@ -338,6 +345,7 @@ class AvatarPainter extends CustomPainter {
       objects.add((
         depth: front + 1e-6,
         path: shape,
+        winding: null,
         matrix: project.eyeMatrix(plane),
         eye: true
       ));
@@ -374,6 +382,24 @@ class AvatarPainter extends CustomPainter {
         }
         return;
       }
+    }
+    if (!combineFlatSlices &&
+        canvas is! _SvgCanvas &&
+        objects.every((object) => object.eye || object.winding != null)) {
+      final flatPaint = Paint()..color = color;
+      Path? outline;
+      for (final object in objects) {
+        if (object.eye) {
+          if (outline case final body?) canvas.drawPath(body, flatPaint);
+          outline = null;
+          canvas.drawPath(object.path.transform(object.matrix), eyePaint);
+        } else {
+          (outline ??= Path())
+              .addPath(object.winding!, Offset.zero, matrix4: object.matrix);
+        }
+      }
+      if (outline case final body?) canvas.drawPath(body, flatPaint);
+      return;
     }
     // Composite the body once when the host supplies a translucent tint.
     var groupOpen = false;

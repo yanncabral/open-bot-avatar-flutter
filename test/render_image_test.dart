@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/painter.dart';
 import 'package:open_bot_avatar/src/render_resources.dart';
 
 void main() {
@@ -21,6 +23,29 @@ void main() {
     expect(channel(75, 53, 3), 0);
     expect(channel(82, 53, 3), 255);
     expect(channel(34, 49, 0), lessThan(40));
+  });
+
+  test('live flat composition preserves the mug handle cutout', () async {
+    final frame =
+        ValueNotifier(AvatarFrame(AvatarPose(yaw: 0, pitch: 0), 0, false));
+    addTearDown(frame.dispose);
+    final painter = AvatarPainter(
+      geometry: AvatarGeometry(getAvatarExample('mug')!),
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.flat,
+    );
+    final recorder = PictureRecorder();
+    painter.paint(Canvas(recorder), const Size.square(100));
+    final picture = recorder.endRecording();
+    addTearDown(picture.dispose);
+    final image = await picture.toImage(100, 100);
+    addTearDown(image.dispose);
+    final pixels = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    expect(pixels.getUint8((53 * 100 + 75) * 4 + 3), 0);
+    expect(pixels.getUint8((53 * 100 + 82) * 4 + 3), 255);
   });
 
   test('decodes premultiplied coat pixels without darkening the edge',
