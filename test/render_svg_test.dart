@@ -243,6 +243,32 @@ void main() {
     }
   });
 
+  test('live slice selection matches the reference at different sizes', () {
+    final sprout = getAvatarExample('sprout')!;
+    const sizes = [32.0, 64.0, 96.0, 192.0, 384.0];
+    // Body slice counts from upstream liveFrame on both projection stacks.
+    const cases = [
+      (.3, -.2, [8, 8, 9, 9, 9]),
+      (.43, -.15, [18, 26, 34, 56, 74]),
+      (.95, .2, [50, 77, 93, 106, 109]),
+      (1.57, -.2, [72, 125, 161, 161, 161]),
+    ];
+    for (final (yaw, pitch, slices) in cases) {
+      for (final (index, size) in sizes.indexed) {
+        final frame = buildAvatarFrame(
+            definition: sprout,
+            reducedMotion: true,
+            view: (yaw: yaw, pitch: pitch),
+            size: size);
+        final body = frame.commands.whereType<AvatarPathCommand>().where(
+            (command) =>
+                command.color?.toARGB32() == avatarDefaultColor.toARGB32());
+        expect(body, hasLength(slices[index]),
+            reason: 'size $size, yaw $yaw, pitch $pitch');
+      }
+    }
+  });
+
   test('captured bounds include transformed marks and celebration ribbons', () {
     final mug = getAvatarExample('mug')!;
     final state = AvatarMarkDefinition(
