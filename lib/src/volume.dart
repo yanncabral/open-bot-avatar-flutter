@@ -881,6 +881,8 @@ class _Edge {
     final d = p - start;
     if (_length == 0) return d.distanceSquared;
     final t = ((d.dx * delta.dx + d.dy * delta.dy) / _length).clamp(0.0, 1.0);
-    return (d - delta * t).distanceSquared;
+    // Evaluate the nearest point in model coordinates before subtracting the
+    // query. This keeps a point on a straight edge at zero in the coat grid.
+    return (start + delta * t - p).distanceSquared;
   }
 }

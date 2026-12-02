@@ -194,6 +194,7 @@ void main() {
   test('curved coat meshes match upstream surface and root counts', () {
     const counts = {
       'controller': (15362, 30720, 42090),
+      'mug': (18884, 37768, 52637),
       'sprout': (17526, 35048, 47299),
     };
     for (final MapEntry(key: id, value: (vertices, triangles, roots))
