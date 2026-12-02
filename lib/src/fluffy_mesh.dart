@@ -19,12 +19,18 @@ class FluffyMesh {
   /// Position, normal and two strand seeds, grouped into eight detail passes.
   final Float32List roots;
 
+  static final _volumeRoots = Expando<Float32List>();
+
   factory FluffyMesh.bake(AvatarVolume volume,
       {double cell = 1.05, double? eyeScale}) {
     final (:field, :origin, :z0, :step, :nx, :ny, :nz, half: _) =
         SurfaceField._fluffyGrid(volume);
-    return _build(field, origin, z0, step, nx, ny, nz, cell,
-        eyes: volume.eyePlanes, eyeScale: eyeScale);
+    final mesh = _build(field, origin, z0, step, nx, ny, nz, cell,
+        eyes: volume.eyePlanes,
+        eyeScale: eyeScale,
+        sharedRoots: _volumeRoots[volume]);
+    _volumeRoots[volume] = mesh.roots;
+    return mesh;
   }
 
   /// A capsule with a spherical cross-section and a vertical stem.
@@ -54,7 +60,9 @@ class FluffyMesh {
 
   static FluffyMesh _build(Float32List field, Offset origin, double z0,
       double step, int nx, int ny, int nz, double cell,
-      {List<EyePlane> eyes = const [], double? eyeScale}) {
+      {List<EyePlane> eyes = const [],
+      double? eyeScale,
+      Float32List? sharedRoots}) {
     final plane = nx * ny;
     final corners = [
       0,
@@ -128,7 +136,8 @@ class FluffyMesh {
     }
     // Scatter before reversing the winding so the root seeds follow the
     // reference triangle and corner order.
-    final roots = _scatter(vertices, indices);
+    final roots =
+        sharedRoots ?? _scatter(vertices, indices).asUnmodifiableView();
     for (final i in reversed) {
       final b = indices[i + 1];
       indices[i + 1] = indices[i + 2];

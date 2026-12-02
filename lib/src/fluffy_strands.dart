@@ -67,7 +67,9 @@ class FluffyStrands {
   final _Vector _pivot, _extent;
   Offset get center => Offset(_pivot.x, _pivot.y);
 
-  late final Float64List _rootGeometry = _bakeRootGeometry();
+  static final _sharedRootGeometry = Expando<Float64List>();
+  late final Float64List _rootGeometry = _sharedRootGeometry[mesh.roots] ??=
+      _bakeRootGeometry().asUnmodifiableView();
 
   void prepareRoots() {
     // Initialize once on the mesh owner before sending it to a worker.

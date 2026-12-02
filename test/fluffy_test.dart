@@ -386,6 +386,9 @@ void main() {
     final coarse = FluffyMesh.bake(volume, cell: 2);
     final refined =
         FluffyMesh.bake(volume, cell: 2, eyeScale: geometry.eyeScale);
+    final widerCells = FluffyMesh.bake(volume, cell: 3);
+    expect(refined.roots, same(coarse.roots));
+    expect(widerCells.roots, same(coarse.roots));
     expect(refined.vertices.length, greaterThan(coarse.vertices.length));
     final center = volume.eyePlanes.first.center;
     final eye = FluffySocket(
