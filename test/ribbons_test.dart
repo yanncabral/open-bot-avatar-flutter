@@ -70,6 +70,42 @@ void main() {
     }
   });
 
+  test('all animated ribbon vertices match the upstream live frames', () {
+    final mug = getAvatarExample('mug')!;
+    final geometry = AvatarGeometry(mug);
+    final bounds = geometry.volume(6).bounds;
+
+    // Counts and rolling digests of the ordered ribbonPointsOf from e10afe4.
+    // Quantize at 1e-4 viewBox units to ignore floating-point noise.
+    for (final (state, time, count, expectedDigest) in [
+      (AvatarState.working, 2.6, 434, 458728109),
+      (AvatarState.done, 1.1, 790, 590476297),
+    ]) {
+      final pose = computeAvatarPose(
+          avatarId: mug.id,
+          state: state,
+          time: time,
+          stateAge: time,
+          view: (yaw: .65, pitch: 0));
+      final ribbons = geometry.ribbons(pose, bounds);
+      var digest = 0;
+      var vertices = 0;
+      void add(int value) => digest = (31 * digest + value) % 1000000007;
+      for (final front in [false, true]) {
+        for (final ribbon in ribbons.where((ribbon) => ribbon.front == front)) {
+          add(ribbon.points.length);
+          vertices += ribbon.points.length;
+          for (final point in ribbon.points) {
+            add((point.dx * 10000 + .5).floor());
+            add((point.dy * 10000 + .5).floor());
+          }
+        }
+      }
+      expect(vertices, count, reason: state.name);
+      expect(digest, expectedDigest, reason: state.name);
+    }
+  });
+
   test('Canvas paints orbiting ribbons outside the body in a working frame',
       () async {
     final avatar = getAvatarExample('mug')!;
