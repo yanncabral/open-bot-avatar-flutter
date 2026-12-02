@@ -137,6 +137,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     bool highQuality,
     bool fluffy
   })? _surfaceRequest;
+  int _surfaceGeneration = 0;
   double _devicePixelRatio = 1;
   final _animator = AvatarAnimator();
   bool _reduce = false;
@@ -203,12 +204,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         ? (
             geometry: _geometry,
             depth: widget.depth,
-            highQuality: widget.size * _devicePixelRatio >= 140,
+            highQuality: widget.material == AvatarMaterial.glass &&
+                widget.size * _devicePixelRatio >= 140,
             fluffy: widget.material == AvatarMaterial.fluffy
           )
         : null;
     if (request == _surfaceRequest) return;
     _surfaceRequest = request;
+    final generation = ++_surfaceGeneration;
     _clearMarkSurfaces();
     _surface?.dispose();
     _surface = null;
@@ -216,7 +219,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     SurfaceRenderer.load(request.geometry.volume(request.depth),
             highQuality: request.highQuality, fluffy: request.fluffy)
         .then((renderer) {
-      if (!mounted || !identical(_surfaceRequest, request)) {
+      if (!mounted || generation != _surfaceGeneration) {
         renderer.dispose();
         return;
       }
@@ -298,6 +301,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   void _prepareMarkSurfaces(List<PlacedMarkPart> marks) {
     final request = _surfaceRequest;
+    final generation = _surfaceGeneration;
     if (request == null) return;
     final active = <String>{
       for (final entry in marks)
@@ -323,7 +327,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
               highQuality: request.highQuality, fluffy: request.fluffy)
           .then((renderer) {
         if (!mounted ||
-            !identical(_surfaceRequest, request) ||
+            generation != _surfaceGeneration ||
             !_markSurfaces.containsKey(svg) ||
             _markSurfaces[svg] != null) {
           renderer.dispose();
@@ -439,6 +443,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     widget.controller?.removeListener(_refresh);
     if (widget.followPointer) _stopFollowingPointer();
     _surfaceRequest = null;
+    _surfaceGeneration++;
     _clearMarkSurfaces();
     _surface?.dispose();
     _ticker.dispose();
