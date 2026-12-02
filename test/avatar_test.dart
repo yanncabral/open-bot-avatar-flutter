@@ -103,6 +103,38 @@ void main() {
     });
   }
 
+  testWidgets('follows a pointer outside the avatar and releases on removal',
+      (tester) async {
+    var sway = 1.0;
+    Widget avatar(bool follow) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: OpenBotAvatar(
+              definition: getAvatarExample('mug')!,
+              followPointer: follow,
+              still: true,
+              state: AvatarStateDefinition(
+                  id: 'observer',
+                  builder: (context) {
+                    sway = context.sway;
+                    return context.rest();
+                  }),
+            ),
+          ),
+        );
+    await tester.pumpWidget(avatar(true));
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 10));
+    expect(sway, 1);
+    await mouse.moveTo(const Offset(20, 20));
+    expect(sway, closeTo(.3, .001));
+    await mouse.removePointer();
+    expect(sway, 1);
+    await tester.pumpWidget(avatar(false));
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('still mode uses static custom poses and updates from controller',
       (tester) async {
     final controller = AvatarController();

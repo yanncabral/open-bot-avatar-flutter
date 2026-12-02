@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 
 import 'definition.dart';
 import 'motion.dart';
+import 'volume.dart';
 
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }
@@ -48,6 +49,16 @@ class AvatarGeometry {
   late final double eyeScale;
   final edges = <({Offset a, Offset b, Offset normal})>[];
   List<({Offset point, double angle, double tone})>? _fur;
+  double? _depth;
+  AvatarVolume? _volume;
+
+  AvatarVolume volume(double depth) {
+    if (_depth != depth) {
+      _volume = AvatarVolume(path, eyes, depth);
+      _depth = depth;
+    }
+    return _volume!;
+  }
 
   List<({Offset point, double angle, double tone})> get fur => _fur ??= [
         for (var i = 0; i < 5500; i++)
@@ -113,7 +124,9 @@ class AvatarPainter extends CustomPainter {
     if (side <= 0) return;
     final current = frame.value;
     final pose = current.pose;
-    final bounds = geometry.bounds;
+    final volume =
+        material == AvatarMaterial.flat ? geometry.volume(depth) : null;
+    final bounds = volume?.bounds ?? geometry.bounds;
     final project = _Projection(pose, bounds.center);
     final scale = 1 - smooth((pose.dots + pose.bang) / .55);
     final bodyScale = math.max(pose.dots, pose.bang) > .45
@@ -132,7 +145,11 @@ class AvatarPainter extends CustomPainter {
     if (bodyScale > .001) {
       canvas.save();
       _about(canvas, bounds.center, () => canvas.scale(bodyScale));
-      _body(canvas, project, half, current);
+      if (volume == null) {
+        _body(canvas, project, half, current);
+      } else {
+        _flatVolume(canvas, project, volume, pose);
+      }
       canvas.restore();
     }
     _ribbons(canvas, project, pose, front: true);
@@ -142,6 +159,74 @@ class AvatarPainter extends CustomPainter {
     canvas.scale(side / 100);
     _marks(canvas, current);
     canvas.restore();
+  }
+
+  void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
+      AvatarPose pose) {
+    final side = project.cy.abs() < project.sy.abs() &&
+        volume.horizontalSlices.isNotEmpty;
+    final slices = side ? volume.horizontalSlices : volume.depthSlices;
+    final order = side ? -project.sy * project.cp : project.cy * project.cp;
+    final objects = <({double depth, Path path, Float64List matrix, bool eye})>[
+      for (final slice in slices)
+        (
+          depth: slice.at * order,
+          path: slice.outline,
+          matrix:
+              side ? project.sideMatrix(slice.at) : project.matrix(slice.at),
+          eye: false
+        ),
+    ];
+    final shapes = _eyeShapes(pose).toList();
+    for (var i = 0; i < shapes.length; i++) {
+      final plane = volume.eyePlanes[i];
+      if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
+        continue;
+      final shape = shapes[i];
+      final box = shape.getBounds();
+      final x = order < 0 ? box.left : box.right;
+      final z = plane.height +
+          plane.slope.dx * (box.center.dx - plane.center.dx) +
+          plane.slope.dy * (box.center.dy - plane.center.dy);
+      final front = side
+          ? x * order
+          : order * z +
+              order.abs() *
+                  (plane.slope.dx.abs() * box.width +
+                      plane.slope.dy.abs() * box.height) /
+                  2;
+      objects.add((
+        depth: front + 1e-6,
+        path: shape,
+        matrix: project.eyeMatrix(plane),
+        eye: true
+      ));
+    }
+    objects.sort((a, b) => a.depth.compareTo(b.depth));
+    final colorAlpha = color.a;
+    final bodyPaint = Paint()..color = color.withValues(alpha: 1);
+    final eyePaint = Paint()..color = eyeColor;
+    // Composite the body once when the host supplies a translucent tint.
+    var groupOpen = false;
+    for (final object in objects) {
+      if (object.eye && groupOpen) {
+        canvas.restore();
+        groupOpen = false;
+      }
+      if (!object.eye && !groupOpen && colorAlpha < 1) {
+        canvas.saveLayer(
+            null,
+            Paint()
+              ..color =
+                  Color.from(alpha: colorAlpha, red: 1, green: 1, blue: 1));
+        groupOpen = true;
+      }
+      canvas.save();
+      canvas.transform(object.matrix);
+      canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
+      canvas.restore();
+    }
+    if (groupOpen) canvas.restore();
   }
 
   void _body(
@@ -268,7 +353,7 @@ class AvatarPainter extends CustomPainter {
     }
   }
 
-  void _eyes(Canvas canvas, AvatarPose pose) {
+  Iterable<Path> _eyeShapes(AvatarPose pose) sync* {
     final scale = geometry.eyeScale;
     final eyes = geometry.eyes;
     final gaze = geometry
@@ -285,15 +370,20 @@ class AvatarPainter extends CustomPainter {
       final arc = unit(pose.arc);
       final slit = unit(pose.slit).clamp(0.0, 1 - arc);
       final shape = _eyeShape(width, height, open, arc, slit).shift(center);
-      if (material != AvatarMaterial.flat) {
-        canvas.drawPath(
-            shape,
-            Paint()
-              ..color = _tone(color, .52)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.1
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.1));
-      }
+      yield shape;
+    }
+  }
+
+  void _eyes(Canvas canvas, AvatarPose pose) {
+    for (final shape in _eyeShapes(pose)) {
+      canvas.drawPath(
+        shape,
+        Paint()
+          ..color = _tone(color, .52)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.1
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.1),
+      );
       canvas.drawPath(shape, Paint()..color = eyeColor);
     }
   }
@@ -420,6 +510,39 @@ class _Projection {
   double distance(Offset p, double z) =>
       sp * (p.dy - center.dy) + cp * (z * cy - sy * (p.dx - center.dx));
   double normalDepth(Offset normal) => normal.dy * sp - normal.dx * sy * cp;
+
+  Float64List sideMatrix(double x) {
+    final origin = point(Offset(x, 0), 0);
+    return Float64List.fromList([
+      -sy,
+      cy * sp,
+      0,
+      0,
+      0,
+      cp,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      origin.dx,
+      origin.dy,
+      0,
+      1
+    ]);
+  }
+
+  Float64List eyeMatrix(EyePlane plane) {
+    final slope = plane.slope;
+    final planar = matrix(
+        plane.height - plane.center.dx * slope.dx - plane.center.dy * slope.dy);
+    planar[0] += sy * slope.dx;
+    planar[1] -= cy * sp * slope.dx;
+    planar[4] += sy * slope.dy;
+    planar[5] -= cy * sp * slope.dy;
+    return planar;
+  }
 
   Float64List matrix(double z) {
     final origin = point(Offset.zero, z);

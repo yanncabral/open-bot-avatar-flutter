@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -105,7 +106,7 @@ class OpenBotAvatar extends StatefulWidget {
   final AvatarMaterial material;
   final double size, depth;
 
-  /// Follows a mouse or touch within the widget. A controller target wins.
+  /// Follows mouse or touch input in the same Flutter view. A controller target wins.
   final bool followPointer;
 
   /// Paints a fixed pose. Controller changes still update it.
@@ -133,7 +134,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   AvatarPose Function(double)? _before;
   int _blendDepth = 0;
   Duration _lastTick = Duration.zero;
-  Offset? _pointer;
+  Offset? _pointerPosition;
+  int? _viewId;
+  int? _pointerDevice;
   Offset _gaze = Offset.zero;
 
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
@@ -152,11 +155,15 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _ticker = createTicker(_tick);
     _frame = ValueNotifier(AvatarFrame(_pose(), 0, widget.still));
     widget.controller?.addListener(_refresh);
+    if (widget.followPointer) _startFollowingPointer();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final viewId = View.maybeOf(context)?.viewId;
+    if (viewId != _viewId) _pointerPosition = null;
+    _viewId = viewId;
     _updateMotionPreference();
     _refresh();
   }
@@ -170,7 +177,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     if (oldWidget.definition != widget.definition)
       _geometry = AvatarGeometry(widget.definition);
-    if (!widget.followPointer) _pointer = null;
+    if (widget.followPointer != oldWidget.followPointer) {
+      if (widget.followPointer) {
+        _startFollowingPointer();
+      } else {
+        _stopFollowingPointer();
+      }
+    }
     _updateMotionPreference();
     _refresh();
   }
@@ -236,7 +249,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void _advanceGaze(double dt) {
     final controller = widget.controller;
     if (controller?.holdGaze ?? false) return;
-    final raw = controller?.lookAt ?? _pointer;
+    final raw = controller?.lookAt ?? _pointerTarget();
     final target = raw != null && raw.isFinite
         ? Offset(raw.dx.clamp(-1.0, 1.0), raw.dy.clamp(-1.0, 1.0))
         : null;
@@ -284,29 +297,55 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             before(_time), current, smooth((_time - _changed) / _transition));
   }
 
-  void _track(Offset localPosition) {
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
+  void _startFollowingPointer() {
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
+  }
+
+  void _stopFollowingPointer() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
+    _pointerPosition = null;
+    _pointerDevice = null;
+  }
+
+  void _handlePointer(PointerEvent event) {
+    if (event.viewId != _viewId) return;
+    if (event is PointerHoverEvent ||
+        event is PointerMoveEvent ||
+        event is PointerDownEvent) {
+      _pointerPosition = event.position;
+      _pointerDevice = event.device;
+    } else if (event.device == _pointerDevice &&
+        (event is PointerRemovedEvent ||
+            event is PointerCancelEvent ||
+            (event is PointerUpEvent &&
+                event.kind != PointerDeviceKind.mouse))) {
+      _pointerPosition = null;
+      _pointerDevice = null;
+    } else {
+      return;
+    }
+    if (_still) _refresh();
+  }
+
+  Offset? _pointerTarget() {
+    final position = _pointerPosition;
+    if (position == null) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
     final side = box.size.shortestSide;
     final eyes = widget.definition.eyes;
     final origin = Offset((box.size.width - side) / 2 + side * eyes.x / 100,
         (box.size.height - side) / 2 + side * eyes.y / 100);
-    final delta = (localPosition - origin) / math.max(160, side);
+    final delta = (box.globalToLocal(position) - origin) / math.max(160, side);
     final length = delta.distance;
+    if (!length.isFinite || length < 1e-9) return Offset.zero;
     final e = math.exp(-2 * length);
-    _pointer =
-        length < 1e-9 ? Offset.zero : delta * ((1 - e) / ((1 + e) * length));
-    if (_still) _refresh();
-  }
-
-  void _release() {
-    _pointer = null;
-    if (_still) _refresh();
+    return delta * ((1 - e) / ((1 + e) * length));
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget result = SizedBox.square(
+    final result = SizedBox.square(
       dimension: widget.size,
       child: RepaintBoundary(
         child: CustomPaint(
@@ -320,20 +359,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         ),
       ),
     );
-    if (widget.followPointer) {
-      result = MouseRegion(
-        onHover: (event) => _track(event.localPosition),
-        onExit: (_) => _release(),
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) => _track(event.localPosition),
-          onPointerMove: (event) => _track(event.localPosition),
-          onPointerUp: (_) => _release(),
-          onPointerCancel: (_) => _release(),
-          child: result,
-        ),
-      );
-    }
     final label = widget.label ?? widget.definition.name;
     return label.isEmpty
         ? result
@@ -343,6 +368,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   @override
   void dispose() {
     widget.controller?.removeListener(_refresh);
+    if (widget.followPointer) _stopFollowingPointer();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();

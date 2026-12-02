@@ -35,7 +35,7 @@ Create the controller in your owning widget's state and call `controller.dispose
 | `blocked` | Gives way to a bouncing exclamation mark. |
 | `done` | Spins with ribbons, rests, and repeats in the other direction. |
 
-`AvatarMaterial.flat` draws solid color. `fluffy` paints procedural strands and shaded eye sockets. `glass` paints translucent tinted surfaces with edge reflections. These are Canvas implementations. The upstream web renderer uses a different volume model and WebGL shaders for fur and glass, so frames can differ visually.
+`AvatarMaterial.flat` draws cross-sections of the inferred volume and places the eyes on the face surface. `fluffy` paints procedural strands and shaded eye sockets. `glass` paints translucent tinted surfaces with edge reflections. The fur and glass finishes can differ visually from the upstream WebGL renderer.
 
 ## Importing definitions
 
@@ -43,7 +43,7 @@ Create the controller in your owning widget's state and call `controller.dispose
 
 ## Interaction and accessibility
 
-Set `controller.lookAt` to an `Offset` with axes between −1 and 1. Clear it with `null` to allow pointer following or idle gaze again. `followPointer` follows input over the widget. Use `controller.holdGaze` to freeze the current target and `controller.view` to add yaw and pitch offsets in radians.
+Set `controller.lookAt` to an `Offset` with axes between −1 and 1. Clear it with `null` to allow pointer following or idle gaze again. `followPointer` follows input across the same Flutter view. Use `controller.holdGaze` to freeze the current target and `controller.view` to add yaw and pitch offsets in radians.
 
 Use `still: true` for a fixed pose. By default the widget respects Flutter's system animation preference. Override it with `reducedMotion`. The avatar's name is its default accessibility label. Pass an empty label to make the image decorative.
 

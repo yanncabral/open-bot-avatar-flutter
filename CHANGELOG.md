@@ -1,3 +1,8 @@
+## Unreleased
+
+- Infer rounded and revolved volumes for the flat material and project eyes onto the face surface.
+- Track mouse and touch input across the hosting Flutter view.
+
 ## 0.1.0
 
 - Add the Flutter avatar widget and controller with six animated states and two moods.

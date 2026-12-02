@@ -1,0 +1,471 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'definition.dart';
+
+enum VolumeAxis { depth, horizontal }
+
+typedef VolumeSlice = ({VolumeAxis axis, double at, Path outline});
+typedef EyePlane = ({Offset center, double height, Offset slope});
+
+/// The implied volume is symmetric in depth. Its front is a height field
+/// built from the distance to the outline or from a profile of revolution.
+class AvatarVolume {
+  AvatarVolume(Path outline, AvatarEyes eyes, double depth) {
+    final contours = [
+      for (final metric in outline.computeMetrics())
+        if (metric.length > .01) _Contour(metric),
+    ];
+    bounds = contours.fold<Rect?>(
+            null,
+            (bounds, contour) =>
+                bounds?.expandToInclude(contour.bounds) ?? contour.bounds) ??
+        outline.getBounds();
+    if (depth <= 0 || contours.isEmpty) {
+      depthSlices.add((axis: VolumeAxis.depth, at: 0, outline: outline));
+      eyePlanes = _planes(eyes, null);
+      return;
+    }
+
+    final solids = <_Contour>[];
+    final holes = <({_Contour contour, Offset probe})>[];
+    for (final contour in contours) {
+      var filled = 0;
+      var empty = 0;
+      Offset? probe;
+      final box = contour.bounds;
+      for (var y = box.top + .5; y < box.bottom; y++) {
+        for (var x = box.left + .5; x < box.right; x++) {
+          final p = Offset(x, y);
+          if (!contour.path.contains(p)) continue;
+          if (outline.contains(p)) {
+            filled++;
+          } else {
+            empty++;
+            probe ??= p;
+          }
+        }
+      }
+      if (probe != null && empty / (filled + empty) > .6) {
+        holes.add((contour: contour, probe: probe));
+      } else {
+        solids.add(contour);
+      }
+    }
+
+    final axis = _horizontalAxis(outline, solids, bounds);
+    final parts = <_VolumePart>[];
+    for (final solid in solids) {
+      final cuts = [
+        for (final hole in holes)
+          if (solid.path.contains(hole.probe)) hole.contour,
+      ];
+      final profile = axis != null
+          ? _Profile.from(solid, axis, horizontal: true)
+          : solids.length > 1 && cuts.isEmpty
+              ? _Profile.from(solid, solid.bounds.center.dx, horizontal: false)
+              : null;
+      final part = _VolumePart(solid, cuts, profile, depth / 6);
+      parts.add(part);
+      depthSlices.addAll(part.depthSlices());
+      horizontalSlices.addAll(part.horizontalSlices());
+    }
+
+    if (parts.isEmpty) {
+      depthSlices.add((axis: VolumeAxis.depth, at: 0, outline: outline));
+    }
+
+    _VolumePart? host;
+    var best = 0.0;
+    for (final part in parts) {
+      final left = part.surfaceAt(Offset(eyes.x - eyes.spacing / 2, eyes.y));
+      final right = part.surfaceAt(Offset(eyes.x + eyes.spacing / 2, eyes.y));
+      final shared = math.min(left, right);
+      if (shared > best) {
+        host = part;
+        best = shared;
+      }
+    }
+    eyePlanes = _planes(eyes, host);
+  }
+
+  late final Rect bounds;
+  late final List<EyePlane> eyePlanes;
+  final depthSlices = <VolumeSlice>[];
+  final horizontalSlices = <VolumeSlice>[];
+
+  static List<EyePlane> _planes(AvatarEyes eyes, _VolumePart? host) => [
+        for (final side in [-1, 1])
+          _plane(Offset(eyes.x + side * eyes.spacing / 2, eyes.y), host),
+      ];
+
+  static EyePlane _plane(Offset center, _VolumePart? part) {
+    if (part == null) return (center: center, height: 0, slope: Offset.zero);
+    const dx = Offset(.75, 0);
+    const dy = Offset(0, .75);
+    return (
+      center: center,
+      height: part.surfaceAt(center),
+      slope: Offset(
+        (part.surfaceAt(center + dx) - part.surfaceAt(center - dx)) / 1.5,
+        (part.surfaceAt(center + dy) - part.surfaceAt(center - dy)) / 1.5,
+      )
+    );
+  }
+}
+
+class _Contour {
+  _Contour(PathMetric metric)
+      : path = (metric.extractPath(0, metric.length)..close()),
+        points = [
+          for (var i = 0, count = (metric.length / .7).ceil().clamp(3, 1400);
+              i < count;
+              i++)
+            metric.getTangentForOffset(metric.length * i / count)!.position,
+        ] {
+    bounds = Rect.fromLTRB(
+      points.map((p) => p.dx).reduce(math.min),
+      points.map((p) => p.dy).reduce(math.min),
+      points.map((p) => p.dx).reduce(math.max),
+      points.map((p) => p.dy).reduce(math.max),
+    );
+  }
+
+  final Path path;
+  final List<Offset> points;
+  late final Rect bounds;
+}
+
+double? _horizontalAxis(Path path, List<_Contour> solids, Rect bounds) {
+  if (solids.length < 2 || bounds.width < 1.1 * bounds.height) return null;
+  final axis = bounds.center.dy;
+  if (solids.any((solid) => (solid.bounds.center.dy - axis).abs() > 1.5))
+    return null;
+  var filled = 0;
+  var off = 0;
+  for (var y = bounds.top + .5; y < axis; y++) {
+    for (var x = bounds.left + .5; x < bounds.right; x++) {
+      final a = path.contains(Offset(x, y));
+      final b = path.contains(Offset(x, 2 * axis - y));
+      if (a || b) filled++;
+      if (a != b) off++;
+    }
+  }
+  return filled > 0 && off / filled < .02 ? axis : null;
+}
+
+class _Profile {
+  _Profile(this.axis, this.horizontal, this.start, this.radii);
+
+  static const _step = .2;
+  final double axis, start;
+  final bool horizontal;
+  final List<double> radii;
+  double get maxRadius => radii.reduce(math.max);
+
+  static _Profile? from(_Contour contour, double axis,
+      {required bool horizontal}) {
+    final bounds = contour.bounds;
+    final start = horizontal ? bounds.left : bounds.top;
+    final end = horizontal ? bounds.right : bounds.bottom;
+    if (end <= start) return null;
+    final radii = <double>[];
+    var maxOffset = 0.0;
+    for (var i = 0, count = math.max(2, ((end - start) / _step).ceil() + 1);
+        i < count;
+        i++) {
+      final pos = (start + i * _step)
+          .clamp(start + .01, math.max(start + .01, end - .01));
+      final crossings = <double>[];
+      final points = contour.points;
+      for (var j = 0; j < points.length; j++) {
+        final a = points[j];
+        final b = points[(j + 1) % points.length];
+        final s0 = horizontal ? a.dx : a.dy;
+        final s1 = horizontal ? b.dx : b.dy;
+        if ((s0 <= pos) == (s1 <= pos)) continue;
+        final v0 = horizontal ? a.dy : a.dx;
+        final v1 = horizontal ? b.dy : b.dx;
+        crossings.add(v0 + (v1 - v0) * (pos - s0) / (s1 - s0));
+      }
+      if (crossings.isEmpty) {
+        radii.add(0);
+        continue;
+      }
+      if (crossings.length != 2) return null;
+      radii.add((crossings[1] - crossings[0]).abs() / 2);
+      maxOffset =
+          math.max(maxOffset, ((crossings[0] + crossings[1]) / 2 - axis).abs());
+    }
+    final result = _Profile(axis, horizontal, start, radii);
+    return result.maxRadius > 0 &&
+            maxOffset <= math.max(.8, .08 * result.maxRadius)
+        ? result
+        : null;
+  }
+
+  double height(Offset point, double scale) {
+    final s = horizontal ? point.dx : point.dy;
+    final sideways = (horizontal ? point.dy : point.dx) - axis;
+    final t = ((s - start) / _step).clamp(0.0, radii.length - 1.0);
+    final k = math.min(radii.length - 2, t.floor());
+    final r = radii[k] + (radii[k + 1] - radii[k]) * (t - k);
+    return scale * math.sqrt(math.max(0.0, r * r - sideways * sideways));
+  }
+}
+
+class _VolumePart {
+  _VolumePart(_Contour solid, List<_Contour> holes, this.profile, this.scale)
+      : bounds = solid.bounds,
+        outline = Path()..addPath(solid.path, Offset.zero),
+        segments = [
+          for (final contour in [solid, ...holes])
+            for (var i = 0; i < contour.points.length; i++)
+              _Edge(contour.points[i],
+                  contour.points[(i + 1) % contour.points.length]),
+        ] {
+    for (final hole in holes) {
+      outline.addPath(hole.path, Offset.zero);
+    }
+    step = math.max(.25, math.min(.45, bounds.shortestSide / 24));
+    origin = bounds.topLeft - Offset(step, step);
+    columns = (bounds.width / step).ceil() + 3;
+    rows = (bounds.height / step).ceil() + 3;
+    final distances = Float64List(rows * columns);
+    heights = Float64List(distances.length);
+    final turned = profile;
+    var maxDistance = 0.0;
+    for (var row = 0; row < rows; row++) {
+      for (var col = 0; col < columns; col++) {
+        final point = origin + Offset(col * step, row * step);
+        final inside = outline.contains(point);
+        final index = row * columns + col;
+        if (turned != null) {
+          heights[index] = inside ? turned.height(point, scale) : -.001;
+        } else {
+          final distance = _distance(point);
+          distances[index] = inside ? distance : -distance;
+          if (inside) maxDistance = math.max(maxDistance, distance);
+        }
+      }
+    }
+
+    if (turned != null) {
+      halfDepth = turned.maxRadius * scale;
+      filletWidth = filletDepth = 0;
+    } else {
+      final thickness = 2 * maxDistance;
+      final raw = .8 *
+          math.max(
+              thickness, math.min(.4 * bounds.longestSide, 2.4 * thickness));
+      halfDepth = raw.clamp(3.0, 30.0) * scale / 2;
+      filletWidth = math.min(maxDistance, halfDepth) * .9;
+      filletDepth = halfDepth * .85;
+      for (var i = 0; i < heights.length; i++) {
+        final distance = distances[i];
+        heights[i] = distance >= 0
+            ? _inflatedHeight(distance)
+            : -math.max(.001, -distance);
+      }
+    }
+    signedDistances = turned == null ? distances : null;
+  }
+
+  final Rect bounds;
+  final Path outline;
+  final _Profile? profile;
+  final double scale;
+  final List<_Edge> segments;
+  late final double halfDepth, filletWidth, filletDepth, step;
+  late final Offset origin;
+  late final int columns, rows;
+  late final Float64List heights;
+  late final Float64List? signedDistances;
+
+  double _distance(Offset p) {
+    var nearest = double.infinity;
+    for (final edge in segments) {
+      nearest = math.min(nearest, edge.distanceSquared(p));
+    }
+    return math.sqrt(nearest);
+  }
+
+  double _inflatedHeight(double distance) {
+    if (filletWidth <= 0 || distance >= filletWidth) return halfDepth;
+    final k = 1 - distance / filletWidth;
+    return halfDepth -
+        filletDepth +
+        math.sqrt(math.max(0, 1 - k * k)) * filletDepth;
+  }
+
+  double surfaceAt(Offset point) {
+    if (!outline.contains(point)) return 0;
+    return profile?.height(point, scale) ?? _inflatedHeight(_distance(point));
+  }
+
+  Iterable<VolumeSlice> depthSlices() sync* {
+    const axis = VolumeAxis.depth;
+    yield (axis: axis, at: 0, outline: outline);
+    if (halfDepth <= .05) return;
+    final wall = halfDepth - filletDepth;
+    final distances = signedDistances;
+    final steps = distances != null
+        ? (filletDepth / .8).round().clamp(4, 14)
+        : (halfDepth / 1.1).round().clamp(5, 18);
+    final levels = <double>[0, if (distances != null) wall];
+    for (var i = 1; i < steps; i++) {
+      levels.add((distances != null ? wall : 0) +
+          (distances != null ? filletDepth : halfDepth) *
+              math.sin(i * math.pi / (2 * steps)));
+    }
+    if (distances != null) {
+      // Closely spaced slices keep thin appendages continuous when tilted.
+      final fine = <double>[];
+      for (var i = 1; i < levels.length; i++) {
+        final lo = levels[i - 1];
+        final hi = levels[i];
+        final pieces = ((hi - lo) / .6).ceil();
+        for (var j = 1; j < pieces; j++) {
+          fine.add(lo + (hi - lo) * j / pieces);
+        }
+      }
+      levels.addAll(fine);
+    }
+
+    for (final level in levels.skip(1)) {
+      if (level < .02) continue;
+      final inset = level <= wall
+          ? 0.0
+          : filletWidth *
+              (1 -
+                  math.sqrt(math.max(
+                      0, 1 - math.pow((level - wall) / filletDepth, 2))));
+      final path = distances == null
+          ? _contour(heights, level)
+          : inset <= .0001
+              ? outline
+              : _contour(distances, inset);
+      yield (axis: axis, at: -level, outline: path);
+      yield (axis: axis, at: level, outline: path);
+    }
+  }
+
+  Iterable<VolumeSlice> horizontalSlices() sync* {
+    final stride =
+        math.max(1, (math.max(1.1, bounds.width / 40) / step).round());
+    final before = (stride - 1) ~/ 2;
+    for (var col = 1; col < columns - 1; col += stride) {
+      final path = Path();
+      final run = <Offset>[];
+      for (var row = 0; row < rows; row++) {
+        var height = 0.0;
+        for (var i = math.max(0, col - before);
+            i < math.min(columns, col - before + stride);
+            i++) {
+          height = math.max(height, heights[row * columns + i]);
+        }
+        final y = origin.dy + row * step;
+        if (height > .001) {
+          run.add(Offset(height, y));
+        } else if (run.isNotEmpty) {
+          if (run.length > 1) {
+            path.addPolygon([
+              ...run,
+              for (final p in run.reversed) Offset(-p.dx, p.dy),
+            ], true);
+          }
+          run.clear();
+        }
+      }
+      yield (
+        axis: VolumeAxis.horizontal,
+        at: origin.dx + col * step,
+        outline: path
+      );
+    }
+  }
+
+  /// Trace a level set on the sampled grid. An edge keeps the same integer ID
+  /// in both neighboring cells so paths join without floating-point lookups.
+  Path _contour(Float64List values, double level) {
+    final neighbors = <int, List<int>>{};
+    final points = <int, Offset>{};
+    void connect(int a, int b) {
+      (neighbors[a] ??= []).add(b);
+      (neighbors[b] ??= []).add(a);
+    }
+
+    for (var row = 0; row < rows - 1; row++) {
+      for (var col = 0; col < columns - 1; col++) {
+        final i = row * columns + col;
+        final a = values[i] - level;
+        final b = values[i + 1] - level;
+        final c = values[i + columns + 1] - level;
+        final d = values[i + columns] - level;
+        final mask = (a >= 0 ? 1 : 0) |
+            (b >= 0 ? 2 : 0) |
+            (c >= 0 ? 4 : 0) |
+            (d >= 0 ? 8 : 0);
+        if (mask == 0 || mask == 15) continue;
+        final corner = origin + Offset(col * step, row * step);
+        final hits = <int>[];
+        void hit(double p, double q, int id, double x, double y, bool across) {
+          if ((p >= 0) == (q >= 0)) return;
+          hits.add(id);
+          if (points.containsKey(id)) return;
+          final fraction = p / (p - q);
+          points[id] = corner +
+              Offset((x + (across ? fraction : 0)) * step,
+                  (y + (across ? 0 : fraction)) * step);
+        }
+
+        hit(a, b, 2 * i, 0, 0, true);
+        hit(b, c, 2 * (i + 1) + 1, 1, 0, false);
+        hit(d, c, 2 * (i + columns), 0, 1, true);
+        hit(a, d, 2 * i + 1, 0, 0, false);
+        if (hits.length == 2) {
+          connect(hits[0], hits[1]);
+        } else if ((a + b + c + d >= 0) == (mask == 5)) {
+          connect(hits[0], hits[1]);
+          connect(hits[2], hits[3]);
+        } else {
+          connect(hits[0], hits[3]);
+          connect(hits[1], hits[2]);
+        }
+      }
+    }
+
+    final path = Path()..fillType = PathFillType.evenOdd;
+    final visited = <int>{};
+    for (final start in neighbors.keys) {
+      if (visited.contains(start)) continue;
+      final loop = <Offset>[];
+      var current = start;
+      int? previous;
+      while (visited.add(current)) {
+        loop.add(points[current]!);
+        final options = neighbors[current]!;
+        if (options.length != 2) break;
+        final next = options[0] == previous ? options[1] : options[0];
+        previous = current;
+        current = next;
+      }
+      if (current == start && loop.length >= 3) path.addPolygon(loop, true);
+    }
+    return path;
+  }
+}
+
+class _Edge {
+  _Edge(this.start, Offset end) : delta = end - start;
+  final Offset start, delta;
+  late final double _length = delta.distanceSquared;
+
+  double distanceSquared(Offset p) {
+    final d = p - start;
+    if (_length == 0) return d.distanceSquared;
+    final t = ((d.dx * delta.dx + d.dy * delta.dy) / _length).clamp(0.0, 1.0);
+    return (d - delta * t).distanceSquared;
+  }
+}
