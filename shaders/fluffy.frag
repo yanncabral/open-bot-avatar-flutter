@@ -257,7 +257,7 @@ vec3 roundedNormal(vec3 p, vec3 n) {
 }
 
 vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local, vec2 outward,
-          bool fiberOnly, vec2 fiberLightData) {
+          bool fiberOnly, vec2 fiberLightData, float pocketDepth) {
   vec3 normal = view * roundedNormal(p, n);
   float diffuse = dot(normal, normalize(vec3(-.52, -.83, .62)));
   float wrap = clamp((diffuse + .65) / 1.65, 0., 1.);
@@ -273,8 +273,10 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   float grazing = 1. - smoothstep(.09, .83, abs(normal.z));
   float backlit = smoothstep(-.20, .79, dot(normal.xy, vec2(.66, -.75)));
   float upper = dot(outward, normalize(vec2(.96, -.28)));
-  float crease = 1. - smoothstep(-.12, 1.65 + 1.30 * upper, socket);
-  float contact = 1. - smoothstep(-.04, .38, socket);
+  float buried = smoothstep(-.12, .82, pocketDepth);
+  float crease = (1. - smoothstep(-.12, 1.65 + 1.30 * upper, socket))
+    * mix(.24, 1., buried);
+  float contact = (1. - smoothstep(-.04, .38, socket)) * mix(.35, 1., buried);
   float lip = smoothstep(.03,.49,socket) * (1. - smoothstep(1.10,3.65,socket));
   float gathered = clamp(.22 - .52 * outward.x + 1.14 * outward.y, 0., 1.22);
   float fiberLight = (sheen + .46 * grazing * backlit * rimExposure) * (1. - crease)
@@ -344,6 +346,7 @@ void main() {
       }
       n = calcNormal(foot);
     }
+    vec3 unseated = foot;
     vec2 outward;
     float socket = socketDistance(foot, n, local, outward);
     if (layer <= 0. && socket < 3.6) {
@@ -374,8 +377,10 @@ void main() {
       alpha = pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
     }
     if (alpha < .001) continue;
+    float seat = min(1.55, max(0., unseated.z) * .40);
+    float pocketDepth = dot(unseated - p, n) / max(.01, seat);
     vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local, outward,
-                      fiberOnly, fibers.zw / max(.001, fibers.x));
+                      fiberOnly, fibers.zw / max(.001, fibers.x), pocketDepth);
     acc += (1. - acc.a) * vec4(shade * alpha, alpha);
   }
   result = acc * tintAlpha;
