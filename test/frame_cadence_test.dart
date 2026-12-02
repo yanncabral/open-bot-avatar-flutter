@@ -49,13 +49,15 @@ void main() {
           draws++;
           return context.base;
         });
+    final controller = AvatarController(state: state);
+    addTearDown(controller.dispose);
     Widget widget(bool enabled) => Directionality(
           textDirection: TextDirection.ltr,
           child: TickerMode(
               enabled: enabled,
               child: OpenBotAvatar(
                 definition: definition,
-                state: state,
+                controller: controller,
                 size: 200,
               )),
         );
@@ -66,6 +68,9 @@ void main() {
     final before = last;
     await tester.pump(const Duration(seconds: 2));
     expect(draws, paused);
+    controller.mood = AvatarMood.happy;
+    expect(draws, greaterThan(paused));
+    expect(last, before);
     await tester.pumpWidget(widget(true));
     await tester.pump(const Duration(milliseconds: 16));
     expect(last, greaterThanOrEqualTo(before + 2));

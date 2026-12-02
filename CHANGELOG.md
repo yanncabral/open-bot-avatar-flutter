@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Defer live fluffy raster requests while the widget ticker is muted.
 - Match the reference half-unit depth steps across widgets and exports.
 - Export flat CSS 3D scene markup and the corresponding per-frame animation data with upstream CSS precision.
 - Honor explicitly sampled blends under reduced motion and preserve ribbon placement when a custom pose hides them.

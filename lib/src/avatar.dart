@@ -286,7 +286,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   // The cooperative web rasterizer waits for a reusable pose.
   bool get _canRenderCoat {
     if (_still) return true;
-    if (kIsWeb && _liveCoatRunning) return false;
+    if (_ticker.muted || (kIsWeb && _liveCoatRunning)) return false;
     final age = _time - _coatChangedAt;
     return age >= .15 ||
         (!_liveCoatRunning &&
