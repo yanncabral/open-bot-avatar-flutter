@@ -46,25 +46,12 @@ void main() {
         try {
           final data = (await image.toByteData(
               format: ImageByteFormat.rawStraightRgba))!;
-          final actual =
-              data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-          var sharedAlpha = 0;
-          var unionAlpha = 0;
-          var weightedError = 0;
-          for (var i = 0; i < stride; i += 4) {
-            final expectedAlpha = reference[offset + i + 3];
-            final actualAlpha = actual[i + 3];
-            final shared = math.min(expectedAlpha, actualAlpha);
-            sharedAlpha += shared;
-            unionAlpha += math.max(expectedAlpha, actualAlpha);
-            for (var channel = 0; channel < 3; channel++) {
-              weightedError += shared *
-                  (reference[offset + i + channel] - actual[i + channel]).abs();
-            }
-          }
-          final label = '${state.name} / ${material.name}';
-          expect(sharedAlpha / unionAlpha, greaterThan(.99), reason: label);
-          expect(weightedError / (3 * sharedAlpha), lessThan(1), reason: label);
+          final expected =
+              Uint8List.sublistView(reference, offset, offset + stride);
+          _expectRasterNear(data, expected,
+              minAlphaOverlap: .99,
+              maxColorError: 1,
+              label: '${state.name} / ${material.name}');
         } finally {
           image.dispose();
         }
@@ -82,13 +69,23 @@ void main() {
       size: 192,
     );
     addTearDown(image.dispose);
+    // Captured from upstream e10afe4 using liveFrame and paintCanvas at DPR 1.
+    final reference = gzip.decode(
+        File('test/fixtures/reference_barbell_glass_192.rgba.gz')
+            .readAsBytesSync());
+    final straight =
+        (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+    _expectRasterNear(straight, reference,
+        minAlphaOverlap: .998, maxColorError: .35, label: 'barbell / glass');
+
     final rgba = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
 
     // Premultiplied RGBA at upstream e10afe4, 192 px and DPR 1.
-    const reference = [54, 41, 30, 158];
+    const referencePixel = [54, 41, 30, 158];
     const pixel = 4 * (69 * 192 + 116);
-    for (var channel = 0; channel < reference.length; channel++) {
-      expect(rgba.getUint8(pixel + channel), closeTo(reference[channel], 3),
+    for (var channel = 0; channel < referencePixel.length; channel++) {
+      expect(
+          rgba.getUint8(pixel + channel), closeTo(referencePixel[channel], 3),
           reason: 'channel $channel');
     }
   });
@@ -119,4 +116,30 @@ void main() {
       expect(rgba.getUint8(pixel + channel), closeTo(reference[channel], 44));
     }
   });
+}
+
+// Both inputs use straight RGBA. Weight color error only where both renders
+// have coverage so invisible pixels cannot dominate the comparison.
+void _expectRasterNear(ByteData actual, List<int> expected,
+    {required double minAlphaOverlap,
+    required double maxColorError,
+    required String label}) {
+  expect(actual.lengthInBytes, expected.length, reason: label);
+  var sharedAlpha = 0;
+  var unionAlpha = 0;
+  var weightedError = 0;
+  for (var i = 0; i < expected.length; i += 4) {
+    final expectedAlpha = expected[i + 3];
+    final actualAlpha = actual.getUint8(i + 3);
+    final shared = math.min(expectedAlpha, actualAlpha);
+    sharedAlpha += shared;
+    unionAlpha += math.max(expectedAlpha, actualAlpha);
+    for (var channel = 0; channel < 3; channel++) {
+      weightedError +=
+          shared * (expected[i + channel] - actual.getUint8(i + channel)).abs();
+    }
+  }
+  expect(sharedAlpha / unionAlpha, greaterThan(minAlphaOverlap), reason: label);
+  expect(weightedError / (3 * sharedAlpha), lessThan(maxColorError),
+      reason: label);
 }
