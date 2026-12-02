@@ -139,7 +139,13 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   // estimated footprint, including the corners.
   for (int i = 0; i < 9; i++) {
     vec2 id = cell + vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.);
-    if (activeFraction < 1. && hash(vec3(id, surface + 47.)) >= activeFraction) continue;
+    // Fade roots near the density threshold without moving their centers.
+    float activation = 1.;
+    if (activeFraction < 1.) {
+      float seed = hash(vec3(id, surface + 47.));
+      activation = smoothstep(seed - .04, min(1., seed + .04), activeFraction);
+      if (activation <= 0.) continue;
+    }
     float variation = hash(vec3(id, surface));
     if (socket < .10 - .08 * variation) continue;
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
@@ -170,7 +176,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     float foreshortening = length(screenDelta) / max(.001, crossDistance);
     float aa = min(.19, rasterFootprint() * .28 / max(.5, foreshortening));
     float strand = 1. - smoothstep(max(0., width - aa), width + aa, crossDistance);
-    strand *= 1. - smoothstep(.89, 1., progress);
+    strand *= activation * (1. - smoothstep(.89, 1., progress));
     float contribution = (1. - coverage) * strand;
     coverage += contribution;
     float edge = min(1., crossDistance / width);
