@@ -66,6 +66,12 @@ float mapSDF(vec3 p) {
   float outDist = length(outVec);
 
   vec3 texel = (cl - boxMin) / boxSpan * (atlas.xyz - 1.);
+#ifdef GLASS_FIELD_24_BIT
+  // Match the texel-center mapping and subtexel weights of the reference's
+  // filtered 3D texture when sampling the packed 2D atlas.
+  texel = (texel + .5) / atlas.xyz * atlas.xyz - .5;
+  texel = clamp(floor(texel * 256. + .5) / 256., vec3(0.), atlas.xyz - 1.);
+#endif
   float z = floor(texel.z);
   float sdInsidePos = mix(readPlane(texel.xy, z),
                           readPlane(texel.xy, min(z + 1., atlas.z - 1.)), fract(texel.z));

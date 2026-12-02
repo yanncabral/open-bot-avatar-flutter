@@ -72,6 +72,27 @@ void main() {
       }
     }
   });
+  test('glass matches the barbell refraction at a grazing ray', () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('barbell')!,
+      material: AvatarMaterial.glass,
+      view: (yaw: 0, pitch: 0),
+      time: 1.25,
+      stateAge: 1.25,
+      size: 192,
+    );
+    addTearDown(image.dispose);
+    final rgba = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+
+    // Premultiplied RGBA at upstream e10afe4, 192 px and DPR 1.
+    const reference = [54, 41, 30, 158];
+    const pixel = 4 * (69 * 192 + 116);
+    for (var channel = 0; channel < reference.length; channel++) {
+      expect(rgba.getUint8(pixel + channel), closeTo(reference[channel], 3),
+          reason: 'channel $channel');
+    }
+  });
+
   test('fluffy eye lip stays close to the reference at 192 px', () async {
     final mug = getAvatarExample('mug')!;
     const view = (yaw: 0.0, pitch: 0.0);

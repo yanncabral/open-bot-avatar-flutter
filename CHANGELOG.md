@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference glass texture interpolation more closely at grazing angles.
 - Reuse fluffy capsule meshes across marks of the same aspect and detail.
 - Report the offending edges, dimensions, and fill area of invalid silhouettes.
 - Share the reference fluffy detail thresholds across native and web rendering.
