@@ -24,6 +24,7 @@ Path parseAvatarPath(String data,
     List<List<Offset>>? polygons,
     StringBuffer? canonical,
     bool preserveCanonicalPrecision = false,
+    bool splitContinuations = false,
     List<Path>? reversedContours}) {
   if (data.length > 6000) {
     throw const FormatException(
@@ -58,6 +59,7 @@ Path parseAvatarPath(String data,
   var start = Offset.zero;
   Offset? cubicControl, quadraticControl;
   var open = false;
+  var continuation = false;
   List<Offset>? polygon;
   var subpaths = 0, segments = 0;
   final reverse = <void Function(Path)>[];
@@ -70,7 +72,8 @@ Path parseAvatarPath(String data,
 
   void closeContour() {
     path.close();
-    canonical?.write('Z');
+    if (open || splitContinuations) canonical?.write('Z');
+    continuation = false;
     if (reversedContours == null) return;
     final reversed = Path()..moveTo(current.dx, current.dy);
     for (final draw in reverse.reversed) {
@@ -135,13 +138,19 @@ Path parseAvatarPath(String data,
     }
 
     countSegment();
+    if (!open && !continuation && upper != 'M') {
+      // Explicit commands after Z continue from the previous start point.
+      // The reference polygon begins at the first new sampled point.
+      path.moveTo(current.dx, current.dy);
+      if (splitContinuations) canonical?.write('M${coordinates(current)}');
+      if (polygons != null) polygons.add(polygon = []);
+      continuation = true;
+    }
     Offset? nextCubic, nextQuadratic;
     switch (upper) {
       case 'M':
-        if (open) {
-          countSegment();
-          closeContour();
-        }
+        if (open) countSegment();
+        if (open || continuation) closeContour();
         if (++subpaths > 16) {
           throw const FormatException(
               'An avatar path can have at most 16 contours.');
@@ -252,9 +261,7 @@ Path parseAvatarPath(String data,
     cubicControl = nextCubic;
     quadraticControl = nextQuadratic;
   }
-  if (open) {
-    closeContour();
-  }
+  if (open || continuation) closeContour();
   return path;
 }
 

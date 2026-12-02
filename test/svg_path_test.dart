@@ -30,6 +30,24 @@ void main() {
     }
   });
 
+  test('explicit draws after close start a separate sampled contour', () {
+    final polygons = <List<Offset>>[];
+    final reversed = <Path>[];
+    final canonical = StringBuffer();
+    final path = parseAvatarPath('M20 20H50V50H20Z L70 40 L80 70 L60 70',
+        polygons: polygons, canonical: canonical, reversedContours: reversed);
+    expect(canonical.toString(), 'M20 20L50 20L50 50L20 50ZL70 40L80 70L60 70');
+    expect(polygons.map((poly) => poly.length), [4, 3]);
+    expect(polygons.last, [
+      const Offset(70, 40),
+      const Offset(80, 70),
+      const Offset(60, 70),
+    ]);
+    expect(path.computeMetrics(), hasLength(2));
+    expect(reversed, hasLength(2));
+    expect(path.contains(const Offset(68, 62)), isTrue);
+  });
+
   test('optional JSON normalization follows the reference path syntax', () {
     final input = {
       'version': 1,
