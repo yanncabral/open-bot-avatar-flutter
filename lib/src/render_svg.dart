@@ -415,5 +415,8 @@ String _svgNumber(double value) {
   return value.toStringAsFixed(5).replaceFirst(RegExp(r'\.?0+$'), '');
 }
 
-String _svgColor(Color color) =>
-    '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+String _svgColor(Color color) {
+  String hex(double channel) =>
+      ((channel * 255).round() & 255).toRadixString(16).padLeft(2, '0');
+  return '#${hex(color.r)}${hex(color.g)}${hex(color.b)}';
+}
