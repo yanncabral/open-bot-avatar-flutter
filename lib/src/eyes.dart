@@ -15,7 +15,7 @@ double eyeOpening(double width, double height, double blink, double squint) =>
 Path eyeShape(double w, double h, double open, double arc, double slit,
     {StringBuffer? svg,
     Offset svgOrigin = Offset.zero,
-    Offset? socketOrigin,
+    Offset? roundedOrigin,
     String Function(double)? svgCoordinate}) {
   String coordinates(Offset point) {
     final p = point + svgOrigin;
@@ -33,10 +33,9 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
     return Path()..addRRect(rect);
   }
 
-  // Material sockets use the geometry of the serialized reference path
-  // before the gaze translation is applied.
-  Offset socketPoint(Offset point) {
-    final origin = socketOrigin;
+  // Match the precision of the reference path in its own coordinates.
+  Offset roundedPoint(Offset point) {
+    final origin = roundedOrigin;
     if (origin == null) return point;
     final absolute = point + origin;
     return Offset(
@@ -46,14 +45,14 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
 
   final outline = eyeContour(w, h, open, arc, slit);
   final start = (outline.last + outline.first) / 2;
-  final first = socketPoint(start);
+  final first = roundedPoint(start);
   final result = Path()..moveTo(first.dx, first.dy);
   svg?.write('M${coordinates(start)}');
   for (var i = 0; i < outline.length; i++) {
     final p = outline[i];
     final mid = (p + outline[(i + 1) % outline.length]) / 2;
-    final control = socketPoint(p);
-    final end = socketPoint(mid);
+    final control = roundedPoint(p);
+    final end = roundedPoint(mid);
     result.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
     svg?.write('Q${coordinates(p)} ${coordinates(mid)}');
   }

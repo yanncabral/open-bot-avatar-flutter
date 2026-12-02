@@ -438,8 +438,12 @@ void main() {
   });
 
   test('SVG keeps curved eye outlines at rest and during morphs', () {
-    for (final arc in [0.0, .4]) {
-      final pose = AvatarPose(yaw: 0, pitch: 0, arc: arc);
+    for (final (arc, gaze) in [
+      (0.0, Offset.zero),
+      (.4, Offset.zero),
+      (.4, const Offset(.35, -.27)),
+    ]) {
+      final pose = AvatarPose(yaw: 0, pitch: 0, arc: arc, gaze: gaze);
       final svg = renderAvatarSvg(definition: definition, pose: pose);
       final ink = RegExp(r'<use href="#([^"]+)" fill="#151515"')
           .allMatches(svg)
@@ -458,17 +462,16 @@ void main() {
       for (final (index, id) in ink.indexed) {
         final source = paths[id]!;
         expect(source, contains(arc == 0 ? 'A' : 'Q'));
-        if (arc == .4 && index == 0) {
+        if (arc == .4 && gaze == Offset.zero && index == 0) {
           // Coordinates from the original Mug's eyePath at this blend.
           expect(source, startsWith('M33.47 41.61Q34 41.52 34.53 41.61'));
         }
-        final tolerance = arc == 0 ? .001 : .0051;
         final bounds = parseAvatarPath(source, centered: true).getBounds();
         final reference = captured[index].path.getBounds();
-        expect(bounds.topLeft.dx, closeTo(reference.left, tolerance));
-        expect(bounds.topLeft.dy, closeTo(reference.top, tolerance));
-        expect(bounds.bottomRight.dx, closeTo(reference.right, tolerance));
-        expect(bounds.bottomRight.dy, closeTo(reference.bottom, tolerance));
+        expect(bounds.topLeft.dx, closeTo(reference.left, .001));
+        expect(bounds.topLeft.dy, closeTo(reference.top, .001));
+        expect(bounds.bottomRight.dx, closeTo(reference.right, .001));
+        expect(bounds.bottomRight.dy, closeTo(reference.bottom, .001));
       }
     }
   });

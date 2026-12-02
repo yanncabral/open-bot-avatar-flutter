@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match live flat eye morph geometry to the reference coordinate precision.
 - Sample the reference rounded stroke for happy eye sockets in glass and fluffy.
 - Draw fully happy eyes as rounded quadratic strokes in flat rendering, vector captures, and standalone SVG.
 

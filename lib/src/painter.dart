@@ -236,7 +236,7 @@ class AvatarGeometry {
               svg: svg,
               svgOrigin: center,
               svgCoordinate: _sceneRounded,
-              socketOrigin: materialSockets ? origin : null)
+              roundedOrigin: materialSockets ? origin : center)
           .shift(center);
       if (svg != null) svgPaths!.add(svg.toString());
       yield shape;
