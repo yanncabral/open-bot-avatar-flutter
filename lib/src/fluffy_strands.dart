@@ -87,6 +87,8 @@ class FluffyStrands {
     double scale, {
     StrandSocketSampler? socket,
     CoatVertex? shadeSection,
+    bool Function(int root, double x, double y, double z, double reach)?
+        occluded,
   }) {
     final passes = _passes(scale);
     final count = strandCount(scale);
@@ -124,6 +126,17 @@ class FluffyStrands {
       final length = (1.6 + 2.2 * lengthSeed) * loft;
       final width = (.073 + .11 * lengthSeed) * 8 / passes;
       final base = p + n * (.52 * loft + .065) - _pivot;
+      if (occluded != null) {
+        final center = basis.turn(base);
+        // Bound all four sections by the maximum normal, comb and bend
+        // displacement, plus the full ribbon half-width.
+        final reach =
+            length * (.48 + 1.155 * math.sqrt(comb.dot(comb))) + width;
+        if (occluded(i ~/ 8, center.x, center.y, center.z, reach)) {
+          out += 24;
+          continue;
+        }
+      }
       final normal =
           shadeSection == null ? null : basis.turn((shading + comb * .19).unit);
       final pileRoot = _vector(position.x, position.y, p.z);

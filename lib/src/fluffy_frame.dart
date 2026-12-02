@@ -146,9 +146,16 @@ class FluffyFrame {
       });
     }
     // Both vertices in a cross-section share the lighting attributes.
-    final hair = Float64List(geometry.strandCount(scale) * 4 * 9);
+    final strands = geometry.strandCount(scale);
+    final hair = Float64List(strands * 4 * 9);
+    final hidden = Uint8List(strands);
+    final occlusionTest = raster.occlusionTest();
     final hairMesh = geometry.project(view, scale, socket: socket,
-        shadeSection: (i, nx, ny, nz, x, y, z, lx, ly, lz) {
+        occluded: (root, x, y, z, reach) {
+      if (!occlusionTest(x, y, z, reach)) return false;
+      hidden[root] = 1;
+      return true;
+    }, shadeSection: (i, nx, ny, nz, x, y, z, lx, ly, lz) {
       final at = i * 9;
       hair[at] = nx;
       hair[at + 1] = ny;
@@ -160,7 +167,8 @@ class FluffyFrame {
       hair[at + 7] = ly;
       hair[at + 8] = lz;
     });
-    raster.addStrands(hairMesh, accepts: keepCoat(strand: true));
+    raster.addStrands(hairMesh,
+        accepts: keepCoat(strand: true), hidden: hidden);
     final strandLods = Float64List(hairMesh.length ~/ 3)
       ..fillRange(0, hairMesh.length ~/ 3, double.nan);
     final pixelsRgba = Uint8List(pixels * pixels * 4);
@@ -355,39 +363,14 @@ class FluffyFrame {
 
   static double _height(double x, double y, double z, double lx, double ly,
       double lz, double lod, bool fewerReads) {
-    double read(double offset, double scale, int level) {
-      final side = 64 >> level;
-      final mip = _mips[level];
-      final mask = side - 1;
-      final px = (x / 15 * scale + lx * offset * .019) * side - .5;
-      final py = (y / 15 * scale + ly * offset * .019) * side - .5;
-      final pz = (z / 15 * scale + lz * offset * .019) * side - .5;
-      final ix = px.floor(), iy = py.floor(), iz = pz.floor();
-      final fx = px - ix, fy = py - iy, fz = pz - iz;
-      final x0 = ix & mask, x1 = (ix + 1) & mask;
-      final y0 = (iy & mask) * side, y1 = ((iy + 1) & mask) * side;
-      final z0 = (iz & mask) * side * side;
-      final z1 = ((iz + 1) & mask) * side * side;
-      double plane(int z) {
-        final row0 = mip[z + y0 + x0] * (1 - fx) + mip[z + y0 + x1] * fx;
-        final row1 = mip[z + y1 + x0] * (1 - fx) + mip[z + y1 + x1] * fx;
-        return row0 * (1 - fy) + row1 * fy;
-      }
-
-      return (plane(z0) * (1 - fz) + plane(z1) * fz) / 255;
-    }
-
-    final pileLevel = lod.clamp(0.0, 6.0);
-    final tuftLevel = (lod + _tuftLodOffset).clamp(0.0, 6.0);
-    double blend(double offset, double scale, double level) {
-      final low = level.floor();
-      final fraction = level - low;
-      final a = read(offset, scale, low);
-      if (fraction == 0) return a;
-      return a + fraction * (read(offset, scale, low + 1) - a);
-    }
-
-    double roots(double offset) => blend(offset, 1, pileLevel);
+    final px = x / 15, py = y / 15, pz = z / 15;
+    final dx = lx * .019, dy = ly * .019, dz = lz * .019;
+    final pile = lod.clamp(0.0, 6.0);
+    final low = pile.floor(), ratio = pile - low;
+    final tuft = (lod + _tuftLodOffset).clamp(0.0, 6.0);
+    final tuftLow = tuft.floor();
+    double roots(double offset) => _blendMips(
+        px + dx * offset, py + dy * offset, pz + dz * offset, low, ratio);
 
     var locks = 4 * roots(0);
     if (fewerReads) {
@@ -399,7 +382,35 @@ class FluffyFrame {
     }
     return (.5 +
             1.65 * (locks / 16 - .5) +
-            .16 * (blend(0, .42, tuftLevel) - .5))
+            .16 *
+                (_blendMips(
+                        px * .42, py * .42, pz * .42, tuftLow, tuft - tuftLow) -
+                    .5))
         .clamp(0.0, 1.0);
+  }
+
+  static double _blendMips(
+      double x, double y, double z, int level, double mix) {
+    final a = _volumeRead(x, y, z, level);
+    return mix == 0 ? a : a + mix * (_volumeRead(x, y, z, level + 1) - a);
+  }
+
+  static double _volumeRead(double x, double y, double z, int level) {
+    final side = 64 >> level;
+    final mip = _mips[level];
+    final mask = side - 1;
+    final px = x * side - .5, py = y * side - .5, pz = z * side - .5;
+    final ix = px.floor(), iy = py.floor(), iz = pz.floor();
+    final fx = px - ix, fy = py - iy, fz = pz - iz;
+    final x0 = ix & mask, x1 = (ix + 1) & mask;
+    final y0 = (iy & mask) * side, y1 = ((iy + 1) & mask) * side;
+    final z0 = (iz & mask) * side * side, z1 = ((iz + 1) & mask) * side * side;
+    final a = mip[z0 + y0 + x0] * (1 - fx) + mip[z0 + y0 + x1] * fx;
+    final b = mip[z0 + y1 + x0] * (1 - fx) + mip[z0 + y1 + x1] * fx;
+    final c = mip[z1 + y0 + x0] * (1 - fx) + mip[z1 + y0 + x1] * fx;
+    final d = mip[z1 + y1 + x0] * (1 - fx) + mip[z1 + y1 + x1] * fx;
+    final lower = a * (1 - fy) + b * fy;
+    final upper = c * (1 - fy) + d * fy;
+    return (lower * (1 - fz) + upper * fz) / 255;
   }
 }

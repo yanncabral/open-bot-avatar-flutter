@@ -33,6 +33,39 @@ class FluffyRaster {
         (pixel ~/ size + (center ? .5 : _sampleY[sample])) * scale - radius);
   }
 
+  /// A conservative depth test against the already drawn body and shells.
+  bool Function(double x, double y, double z, double reach) occlusionTest() {
+    const tile = 4;
+    final stride = (size + tile - 1) ~/ tile;
+    final minima = Float32List(stride * stride)
+      ..fillRange(0, stride * stride, double.infinity);
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        final tileIndex = y ~/ tile * stride + x ~/ tile;
+        final sample = (y * size + x) * 4;
+        final near = math.min(math.min(depth[sample], depth[sample + 1]),
+            math.min(depth[sample + 2], depth[sample + 3]));
+        if (near < minima[tileIndex]) minima[tileIndex] = near;
+      }
+    }
+    final scale = size / (2 * radius);
+    return (x, y, z, reach) {
+      final farthest = z + reach + .001;
+      final left = math.max(0, ((x - reach + radius) * scale).floor()) ~/ tile;
+      final right =
+          math.min(size - 1, ((x + reach + radius) * scale).floor()) ~/ tile;
+      final top = math.max(0, ((y - reach + radius) * scale).floor()) ~/ tile;
+      final bottom =
+          math.min(size - 1, ((y + reach + radius) * scale).floor()) ~/ tile;
+      for (var row = top; row <= bottom; row++) {
+        for (var column = left; column <= right; column++) {
+          if (minima[row * stride + column] <= farthest) return false;
+        }
+      }
+      return true;
+    };
+  }
+
   /// Adds an outward-facing surface. Surface triangles use negative
   /// identifiers below -1, leaving the nonnegative range for strand triangles.
   void addSurface(Float32List positions, Uint32List indices,
@@ -46,8 +79,10 @@ class FluffyRaster {
 
   /// Adds projected hair ribbons, with eight XYZ vertices per ribbon.
   /// The identifier written to [triangle] is the strip vertex's index.
-  void addStrands(Float32List positions, {CoatCoverage? accepts}) {
+  void addStrands(Float32List positions,
+      {CoatCoverage? accepts, Uint8List? hidden}) {
     for (var root = 0; root < positions.length ~/ 3; root += 8) {
+      if (hidden != null && hidden[root ~/ 8] != 0) continue;
       for (var face = 0; face < 6; face++) {
         final a = root + face;
         addTriangle(positions, a, a + 1, a + 2, a, accepts: accepts);

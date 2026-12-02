@@ -281,6 +281,30 @@ void main() {
     expect(raster.depth[covered], closeTo(1 + point.dx + point.dy, .00001));
   });
 
+  test('depth tiles only reject fibers fully behind the body', () {
+    final raster = FluffyRaster(16, 8);
+    final quad = Float32List.fromList([
+      -4,
+      -4,
+      5,
+      4,
+      -4,
+      5,
+      -4,
+      4,
+      5,
+      4,
+      4,
+      5,
+    ]);
+    raster.addTriangle(quad, 0, 1, 2, 0);
+    raster.addTriangle(quad, 1, 3, 2, 1);
+    final occluded = raster.occlusionTest();
+    expect(occluded(0, 0, 0, 2), isTrue);
+    expect(occluded(0, 0, 4, 2), isFalse);
+    expect(occluded(3, 3, 0, 2), isFalse);
+  });
+
   test('the solid fluffy mesh occludes ribbons behind it at an angle', () {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
