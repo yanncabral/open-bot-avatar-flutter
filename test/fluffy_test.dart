@@ -438,6 +438,47 @@ void main() {
     expect(back, orderedEquals(image(math.pi)));
   });
 
+  test('fluffy strand coverage stays continuous at a density breakpoint',
+      () async {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final renderer = await SurfaceRenderer.load(geometry.volume(6),
+        highQuality: false, fluffy: true);
+    addTearDown(renderer.dispose);
+
+    Future<Uint8List> frame(double pixelSize) async {
+      final recorder = PictureRecorder();
+      renderer.body(Canvas(recorder),
+          eyes: const [],
+          eyeScale: 1,
+          color: const Color(0xffff6a1a),
+          ink: const Color(0),
+          pixelSize: pixelSize,
+          cy: math.cos(.6),
+          sy: math.sin(.6),
+          cp: math.cos(.2),
+          sp: math.sin(.2));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    // Cross from six to seven root passes without changing raster dimensions.
+    const boundary = 25 / 36;
+    final before = await frame(boundary + .00001);
+    final after = await frame(boundary - .00001);
+    expect(before.any((channel) => channel > 0), isTrue);
+    var difference = 0;
+    for (var i = 0; i < before.length; i++) {
+      difference += (before[i] - after[i]).abs();
+    }
+    expect(difference / before.length, lessThan(.02));
+  });
+
   test('fluffy shades the turned volume and hides eyes from behind', () async {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);

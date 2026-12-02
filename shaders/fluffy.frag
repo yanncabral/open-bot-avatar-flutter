@@ -119,7 +119,11 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   const float density = 2.3854; // sqrt(3.3 / minimumFacing)
   float projectedFraction = minimumFacing / max(minimumFacing, facing);
   float detail = min(1., 1. / (2.56 * pixelSize));
-  float rootFraction = max(2., ceil(8. * sqrt(detail))) / 8.;
+  float passes = 8. * sqrt(detail);
+  // Spread each density step over a narrow size interval to avoid a
+  // simultaneous jump in the visible roots and their ribbon widths.
+  float ramp = smoothstep(0., .12, fract(passes));
+  float rootFraction = max(2., floor(passes) + ramp) / 8.;
   // The shader samples round sections, so preserve area as roots are culled.
   float widthScale = inversesqrt(rootFraction);
   float activeFraction = rootFraction * projectedFraction;
