@@ -24,12 +24,12 @@ typedef _CoatFrame = ({
   int pixels,
   double radius,
   double density,
-  SocketFibers? fibers,
 });
 
 typedef _CoatJob = ({
   FluffyStrands geometry,
   List<FluffySocket> sockets,
+  SocketFibers? fibers,
   _CoatFrame frame,
 });
 
@@ -96,6 +96,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
   return _renderImage((
     geometry: mesh,
     sockets: sockets,
+    fibers: sockets.isEmpty ? null : await FiberTexture.socket,
     frame: (
       view: (yaw: pose.yaw, pitch: pose.pitch),
       color: color,
@@ -103,7 +104,6 @@ Future<FluffyBodyImage?> renderFluffyBody(
       pixels: pixels,
       radius: radius,
       density: density,
-      fibers: sockets.isEmpty ? null : await FiberTexture.socket,
     ),
   ), Rect.fromCircle(center: volume.bounds.center, radius: radius),
       reuseWorker: true);
@@ -159,6 +159,7 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
     _renderImage((
       geometry: mesh,
       sockets: const [],
+      fibers: null,
       frame: (
         view: (yaw: 0, pitch: 0),
         color: color,
@@ -166,7 +167,6 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
         pixels: (2 * radius * density).ceil().clamp(32, 1024),
         radius: radius,
         density: density,
-        fibers: null,
       ),
     ), bounds);
 
@@ -202,11 +202,17 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
 Uint8List _renderBand((_CoatJob, List<Uint8List>, int, int) band) {
   final (job, mips, startRow, endRow) = band;
   return _renderPixels(
-      job.geometry, job.sockets, job.frame, mips, startRow, endRow);
+      job.geometry, job.sockets, job.fibers, job.frame, mips, startRow, endRow);
 }
 
-Uint8List _renderPixels(FluffyStrands geometry, List<FluffySocket> sockets,
-    _CoatFrame frame, List<Uint8List> mips, int startRow, int endRow) {
+Uint8List _renderPixels(
+    FluffyStrands geometry,
+    List<FluffySocket> sockets,
+    SocketFibers? fibers,
+    _CoatFrame frame,
+    List<Uint8List> mips,
+    int startRow,
+    int endRow) {
   return FluffyFrame(geometry, rootMips: mips).render(
     frame.view,
     frame.color,
@@ -217,7 +223,7 @@ Uint8List _renderPixels(FluffyStrands geometry, List<FluffySocket> sockets,
     scale: frame.density,
     fineSockets: frame.density > 2.56 * .75,
     ink: frame.ink,
-    socketFibers: frame.fibers,
+    socketFibers: fibers,
     socket: sockets.isEmpty
         ? null
         : (point, z, normalZ) {
@@ -230,7 +236,13 @@ Uint8List _renderPixels(FluffyStrands geometry, List<FluffySocket> sockets,
   );
 }
 
-typedef _WorkerRequest = (int, FluffyStrands?, List<FluffySocket>?, _CoatFrame);
+typedef _WorkerRequest = (
+  int,
+  FluffyStrands?,
+  List<FluffySocket>?,
+  SocketFibers?,
+  _CoatFrame
+);
 
 /// Retains one mesh for consecutive small body frames. Larger frames still
 /// draw independent row bands so they can use several cores.
@@ -247,6 +259,7 @@ class _CoatWorker {
   Timer? _idle;
   FluffyStrands? _geometry;
   List<FluffySocket>? _sockets;
+  SocketFibers? _fibers;
   int _nextId = 0;
   bool _closed = false;
 
@@ -283,7 +296,9 @@ class _CoatWorker {
             identical(_geometry, job.geometry) ? null : job.geometry;
         try {
           final sockets = identical(_sockets, job.sockets) ? null : job.sockets;
-          port.send((id, geometry, sockets, job.frame));
+          final fibers = identical(_fibers, job.fibers) ? null : job.fibers;
+          port.send((id, geometry, sockets, fibers, job.frame));
+          _fibers = job.fibers ?? _fibers;
           _geometry = job.geometry;
           _sockets = job.sockets;
         } catch (error, trace) {
@@ -335,13 +350,15 @@ class _CoatWorker {
     responses.send(requests.sendPort);
     FluffyStrands? cached;
     List<FluffySocket> cachedSockets = const [];
+    SocketFibers? cachedFibers;
     requests.listen((message) {
-      final (id, mesh, sockets, frame) = message as _WorkerRequest;
+      final (id, mesh, sockets, fibers, frame) = message as _WorkerRequest;
       if (mesh != null) cached = mesh;
       if (sockets != null) cachedSockets = sockets;
+      if (fibers != null) cachedFibers = fibers;
       try {
-        final bytes =
-            _renderPixels(cached!, cachedSockets, frame, mips, 0, frame.pixels);
+        final bytes = _renderPixels(
+            cached!, cachedSockets, cachedFibers, frame, mips, 0, frame.pixels);
         responses.send((id, TransferableTypedData.fromList([bytes])));
       } catch (error, trace) {
         responses.send((id, error.toString(), trace.toString()));
