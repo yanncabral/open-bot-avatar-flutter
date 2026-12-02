@@ -171,7 +171,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final view = View.maybeOf(context);
     final viewId = view?.viewId;
     _devicePixelRatio = view?.devicePixelRatio ?? 1;
-    _prepareSurface();
     if (viewId != _viewId) _pointerPosition = null;
     _viewId = viewId;
     _updateMotionPreference();
@@ -194,18 +193,17 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _stopFollowingPointer();
       }
     }
-    _prepareSurface();
     _updateMotionPreference();
     _refresh();
   }
 
-  void _prepareSurface() {
+  void _prepareSurface(double logicalSize) {
     final request = widget.material != AvatarMaterial.flat && widget.depth > 0
         ? (
             geometry: _geometry,
             depth: widget.depth,
             highQuality: widget.material == AvatarMaterial.glass &&
-                widget.size * _devicePixelRatio >= 140,
+                logicalSize * _devicePixelRatio >= 140,
             fluffy: widget.material == AvatarMaterial.fluffy
           )
         : null;
@@ -216,6 +214,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _surface?.dispose();
     _surface = null;
     if (request == null) return;
+    _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
     SurfaceRenderer.load(request.geometry.volume(request.depth),
             highQuality: request.highQuality, fluffy: request.fluffy)
         .then((renderer) {
@@ -418,17 +417,23 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final result = SizedBox.square(
       dimension: widget.size,
       child: RepaintBoundary(
-        child: CustomPaint(
-          painter: AvatarPainter(
-              geometry: _geometry,
-              frame: _frame,
-              color: widget.color,
-              eyeColor: widget.eyeColor,
-              depth: widget.depth,
-              material: widget.material,
-              surface: _surface,
-              markSurfaces: _markSurfaces,
-              devicePixelRatio: _devicePixelRatio),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            _prepareSurface(constraints.biggest.shortestSide);
+            return CustomPaint(
+              painter: AvatarPainter(
+                geometry: _geometry,
+                frame: _frame,
+                color: widget.color,
+                eyeColor: widget.eyeColor,
+                depth: widget.depth,
+                material: widget.material,
+                surface: _surface,
+                markSurfaces: _markSurfaces,
+                devicePixelRatio: _devicePixelRatio,
+              ),
+            );
+          },
         ),
       ),
     );
