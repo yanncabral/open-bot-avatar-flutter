@@ -46,6 +46,7 @@ typedef _CoatJob = ({
 });
 
 final _meshes = Expando<Map<double, Future<RenderLoadResult<FluffyStrands>>>>();
+final _capsuleMeshes = <(double aspect, double cell), FluffyStrands>{};
 final _eyeSockets = Expando<(AvatarEyeShapeInputs, List<FluffySocket>)>();
 
 List<FluffySocket> _socketsFor(
@@ -172,8 +173,16 @@ Future<FluffyBodyImage> renderFluffyCapsule(
   final density = SurfaceRenderer.capsuleDensity(bounds, pixelsPerUnit);
   final extent = (math.sqrt(2 * radius * radius + halfHeight * halfHeight) + 4)
       .ceilToDouble();
-  final mesh = FluffyStrands.capsule(radius, stem,
-      FluffyMesh.capsule(radius, stem, cell: fluffyDetail(density).cell));
+  final cell = fluffyDetail(density).cell;
+  // Scaled and recolored marks share the same canonical capsule mesh.
+  final key = (aspect, cell);
+  final mesh = _capsuleMeshes.remove(key) ??
+      FluffyStrands.capsule(
+          radius, stem, FluffyMesh.capsule(radius, stem, cell: cell));
+  _capsuleMeshes[key] = mesh;
+  if (_capsuleMeshes.length > 8) {
+    _capsuleMeshes.remove(_capsuleMeshes.keys.first);
+  }
   return _renderMark(mesh, extent, density, color,
       Rect.fromCircle(center: bounds.center, radius: extent * unit),
       isObsolete: isObsolete);
