@@ -119,6 +119,60 @@ void main() {
     }
   });
 
+  test('animated ribbon gradients track the reference working and done frames',
+      () {
+    final mug = getAvatarExample('mug')!;
+    // The endpoint colors and positions come from upstream liveFrame.
+    for (final (state, time, count, first, last) in [
+      (
+        AvatarState.working,
+        2.6,
+        27,
+        (
+          const Offset(46.02787355371153, 69.09053625664961),
+          [0xffffce94, 0xffffd398, 0xffffd79c]
+        ),
+        (
+          const Offset(2.383227074139157, 40.12626996058391),
+          [0xffffd692, 0xffffd791, 0xffffd891]
+        )
+      ),
+      (
+        AvatarState.done,
+        1.1,
+        49,
+        (
+          const Offset(4.0519681348846674, 49.16751151504209),
+          [0xffffce94, 0xffffcf95, 0xffffcf95]
+        ),
+        (
+          const Offset(17.617494721981984, 98.71953179479516),
+          [0xffca2346, 0xffc82047, 0xffc61d48]
+        )
+      ),
+    ]) {
+      final frame = buildAvatarFrame(
+          definition: mug,
+          state: state,
+          time: time,
+          stateAge: time,
+          size: 96,
+          view: (yaw: .65, pitch: 0));
+      final fill = frame.commands
+          .whereType<AvatarPathCommand>()
+          .map((command) => command.gradient)
+          .whereType<AvatarLinearGradient>();
+      expect(fill, hasLength(count));
+      for (final (ribbon, expected) in [
+        (fill.first, first),
+        (fill.last, last)
+      ]) {
+        expect((ribbon.from - expected.$1).distance, lessThan(1e-4));
+        expect(ribbon.colors.map((color) => color.toARGB32()), expected.$2);
+      }
+    }
+  });
+
   test('vector frames can select the live slice detail for a display size', () {
     final mug = getAvatarExample('mug')!;
     // Upstream liveFrame at yaw offset .65 adds two eye draws to each stack.
