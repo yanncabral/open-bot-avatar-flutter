@@ -309,6 +309,7 @@ class _SvgCanvas implements Canvas {
   final _sourcePaths = <(String, PathFillType), String>{};
   AvatarAffineTransform _matrix = _identity;
   int _gradients = 0;
+  final _sceneGradients = <String>{};
 
   @override
   void save() => _saved.add((matrix: _matrix, layer: false));
@@ -419,16 +420,22 @@ class _SvgCanvas implements Canvas {
           gradient: AvatarLinearGradient._(from, to, colors)));
       return;
     }
-    final id = '@@g${_gradients++}';
-    _defs.write('<linearGradient id="$id" gradientUnits="userSpaceOnUse" '
+    final attributes = 'gradientUnits="userSpaceOnUse" '
         'x1="${_svgRibbonCoordinate(from.dx)}" y1="${_svgRibbonCoordinate(from.dy)}" '
-        'x2="${_svgRibbonCoordinate(to.dx)}" y2="${_svgRibbonCoordinate(to.dy)}">');
+        'x2="${_svgRibbonCoordinate(to.dx)}" y2="${_svgRibbonCoordinate(to.dy)}"';
+    final stops = StringBuffer();
     for (var i = 0; i < colors.length; i++) {
       final color = colors[i];
-      _defs.write('<stop offset="${_svgNumber(i / (colors.length - 1))}" '
+      stops.write('<stop offset="${_svgNumber(i / (colors.length - 1))}" '
           'stop-color="${_svgColor(color)}" stop-opacity="${_svgNumber(color.a)}"/>');
     }
-    _defs.write('</linearGradient>');
+    final key = '$attributes>$stops';
+    final id = _themeFills
+        ? 'oba-g${avatarSeed(key).toRadixString(36)}'
+        : '@@g${_gradients++}';
+    if (!_themeFills || _sceneGradients.add(id)) {
+      _defs.write('<linearGradient id="$id" $key</linearGradient>');
+    }
     _drawPath(path, 'url(#$id)', 1, pathData: pathData);
   }
 

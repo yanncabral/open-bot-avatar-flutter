@@ -98,6 +98,29 @@ void main() {
     expect(themed.front, thinking.front);
   });
 
+  test('scene ribbon gradient IDs survive changes to state marks', () {
+    final definition = getAvatarExample('mug')!;
+    String front(AvatarPose pose) =>
+        buildAvatarSceneFrame(definition: definition, pose: pose).front;
+    List<String> gradients(String fragment) =>
+        RegExp(r'<linearGradient id="([^"]+)"')
+            .allMatches(fragment)
+            .map((match) => match[1]!)
+            .toList();
+
+    final ribbons = front(AvatarPose(ribbons: 1, sweep: 4));
+    final marked =
+        front(AvatarPose(ribbons: 1, sweep: 4)..showMark(AvatarMark.dots));
+    final ids = gradients(ribbons);
+
+    expect(ids, isNotEmpty);
+    expect(marked, contains('fill="currentColor"'));
+    expect(gradients(marked), ids);
+    for (final id in ids) {
+      expect(marked, contains('fill="url(#$id)"'));
+    }
+  });
+
   test('scene CSS uses reference rounding for depth and transforms', () {
     final mug = getAvatarExample('mug')!;
     final markup = renderAvatarScene(definition: mug, depth: 6);
