@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'definition.dart';
 import 'fluffy_body.dart';
+import 'follow.dart';
 import 'eyes.dart';
 import 'animator.dart';
 import 'surface_renderer.dart';
@@ -636,13 +635,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (box is! RenderBox || !box.hasSize) return null;
     final side = box.size.shortestSide;
     final eyes = widget.definition.eyes;
-    final origin = Offset((box.size.width - side) / 2 + side * eyes.x / 100,
-        (box.size.height - side) / 2 + side * eyes.y / 100);
-    final delta = (box.globalToLocal(position) - origin) / math.max(160, side);
-    final length = delta.distance;
-    if (!length.isFinite || length < 1e-9) return Offset.zero;
-    final e = math.exp(-2 * length);
-    return delta * ((1 - e) / ((1 + e) * length));
+    final bounds = Rect.fromLTWH(
+        (box.size.width - side) / 2, (box.size.height - side) / 2, side, side);
+    return avatarPointerGaze(box.globalToLocal(position), bounds,
+        origin: Offset(eyes.x / 100, eyes.y / 100));
   }
 
   @override

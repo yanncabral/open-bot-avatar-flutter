@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Expose pointer coordinate mapping and gaze smoothing for custom renderers.
+
 - Expose flat frames as drawable and inspectable vector commands, including fills, gradients, and opacity layers.
 
 - Rasterize a depth-tested fluffy mesh with seeded strands, shell layers, and eye sockets for image exports and stable widget poses.

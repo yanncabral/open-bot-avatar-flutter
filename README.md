@@ -74,6 +74,11 @@ For custom render loops, keep one `AvatarAnimator` per avatar. Call
 changes. Evaluate the result with `poseAt(avatarId: definition.id, time: seconds)`
 and pass that pose to a renderer.
 
+Use `avatarPointerGaze` to convert pointer coordinates into the normalized
+target for `AvatarAnimator.step`. For independent gaze control, initialize
+with `avatarFollowRest`, advance with `stepAvatarFollow`, and read the
+direction and eased weight with `avatarFollowGaze`.
+
 ## Capture a frame
 
 Evaluate a pose at a fixed time and capture it as a Flutter image without

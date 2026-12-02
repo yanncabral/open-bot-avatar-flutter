@@ -1,7 +1,43 @@
+import 'dart:ui' show Rect;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 
 void main() {
+  test('pointer gaze respects eye origin and minimum reach', () {
+    const bounds = Rect.fromLTWH(30, 45, 80, 80);
+    const eyes = Offset(.25, .75);
+    expect(
+      avatarPointerGaze(const Offset(50, 105), bounds, origin: eyes),
+      Offset.zero,
+    );
+    final gaze = avatarPointerGaze(
+      const Offset(210, 105),
+      bounds,
+      origin: eyes,
+    );
+    expect(gaze.dx, closeTo(.7615941559557649, 1e-12));
+    expect(gaze.dy, 0);
+  });
+
+  test('follow integrates elapsed time and supports immediate release', () {
+    const target = Offset(.6, -.4);
+    final first = stepAvatarFollow(avatarFollowRest, target, .05);
+    final second = stepAvatarFollow(first.state, target, .05);
+    final combined = stepAvatarFollow(avatarFollowRest, target, .1);
+    expect(second.moving, isTrue);
+    expect(
+        second.state.direction.dx, closeTo(combined.state.direction.dx, 1e-12));
+    expect(
+        second.state.direction.dy, closeTo(combined.state.direction.dy, 1e-12));
+    expect(
+        avatarFollowGaze(second.state)!.weight, closeTo(.195507525245, 1e-12));
+    final release =
+        stepAvatarFollow(second.state, null, 0, reducedMotion: true);
+    expect(release.moving, isFalse);
+    expect(avatarFollowGaze(release.state), isNull);
+  });
+
   test('animator matches the reference across interrupted transitions', () {
     final animator = AvatarAnimator();
     // age, gaze weight, transition, yaw, roll, arc, dots and bang from e10afe4.

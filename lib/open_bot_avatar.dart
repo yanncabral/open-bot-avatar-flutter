@@ -6,6 +6,7 @@ export 'src/animator.dart' show AvatarAnimator, AvatarAnimationStep;
 export 'src/definition.dart'
     show AvatarDefinition, AvatarEyes, AvatarValidation, validateAvatar;
 export 'src/examples.dart';
+export 'src/follow.dart';
 export 'src/marks.dart'
     show
         AvatarMark,
