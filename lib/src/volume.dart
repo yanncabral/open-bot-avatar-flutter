@@ -883,11 +883,79 @@ class _VolumePart {
         previous = current;
         current = next;
       }
-      if (current == start && loop.length >= 3) path.addPolygon(loop, true);
+      if (current == start && loop.length >= 3) _appendSliceLoop(path, loop);
     }
     return path;
   }
 }
+
+// Simplify the traced section, then round gentle bends between edge midpoints.
+// Keep sharp corners where rounding would move the silhouette too far.
+void _appendSliceLoop(Path path, List<Offset> loop) {
+  if (loop.length > 8) {
+    const tolerance = .04;
+    final count = loop.length;
+    var far = 1;
+    for (var i = 2; i < count; i++) {
+      if ((loop[i] - loop.first).distanceSquared >
+          (loop[far] - loop.first).distanceSquared) far = i;
+    }
+    final keep = Uint8List(count)..[0] = 1;
+    keep[far] = 1;
+    final chains = [(0, far), (far, count)];
+    while (chains.isNotEmpty) {
+      final (start, end) = chains.removeLast();
+      final a = loop[start];
+      final chord = loop[end % count] - a;
+      final length = chord.distance;
+      var split = start;
+      var largest = tolerance;
+      for (var i = start + 1; i < end; i++) {
+        final delta = loop[i] - a;
+        final distance = length == 0
+            ? delta.distance
+            : _sliceCross(chord, delta).abs() / length;
+        if (distance > largest) {
+          largest = distance;
+          split = i;
+        }
+      }
+      if (split == start) continue;
+      keep[split] = 1;
+      chains.addAll([(start, split), (split, end)]);
+    }
+    loop = [
+      for (var i = 0; i < count; i++)
+        if (keep[i] != 0) loop[i]
+    ];
+    if (loop.length < 3) return;
+  }
+  final n = loop.length;
+  final points = [
+    for (final p in loop)
+      Offset((p.dx * 50 + .5).floor() / 50, (p.dy * 50 + .5).floor() / 50),
+  ];
+  final first = (points.last + points.first) / 2;
+  path.moveTo(first.dx, first.dy);
+  for (var i = 0; i < n; i++) {
+    final a = loop[(i + n - 1) % n], p = loop[i], b = loop[(i + 1) % n];
+    final before = p - a, after = b - p;
+    final cross = _sliceCross(before, after).abs();
+    final dot = before.dx * after.dx + before.dy * after.dy;
+    final corner = math.atan2(cross, dot) > .6 || cross > .4 * (b - a).distance;
+    final control = points[i];
+    final end = (control + points[(i + 1) % n]) / 2;
+    if (corner) {
+      path.lineTo(control.dx, control.dy);
+      path.lineTo(end.dx, end.dy);
+    } else {
+      path.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+    }
+  }
+  path.close();
+}
+
+double _sliceCross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;
 
 class _Edge {
   _Edge(this.start, Offset end) : delta = end - start;
