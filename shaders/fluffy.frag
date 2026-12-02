@@ -203,15 +203,15 @@ float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer,
   for (int i = 0; i < 56; i++) {
     float d = mapSDF(ro + rd * t) - layer;
     if (d < .055) return t;
-    if (layer <= 0. && d < nearest) {
+    if (d < nearest) {
       nearest = d;
       nearestT = t;
     }
     t += max(.07, d * .76);
     if (t > stop) break;
   }
-  // Preserve subpixel silhouettes when the ray misses the solid backing.
-  if (layer <= 0. && nearest < .5 * pixelSize) {
+  // Preserve subpixel silhouettes when the ray narrowly misses this layer.
+  if (nearest < .5 * pixelSize) {
     coverage = .5 * (1. - smoothstep(.055, .5 * pixelSize, nearest));
     return nearestT;
   }
@@ -348,10 +348,10 @@ void main() {
     // outermost layer the reference rise curve cannot reach the sample.
     bool fiberOnly = pass == 2;
     float layer = pass < 2 ? (3. - float(pass)) / 3. : fiberOnly ? 1.60 / 3.05 : (4. - float(pass)) / 3.;
-    float bodyCoverage;
-    float t = surfaceHit(ro, rd, start, stop, 3.05 * layer, bodyCoverage);
+    float layerCoverage;
+    float t = surfaceHit(ro, rd, start, stop, 3.05 * layer, layerCoverage);
     if (t < 0.) continue;
-    start = max(start, t - .14);
+    if (layerCoverage == 1.) start = max(start, t - .14);
     vec3 p = ro + rd * t;
     vec3 n = calcNormal(p);
     vec3 local;
@@ -389,7 +389,7 @@ void main() {
     vec3 lean = sweep - n * dot(n,sweep);
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
-    float alpha = bodyCoverage;
+    float alpha = layerCoverage;
     // Keep the lateral component after recomputing the normal at the root.
     float fiberAltitude = max(0., dot(p - foot, n));
     vec3 fiberSample = p - n * fiberAltitude;
@@ -400,7 +400,7 @@ void main() {
     if (pass < 4) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
         * (.54 + .27 * layer);
-      alpha = pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
+      alpha *= pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
     }
     if (alpha < .001) continue;
     float seat = min(1.55, max(0., unseated.z) * .40);
