@@ -43,6 +43,7 @@ extension type _Gl(JSObject _) implements JSObject {
   external void depthFunc(int function);
   external void clear(int mask);
   external void viewport(int x, int y, int width, int height);
+  external void scissor(int x, int y, int width, int height);
   external bool isContextLost();
   external void deleteBuffer(JSObject buffer);
   external void deleteVertexArray(JSObject vao);

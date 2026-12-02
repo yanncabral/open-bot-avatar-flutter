@@ -74,7 +74,8 @@ class _WebCoat {
   Color? _color;
   List<FluffySocket>? _sockets;
   SocketFibers? _fibers;
-  int _pixels = 32;
+  int _canvasPixels = 32;
+  int _readbackPixels = 0;
   JSUint8Array? _readback;
 
   static const _texture2D = 3553;
@@ -120,6 +121,7 @@ class _WebCoat {
       gl.uniform1i(renderer._location(name), unit);
     }
     gl.enable(2929); // DEPTH_TEST
+    gl.enable(3089); // SCISSOR_TEST
     gl.depthFunc(515); // LEQUAL
     gl.frontFace(2304); // CW after converting to the canvas Y axis
     gl.pixelStorei(3317, 1); // UNPACK_ALIGNMENT
@@ -241,9 +243,14 @@ class _WebCoat {
       int pixels,
       double radius,
       double density) {
-    if (pixels != _pixels) {
+    // Draw in the lower-left corner, keeping the GPU buffers across changes
+    // between the body and smaller marks.
+    if (pixels > _canvasPixels) {
       canvas.width = canvas.height = pixels;
-      _pixels = pixels;
+      _canvasPixels = pixels;
+    }
+    if (pixels != _readbackPixels) {
+      _readbackPixels = pixels;
       _readback = null;
     }
     final mesh = geometry.mesh;
@@ -268,6 +275,7 @@ class _WebCoat {
     final fineSockets = detail > .75;
     final passes = math.max(2, (8 * math.sqrt(detail)).ceil());
     gl.viewport(0, 0, pixels, pixels);
+    gl.scissor(0, 0, pixels, pixels);
     gl.clear(16384 | 256); // Color and depth buffers
     gl.bindVertexArray(buffers.body);
     gl.enable(2884); // CULL_FACE
