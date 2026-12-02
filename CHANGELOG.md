@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.0
 
 - Report independent JSON definition validation errors together.
 - Restore fluffy GPU rendering after temporary WebGL context loss.
