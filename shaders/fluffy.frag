@@ -337,7 +337,15 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
       + color * (.003 + .018 * pow(1. - clamp(beadN.z, 0., 1.), 1.6));
     bead += (mix(vec3(1.), color, .28) * .38 * exp(-dot(key,key))
       + mix(vec3(1.),color,.72) * .13 * exp(-dot(side,side))) * smoothstep(-.12,.55,-socket);
-    base = mix(bead, base, 1. - inkAlpha * (1. - smoothstep(-max(.16, pixelSize * .14),max(.16, pixelSize * .14),socket)));
+    // Project the signed-distance gradient onto one screen pixel. Near
+    // the limb, the same pixel covers more of the eye's tangent plane.
+    vec3 gradient = view * vec3(outward, 0.);
+    vec3 surfaceNormal = view * n;
+    float facing = surfaceNormal.z < 0. ? min(-.15, surfaceNormal.z) : max(.15, surfaceNormal.z);
+    vec2 screenGradient = gradient.xy - gradient.z * surfaceNormal.xy / facing;
+    float aa = .5 * max(.15, pixelSize * (abs(screenGradient.x) + abs(screenGradient.y)));
+    float beadMask = 1. - smoothstep(-aa, aa, socket);
+    base = mix(base, bead, inkAlpha * beadMask);
   }
   return base;
 }
