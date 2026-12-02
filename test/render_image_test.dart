@@ -28,6 +28,37 @@ void main() {
     expect(firstBytes.any((value) => value != 0), isTrue);
   });
 
+  test('small fluffy exports replace cached sockets when eyes change',
+      () async {
+    final definition = getAvatarExample('mug')!;
+    Future<Uint8List> frame(double blink, Color ink) async {
+      final image = await renderAvatarImage(
+        definition: definition,
+        material: AvatarMaterial.fluffy,
+        pose: AvatarPose(yaw: 0, pitch: 0, blink: blink),
+        eyeColor: ink,
+        size: 64,
+      );
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
+    }
+
+    const ink = Color(0xff151515);
+    final open = await frame(0, ink);
+    expect(await frame(0, ink), orderedEquals(open));
+    final changed = await Future.wait([
+      frame(1, ink),
+      frame(0, const Color(0)),
+      frame(0, ink),
+    ]);
+    expect(changed[0], isNot(orderedEquals(open)));
+    expect(changed[1], isNot(orderedEquals(open)));
+    expect(changed[2], orderedEquals(open));
+  });
+
   test('small glass exports preserve coverage across the material grid',
       () async {
     final image = await renderAvatarImage(

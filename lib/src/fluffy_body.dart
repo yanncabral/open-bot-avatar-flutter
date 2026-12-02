@@ -24,13 +24,34 @@ typedef _CoatFrame = ({
   int pixels,
   double radius,
   double density,
-  List<FluffySocket> sockets,
   SocketFibers? fibers,
 });
 
-typedef _CoatJob = ({FluffyStrands geometry, _CoatFrame frame});
+typedef _CoatJob = ({
+  FluffyStrands geometry,
+  List<FluffySocket> sockets,
+  _CoatFrame frame,
+});
 
 final _meshes = Expando<Map<double, Future<FluffyStrands>>>();
+final _eyeSockets = Expando<(AvatarEyeShapeInputs, List<FluffySocket>)>();
+
+List<FluffySocket> _socketsFor(
+    AvatarGeometry geometry, AvatarVolume volume, AvatarPose pose) {
+  final inputs = geometry.eyeShapeInputs(pose);
+  final previous = _eyeSockets[volume];
+  if (previous != null && previous.$1 == inputs) return previous.$2;
+  final eyes = geometry.eyeShapes(pose).toList();
+  final sockets = [
+    for (var i = 0; i < math.min(eyes.length, volume.eyePlanes.length); i++)
+      FluffySocket(
+          eyes[i],
+          volume.socketDepth(volume.eyePlanes[i].center, geometry.eyeScale) +
+              .8),
+  ];
+  _eyeSockets[volume] = (inputs, sockets);
+  return sockets;
+}
 
 Future<FluffyBodyImage?> renderFluffyBody(
     AvatarGeometry geometry,
@@ -52,14 +73,8 @@ Future<FluffyBodyImage?> renderFluffyBody(
   // The coat is rasterized before the body-to-mark transform is applied.
   final density = pixelsPerUnit;
   final pixels = (2 * radius * density).ceil().clamp(32, 1024);
-  final eyes = ink.a == 0 ? const <Path>[] : geometry.eyeShapes(pose).toList();
-  final sockets = [
-    for (var i = 0; i < math.min(eyes.length, volume.eyePlanes.length); i++)
-      FluffySocket(
-          eyes[i],
-          volume.socketDepth(volume.eyePlanes[i].center, geometry.eyeScale) +
-              .8),
-  ];
+  final sockets =
+      ink.a == 0 ? const <FluffySocket>[] : _socketsFor(geometry, volume, pose);
   final cell = _cellSize(density);
   final variants = _meshes[volume] ??= {};
   // The same cell width can be drawn with either set of body triangles
@@ -80,6 +95,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
   }
   return _renderImage((
     geometry: mesh,
+    sockets: sockets,
     frame: (
       view: (yaw: pose.yaw, pitch: pose.pitch),
       color: color,
@@ -87,7 +103,6 @@ Future<FluffyBodyImage?> renderFluffyBody(
       pixels: pixels,
       radius: radius,
       density: density,
-      sockets: sockets,
       fibers: sockets.isEmpty ? null : await FiberTexture.socket,
     ),
   ), Rect.fromCircle(center: volume.bounds.center, radius: radius),
@@ -143,6 +158,7 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
         double density, Color color, Rect bounds) =>
     _renderImage((
       geometry: mesh,
+      sockets: const [],
       frame: (
         view: (yaw: 0, pitch: 0),
         color: color,
@@ -150,7 +166,6 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
         pixels: (2 * radius * density).ceil().clamp(32, 1024),
         radius: radius,
         density: density,
-        sockets: const [],
         fibers: null,
       ),
     ), bounds);
@@ -186,11 +201,12 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
 
 Uint8List _renderBand((_CoatJob, List<Uint8List>, int, int) band) {
   final (job, mips, startRow, endRow) = band;
-  return _renderPixels(job.geometry, job.frame, mips, startRow, endRow);
+  return _renderPixels(
+      job.geometry, job.sockets, job.frame, mips, startRow, endRow);
 }
 
-Uint8List _renderPixels(FluffyStrands geometry, _CoatFrame frame,
-    List<Uint8List> mips, int startRow, int endRow) {
+Uint8List _renderPixels(FluffyStrands geometry, List<FluffySocket> sockets,
+    _CoatFrame frame, List<Uint8List> mips, int startRow, int endRow) {
   return FluffyFrame(geometry, rootMips: mips).render(
     frame.view,
     frame.color,
@@ -202,10 +218,10 @@ Uint8List _renderPixels(FluffyStrands geometry, _CoatFrame frame,
     fineSockets: frame.density > 2.56 * .75,
     ink: frame.ink,
     socketFibers: frame.fibers,
-    socket: frame.sockets.isEmpty
+    socket: sockets.isEmpty
         ? null
         : (point, z, normalZ) {
-            for (final socket in frame.sockets) {
+            for (final socket in sockets) {
               final sample = socket.sample(point, z, normalZ);
               if (sample != null) return sample;
             }
@@ -214,7 +230,7 @@ Uint8List _renderPixels(FluffyStrands geometry, _CoatFrame frame,
   );
 }
 
-typedef _WorkerRequest = (int, FluffyStrands?, _CoatFrame);
+typedef _WorkerRequest = (int, FluffyStrands?, List<FluffySocket>?, _CoatFrame);
 
 /// Retains one mesh for consecutive small body frames. Larger frames still
 /// draw independent row bands so they can use several cores.
@@ -230,6 +246,7 @@ class _CoatWorker {
   Isolate? _isolate;
   Timer? _idle;
   FluffyStrands? _geometry;
+  List<FluffySocket>? _sockets;
   int _nextId = 0;
   bool _closed = false;
 
@@ -265,8 +282,10 @@ class _CoatWorker {
         final geometry =
             identical(_geometry, job.geometry) ? null : job.geometry;
         try {
-          port.send((id, geometry, job.frame));
+          final sockets = identical(_sockets, job.sockets) ? null : job.sockets;
+          port.send((id, geometry, sockets, job.frame));
           _geometry = job.geometry;
+          _sockets = job.sockets;
         } catch (error, trace) {
           _pending.remove(id)?.completeError(error, trace);
         }
@@ -315,11 +334,14 @@ class _CoatWorker {
     final requests = ReceivePort();
     responses.send(requests.sendPort);
     FluffyStrands? cached;
+    List<FluffySocket> cachedSockets = const [];
     requests.listen((message) {
-      final (id, mesh, frame) = message as _WorkerRequest;
+      final (id, mesh, sockets, frame) = message as _WorkerRequest;
       if (mesh != null) cached = mesh;
+      if (sockets != null) cachedSockets = sockets;
       try {
-        final bytes = _renderPixels(cached!, frame, mips, 0, frame.pixels);
+        final bytes =
+            _renderPixels(cached!, cachedSockets, frame, mips, 0, frame.pixels);
         responses.send((id, TransferableTypedData.fromList([bytes])));
       } catch (error, trace) {
         responses.send((id, error.toString(), trace.toString()));

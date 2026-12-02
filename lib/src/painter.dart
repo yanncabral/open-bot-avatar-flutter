@@ -45,6 +45,14 @@ typedef _GeometryKey = (
   double scale
 );
 
+typedef AvatarEyeShapeInputs = ({
+  Offset gaze,
+  double left,
+  double right,
+  double arc,
+  double slit
+});
+
 class AvatarGeometry {
   factory AvatarGeometry(AvatarDefinition definition) {
     final eyes = definition.eyes;
@@ -144,8 +152,7 @@ class AvatarGeometry {
         gaze.dx * (gaze.dx >= 0 ? _right : _left) * 1.5 * eyeScale,
         gaze.dy * (gaze.dy >= 0 ? _down : _up) * 1.1 * eyeScale,
       );
-  ({Offset gaze, double left, double right, double arc, double slit})
-      eyeShapeInputs(AvatarPose pose) {
+  AvatarEyeShapeInputs eyeShapeInputs(AvatarPose pose) {
     final width = 4 * eyeScale;
     final height = 11 * eyeScale;
     final arc = unit(pose.arc);

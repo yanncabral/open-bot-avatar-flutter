@@ -136,7 +136,7 @@ typedef _CoatKey = ({
 typedef _CoatStyle = ({
   AvatarGeometry geometry,
   double depth,
-  ({Offset gaze, double left, double right, double arc, double slit})? eyes,
+  AvatarEyeShapeInputs? eyes,
   bool approximateEyes,
   Color color,
   Color ink,
@@ -158,8 +158,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool _coatAttempted = false;
   static bool _liveCoatRunning = false;
 
-  ({Offset gaze, double left, double right, double arc, double slit})?
-      _coatEyes(AvatarPose pose, {required bool reuse}) {
+  AvatarEyeShapeInputs? _coatEyes(AvatarPose pose, {required bool reuse}) {
     if (widget.eyeColor.a == 0) return null;
     final eyes = _geometry.eyeShapeInputs(pose);
     if (!reuse) return eyes;
