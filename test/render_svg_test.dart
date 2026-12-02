@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
 
 void main() {
   test('exports a deterministic frame of a state transition', () {
@@ -214,6 +215,37 @@ void main() {
       expect(bodyCurves, isNotEmpty, reason: 'yaw $yaw');
       for (final curve in bodyCurves) {
         expect(svg, contains('href="#${curve[1]}" fill="#ff6a1a"'));
+      }
+    }
+  });
+
+  test('SVG keeps curved eye outlines at rest and during morphs', () {
+    for (final arc in [0.0, .4]) {
+      final pose = AvatarPose(yaw: 0, pitch: 0, arc: arc);
+      final svg = renderAvatarSvg(definition: definition, pose: pose);
+      final ink = RegExp(r'<use href="#([^"]+)" fill="#151515"')
+          .allMatches(svg)
+          .map((match) => match[1]!);
+      final paths = {
+        for (final match
+            in RegExp(r'<path id="([^"]+)"[^>]+ d="([^"]+)"').allMatches(svg))
+          match[1]!: match[2]!,
+      };
+      final captured = buildAvatarFrame(definition: definition, pose: pose)
+          .commands
+          .whereType<AvatarPathCommand>()
+          .where((command) => command.color?.toARGB32() == 0xff151515)
+          .toList();
+      expect(ink, hasLength(2));
+      for (final (index, id) in ink.indexed) {
+        final source = paths[id]!;
+        expect(source, contains(arc == 0 ? 'A' : 'Q'));
+        final bounds = parseAvatarPath(source, centered: true).getBounds();
+        final reference = captured[index].path.getBounds();
+        expect(bounds.topLeft.dx, closeTo(reference.left, .001));
+        expect(bounds.topLeft.dy, closeTo(reference.top, .001));
+        expect(bounds.bottomRight.dx, closeTo(reference.right, .001));
+        expect(bounds.bottomRight.dy, closeTo(reference.bottom, .001));
       }
     }
   });

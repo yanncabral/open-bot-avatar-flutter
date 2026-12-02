@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Export eye capsules and morph outlines as curved SVG paths.
 - Keep authored outer contours and cutouts in central SVG slices of volumetric avatars.
 - Preserve the rounded contours of generated side and depth slices in SVG exports.
 - Keep authored curve commands in SVG exports of depth-zero bodies and custom marks.

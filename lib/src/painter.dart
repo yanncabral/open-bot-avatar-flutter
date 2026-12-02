@@ -174,15 +174,18 @@ class AvatarGeometry {
     );
   }
 
-  Iterable<Path> eyeShapes(AvatarPose pose) sync* {
+  Iterable<Path> eyeShapes(AvatarPose pose, {List<String>? svgPaths}) sync* {
     final inputs = eyeShapeInputs(pose);
     for (final side in [-1, 1]) {
       final center =
           Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + inputs.gaze;
       final open = side < 0 ? inputs.left : inputs.right;
-      final shape =
-          eyeShape(4 * eyeScale, 11 * eyeScale, open, inputs.arc, inputs.slit)
-              .shift(center);
+      final svg = svgPaths == null ? null : StringBuffer();
+      final shape = eyeShape(
+              4 * eyeScale, 11 * eyeScale, open, inputs.arc, inputs.slit,
+              svg: svg, svgOrigin: center)
+          .shift(center);
+      if (svg != null) svgPaths!.add(svg.toString());
       yield shape;
     }
   }
@@ -317,6 +320,7 @@ class AvatarPainter extends CustomPainter {
       Path path,
       Path? winding,
       List<List<Offset>>? contours,
+      String? eyeSvg,
       Float64List matrix,
       bool eye
     })>[
@@ -326,12 +330,15 @@ class AvatarPainter extends CustomPainter {
           path: slice.outline,
           winding: slice.windingOutline,
           contours: slice.contours,
+          eyeSvg: null,
           matrix:
               side ? project.sideMatrix(slice.at) : project.matrix(slice.at),
           eye: false
         ),
     ];
-    final shapes = geometry.eyeShapes(pose).toList();
+    final eyePaths =
+        canvas is _SvgCanvas && canvas.commands == null ? <String>[] : null;
+    final shapes = geometry.eyeShapes(pose, svgPaths: eyePaths).toList();
     for (var i = 0; i < shapes.length; i++) {
       final plane = volume.eyePlanes[i];
       if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
@@ -355,6 +362,7 @@ class AvatarPainter extends CustomPainter {
         path: shape,
         winding: null,
         contours: null,
+        eyeSvg: eyePaths?[i],
         matrix: project.eyeMatrix(plane),
         eye: true
       ));
@@ -403,6 +411,8 @@ class AvatarPainter extends CustomPainter {
       } else if (object.contours case final contours?
           when canvas is _SvgCanvas) {
         canvas.drawSlicePath(object.path, bodyPaint, contours);
+      } else if (object.eyeSvg case final data? when canvas is _SvgCanvas) {
+        canvas.drawPath(object.path, eyePaint, pathData: () => data);
       } else if (canvas is _SvgCanvas && !object.eye) {
         canvas.drawPath(object.path, bodyPaint,
             pathData: () =>
