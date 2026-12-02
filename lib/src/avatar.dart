@@ -177,10 +177,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     );
   }
 
-  bool _mayReuseCoat(AvatarFrame frame) =>
-      !_still &&
-      frame.pose.ribbons <= .01 &&
-      frame.placedMarks?.isNotEmpty != true;
+  // Ribbons and marks are drawn separately from the body image.
+  bool get _mayReuseCoat => !_still;
 
   _CoatKey? _desiredCoat(AvatarPose pose, bool reuse) =>
       widget.material == AvatarMaterial.fluffy &&
@@ -205,7 +203,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void _prepareCoat() {
     final frame = _frame.value;
     final pose = frame.pose;
-    final reuse = _mayReuseCoat(frame);
+    final reuse = _mayReuseCoat;
     var key = _desiredCoat(pose, reuse);
     final previous = _coatKey;
     final saved = _previousCoat;
@@ -320,7 +318,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       }
       if (mounted && coat != null && _coatKey != request && _coat == null) {
         final frame = _frame.value;
-        final reuse = _mayReuseCoat(frame);
+        final reuse = _mayReuseCoat;
         final target = _desiredCoat(frame.pose, reuse);
         // A reversal may bring the current pose back into the completed
         // frame's tolerance after a different request replaced its key.

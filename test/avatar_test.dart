@@ -225,6 +225,7 @@ void main() {
               gaze: Offset(context.time * .001, 0),
               blink: .9 + context.time,
               dots: (context.time * .5).clamp(0.0, .44),
+              ribbons: .5,
             );
           }),
     );
@@ -249,6 +250,7 @@ void main() {
         coat = painter().liveBodyImage?.call()?.image;
       } while (coat == null && DateTime.now().isBefore(deadline));
       expect(coat, isNotNull);
+      expect(painter().frame.value.pose.ribbons, greaterThan(.01));
       final lift = painter().frame.value.pose.lift;
       final blink = painter().frame.value.pose.blink;
       final gaze = painter().frame.value.pose.gaze;
