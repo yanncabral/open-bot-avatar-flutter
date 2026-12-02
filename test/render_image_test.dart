@@ -3,9 +3,19 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/render_resources.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('decodes premultiplied coat pixels without darkening the edge',
+      () async {
+    final pixels = Uint8List.fromList([64, 32, 16, 128, 255, 106, 26, 255]);
+    final image = await decodeRenderPixels(pixels, 2, 1, premultiplied: true);
+    addTearDown(image.dispose);
+    final rgba = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    expect(rgba.buffer.asUint8List(), orderedEquals(pixels));
+  });
 
   test('exports interrupted animator transitions in each material', () async {
     final definition = getAvatarExample('mug')!;
