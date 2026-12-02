@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 
 import 'fiber_texture.dart';
 import 'fluffy_frame.dart';
@@ -138,17 +138,36 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
     ), bounds);
 
 Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds) async {
-  final bytes = await compute(_renderCoat, job);
+  final Uint8List bytes;
+  final bands = kIsWeb || job.pixels < 160 ? 1 : 4;
+  if (bands == 1) {
+    bytes = await compute(_renderCoat, job);
+  } else {
+    final tiles = await Future.wait([
+      for (var i = 0; i < bands; i++)
+        compute(_renderBand,
+            (job, i * job.pixels ~/ bands, (i + 1) * job.pixels ~/ bands)),
+    ]);
+    bytes = Uint8List(job.pixels * job.pixels * 4);
+    var at = 0;
+    for (final tile in tiles) {
+      bytes.setRange(at, at + tile.length, tile);
+      at += tile.length;
+    }
+  }
   final decoder = Completer<Image>();
   decodeImageFromPixels(
       bytes, job.pixels, job.pixels, PixelFormat.rgba8888, decoder.complete);
   return (image: await decoder.future, bounds: bounds);
 }
 
-Uint8List _renderCoat(_CoatJob job) => FluffyFrame(job.geometry).render(
+Uint8List _renderCoat(_CoatJob job, {int startRow = 0, int? endRow}) =>
+    FluffyFrame(job.geometry).render(
       job.view,
       job.color,
       pixels: job.pixels,
+      startRow: startRow,
+      endRow: endRow,
       radius: job.radius,
       scale: job.density,
       ink: job.ink,
@@ -163,3 +182,6 @@ Uint8List _renderCoat(_CoatJob job) => FluffyFrame(job.geometry).render(
               return null;
             },
     );
+
+Uint8List _renderBand((_CoatJob, int, int) band) =>
+    _renderCoat(band.$1, startRow: band.$2, endRow: band.$3);

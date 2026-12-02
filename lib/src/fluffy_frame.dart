@@ -41,10 +41,13 @@ class FluffyFrame {
       {required int pixels,
       required double radius,
       required double scale,
+      int startRow = 0,
+      int? endRow,
       StrandSocketSampler? socket,
       SocketFibers? socketFibers,
       Color ink = const Color(0xff151515)}) {
-    final raster = FluffyRaster(pixels, radius);
+    final raster =
+        FluffyRaster(pixels, radius, startRow: startRow, endRow: endRow);
     final lighting = FluffyLighting(color, DyeRamp(color));
     final detail = math.min(1.0, scale / 2.56);
     final shells = math.max(2, (5 * detail).ceil());
@@ -123,8 +126,8 @@ class FluffyFrame {
       ..fillRange(0, bodyFaces + drawn * faces, double.nan);
     final bodyAttributes = Float64List(mesh.vertices.length ~/ 6 * 9);
     final shellAttributes = Float64List(mesh.coarseVertices * 9);
-    final shellWinner = Int32List(pixels * pixels);
-    final shellHeight = Float64List(pixels * pixels);
+    final shellWinner = Int32List(pixels * raster.rows);
+    final shellHeight = Float64List(pixels * raster.rows);
     final projected = geometry.projectSurfaces(view, shells, drawn,
         socket: socket,
         bodyVertex: capture(bodyAttributes),
@@ -175,7 +178,7 @@ class FluffyFrame {
         accepts: keepCoat(strand: true), hidden: hidden);
     final strandLods = Float64List(hairMesh.length ~/ 3)
       ..fillRange(0, hairMesh.length ~/ 3, double.nan);
-    final pixelsRgba = Uint8List(pixels * pixels * 4);
+    final pixelsRgba = Uint8List(pixels * raster.rows * 4);
     for (var pixel = 0; pixel < pixelsRgba.length; pixel += 4) {
       var red = 0.0, green = 0.0, blue = 0.0, coverage = 0;
       if (raster.triangle[pixel] == -1 &&

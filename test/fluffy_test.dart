@@ -332,6 +332,27 @@ void main() {
     expect(visible, greaterThan(100));
   });
 
+  test('disjoint row bands reproduce the complete coat with eyes', () {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarGeometry(mug).volume(6);
+    final mesh = FluffyMesh.bake(volume, cell: 3);
+    final frame = FluffyFrame(FluffyStrands(volume, mesh));
+    final eye = volume.eyePlanes.first.center;
+    final socket = FluffySocket(
+        Path()..addOval(Rect.fromCenter(center: eye, width: 6, height: 12)),
+        volume.socketDepth(eye, 1) + .8);
+    Uint8List render([int start = 0, int? end]) =>
+        frame.render((yaw: .25, pitch: -.2), const Color(0xffff6a1a),
+            pixels: 67,
+            radius: 62,
+            scale: .54,
+            socket: socket.sample,
+            startRow: start,
+            endRow: end);
+    expect([...render(0, 24), ...render(24, 37), ...render(37)],
+        orderedEquals(render()));
+  });
+
   test('fluffy coverage premultiplies the color channels at the edge', () {
     final mesh = FluffyMesh.capsule(12, 0, cell: 3);
     final frame = FluffyFrame(FluffyStrands.capsule(12, 0, mesh));

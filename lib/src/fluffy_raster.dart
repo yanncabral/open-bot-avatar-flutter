@@ -9,17 +9,20 @@ typedef CoatCoverage = bool Function(int sample, int id, double depth, int a,
 /// Keeps the winning triangle at each sample so visibility can be
 /// resolved before running the material's shading.
 class FluffyRaster {
-  FluffyRaster(this.size, this.radius)
-      : depth = Float32List(size * size * 4)
-          ..fillRange(0, size * size * 4, double.negativeInfinity),
-        triangle = Int32List(size * size * 4)
-          ..fillRange(0, size * size * 4, -1);
+  FluffyRaster(this.size, this.radius, {this.startRow = 0, int? endRow})
+      : endRow = endRow ?? size,
+        assert(startRow >= 0 &&
+            startRow < (endRow ?? size) &&
+            (endRow ?? size) <= size);
 
-  final int size;
+  final int size, startRow, endRow;
   final double radius;
-  final Float32List depth;
-  final Int32List triangle;
-  late final _coverageDecisions = Int32List(size * size);
+  int get rows => endRow - startRow;
+  late final depth = Float32List(size * rows * 4)
+    ..fillRange(0, size * rows * 4, double.negativeInfinity);
+  late final triangle = Int32List(size * rows * 4)
+    ..fillRange(0, size * rows * 4, -1);
+  late final _coverageDecisions = Int32List(size * rows);
   var _coverageStamp = 0;
 
   static const _sampleX = [.375, .875, .125, .625];
@@ -30,16 +33,18 @@ class FluffyRaster {
     final scale = 2 * radius / size;
     return Offset(
         (pixel % size + (center ? .5 : _sampleX[sample])) * scale - radius,
-        (pixel ~/ size + (center ? .5 : _sampleY[sample])) * scale - radius);
+        (startRow + pixel ~/ size + (center ? .5 : _sampleY[sample])) * scale -
+            radius);
   }
 
   /// A conservative depth test against the already drawn body and shells.
   bool Function(double x, double y, double z, double reach) occlusionTest() {
     const tile = 4;
     final stride = (size + tile - 1) ~/ tile;
-    final minima = Float32List(stride * stride)
-      ..fillRange(0, stride * stride, double.infinity);
-    for (var y = 0; y < size; y++) {
+    final tileRows = (rows + tile - 1) ~/ tile;
+    final minima = Float32List(stride * tileRows)
+      ..fillRange(0, stride * tileRows, double.infinity);
+    for (var y = 0; y < rows; y++) {
       for (var x = 0; x < size; x++) {
         final tileIndex = y ~/ tile * stride + x ~/ tile;
         final sample = (y * size + x) * 4;
@@ -54,9 +59,13 @@ class FluffyRaster {
       final left = math.max(0, ((x - reach + radius) * scale).floor()) ~/ tile;
       final right =
           math.min(size - 1, ((x + reach + radius) * scale).floor()) ~/ tile;
-      final top = math.max(0, ((y - reach + radius) * scale).floor()) ~/ tile;
+      final top = (math.max(startRow, ((y - reach + radius) * scale).floor()) -
+              startRow) ~/
+          tile;
       final bottom =
-          math.min(size - 1, ((y + reach + radius) * scale).floor()) ~/ tile;
+          (math.min(endRow - 1, ((y + reach + radius) * scale).floor()) -
+                  startRow) ~/
+              tile;
       for (var row = top; row <= bottom; row++) {
         for (var column = left; column <= right; column++) {
           if (minima[row * stride + column] <= farthest) return false;
@@ -109,6 +118,7 @@ class FluffyRaster {
     final maxX = math.max(ax, math.max(bx, cx));
     final minY = math.min(ay, math.min(by, cy));
     final maxY = math.max(ay, math.max(by, cy));
+    if (maxY < startRow || minY >= endRow) return;
     final stamp = accepts == null ? 0 : ++_coverageStamp;
     final az = positions[3 * a + 2];
     final abz = positions[3 * b + 2] - az;
@@ -119,11 +129,11 @@ class FluffyRaster {
       final left = math.max(0, (minX - sx).ceil());
       final right = math.min(size - 1, (maxX - sx).floor());
       if (left > right) continue;
-      final top = math.max(0, (minY - sy).ceil());
-      final bottom = math.min(size - 1, (maxY - sy).floor());
+      final top = math.max(startRow, (minY - sy).ceil());
+      final bottom = math.min(endRow - 1, (maxY - sy).floor());
       for (var y = top; y <= bottom; y++) {
         final py = y + sy - ay;
-        final row = y * size * 4 + sample;
+        final row = (y - startRow) * size * 4 + sample;
         for (var x = left; x <= right; x++) {
           final px = x + sx - ax;
           final wb = (px * acy - py * acx) / det;
