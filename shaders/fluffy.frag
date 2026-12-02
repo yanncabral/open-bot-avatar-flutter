@@ -574,7 +574,7 @@ vec4 traceCoat(vec2 xy) {
   // The discrete shells miss some subpixel strand coverage at the fringe.
   // Compensate on partial pixels and preserve their premultiplied color.
   // Coarse pixels already gather more coverage from the shell footprint.
-  float fringe = mix(1., .65, smoothstep(1.1, 2.75, rasterFootprint()));
+  float fringe = mix(1., .45, smoothstep(1.1, 2.75, rasterFootprint()));
   return acc * (1. + fringe * (1. - acc.a));
 }
 
