@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Expose mood transition easing and history pruning for custom animation loops.
 - Expose pointer coordinate mapping and gaze smoothing for custom renderers.
 - Reuse the fluffy root texture across mesh jobs and the runtime shader.
 

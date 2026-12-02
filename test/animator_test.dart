@@ -4,6 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 
 void main() {
+  test('custom animation loops can ease and prune transition history', () {
+    expect(avatarMoodProgress(avatarMoodTransitionDuration / 2), .5);
+    expect(avatarMoodProgress(avatarMoodTransitionDuration * 2), 1);
+    const blend = AvatarMotionBlend(
+      state: AvatarState.waiting,
+      stateAge: .25,
+      progress: .5,
+      previous: AvatarMotionBlend(state: AvatarState.idle, progress: .98),
+    );
+    final settled = settleAvatarMotionBlend(blend)!;
+    expect(settled.state, AvatarState.waiting);
+    expect(settled.stateAge, .25);
+    expect(settled.progress, .5);
+    expect(settled.previous, isNull);
+  });
+
   test('pointer gaze respects eye origin and minimum reach', () {
     const bounds = Rect.fromLTWH(30, 45, 80, 80);
     const eyes = Offset(.25, .75);

@@ -4,6 +4,34 @@ import 'dart:ui';
 import 'follow.dart';
 import 'motion.dart';
 
+/// Duration of a state or mood transition in seconds.
+const avatarMoodTransitionDuration = .42;
+
+/// Eased transition weight for [elapsed] seconds since the change.
+double avatarMoodProgress(double elapsed) =>
+    smooth(elapsed / avatarMoodTransitionDuration);
+
+/// Freezes the outgoing transition history, dropping old states that no longer
+/// contribute materially to the pose.
+AvatarMotionBlend? settleAvatarMotionBlend(AvatarMotionBlend? blend) =>
+    _settleBlend(blend, 1, 0);
+
+AvatarMotionBlend? _settleBlend(
+    AvatarMotionBlend? blend, double share, int depth) {
+  if (blend == null) return null;
+  final remaining = share * (1 - blend.progress);
+  if (remaining < .02 || depth >= 3) return null;
+  final previous = _settleBlend(blend.previous, remaining, depth + 1);
+  if (identical(previous, blend.previous)) return blend;
+  return AvatarMotionBlend(
+    state: blend.state,
+    mood: blend.mood,
+    stateAge: blend.stateAge,
+    progress: blend.progress,
+    previous: previous,
+  );
+}
+
 /// A frame of state, gaze and transition timing. Evaluate it at an animation
 /// time with [poseAt], independently of the clock used to ease transitions.
 class AvatarAnimationStep {
@@ -29,19 +57,7 @@ class AvatarAnimationStep {
   double get transition => _look.blend?.progress ?? 1;
 
   /// The outgoing transition history for deterministic rendering or export.
-  late final AvatarMotionBlend? motionBlend = _snapshot(_look.blend);
-
-  static AvatarMotionBlend? _snapshot(_Blend? blend) {
-    if (blend == null) return null;
-    final before = blend.from;
-    return AvatarMotionBlend(
-      state: before.state,
-      mood: before.mood,
-      stateAge: before.age,
-      progress: blend.progress,
-      previous: _snapshot(before.blend),
-    );
-  }
+  AvatarMotionBlend? get motionBlend => _look.blend;
 
   AvatarPose poseAt(
           {required String avatarId, double time = 0, AvatarView? view}) =>
@@ -62,7 +78,6 @@ class AvatarAnimationStep {
 /// Maintains gaze and state transitions for one avatar. Use a monotonic
 /// [step] clock in seconds. OpenBotAvatar manages one for each widget.
 class AvatarAnimator {
-  static const _duration = .42;
   double? _time;
   double _began = 0, _changed = 0;
   AvatarFollowState _follow = avatarFollowRest;
@@ -99,9 +114,10 @@ class AvatarAnimator {
       _changed = clock;
     } else if (state.id != old.id || mood != _mood) {
       final same = state.id == old.id;
-      final snapshot =
-          _Look(same ? state : old, _mood, clock - _began, _blendAt(clock));
-      _before = reducedMotion ? null : _settle(snapshot);
+      _before = reducedMotion
+          ? null
+          : _Look(same ? state : old, _mood, clock - _began,
+              settleAvatarMotionBlend(_blendAt(clock)));
       _changed = clock;
       if (!same) _began = clock;
     }
@@ -120,28 +136,18 @@ class AvatarAnimator {
     );
   }
 
-  _Blend? _blendAt(double clock) {
+  AvatarMotionBlend? _blendAt(double clock) {
     final before = _before;
-    final progress = smooth((clock - _changed) / _duration);
+    final progress = avatarMoodProgress(clock - _changed);
     return before == null || progress >= 1
         ? null
-        : (from: before, progress: progress);
-  }
-
-  static _Look _settle(_Look look, [double share = 1, int depth = 0]) {
-    final blend = look.blend;
-    if (blend == null) return look;
-    final remaining = share * (1 - blend.progress);
-    return _Look(
-        look.state,
-        look.mood,
-        look.age,
-        remaining < .02 || depth >= 3
-            ? null
-            : (
-                from: _settle(blend.from, remaining, depth + 1),
-                progress: blend.progress
-              ));
+        : AvatarMotionBlend(
+            state: before.state,
+            mood: before.mood,
+            stateAge: before.age,
+            progress: progress,
+            previous: before.blend,
+          );
   }
 
   /// Clears gaze and transition history before beginning another animation.
@@ -153,12 +159,10 @@ class AvatarAnimator {
   }
 }
 
-typedef _Blend = ({_Look from, double progress});
-
 class _Look {
   const _Look(this.state, this.mood, this.age, this.blend);
   final AvatarBehavior state;
   final AvatarMood mood;
   final double age;
-  final _Blend? blend;
+  final AvatarMotionBlend? blend;
 }
