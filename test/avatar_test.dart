@@ -220,6 +220,72 @@ void main() {
   });
 
   for (final material in AvatarMaterial.values) {
+    testWidgets(
+        'high-density ${material.name} export matches the widget capture',
+        (tester) async {
+      const logicalSize = 60.0;
+      const pixelRatio = 2.0;
+      const view = (yaw: .43, pitch: -.15);
+      final definition = getAvatarExample('sprout')!;
+      final key = GlobalKey();
+      tester.view.devicePixelRatio = pixelRatio;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(Center(
+        child: RepaintBoundary(
+          key: key,
+          child: OpenBotAvatar(
+              definition: definition,
+              size: logicalSize,
+              view: view,
+              material: material,
+              still: true),
+        ),
+      ));
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final matched = await tester.runAsync(() async {
+        bool ready() {
+          final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+          final painter = paint.painter! as AvatarPainter;
+          return switch (material) {
+            AvatarMaterial.flat => true,
+            AvatarMaterial.fluffy => painter.liveBodyImage?.call() != null,
+            AvatarMaterial.glass => painter.surface != null,
+          };
+        }
+
+        final deadline = DateTime.now().add(_coatTimeout);
+        while (!ready() && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+        expect(ready(), isTrue);
+        final live = await boundary.toImage(pixelRatio: pixelRatio);
+        final exported = await renderAvatarImage(
+            definition: definition,
+            size: logicalSize.toInt(),
+            pixelRatio: pixelRatio,
+            material: material,
+            view: view,
+            reducedMotion: true);
+        try {
+          expect(exported.width, live.width);
+          expect(exported.height, live.height);
+          final liveBytes = (await live.toByteData())!.buffer.asUint8List();
+          final exportBytes =
+              (await exported.toByteData())!.buffer.asUint8List();
+          expect(exportBytes, orderedEquals(liveBytes));
+          return true;
+        } finally {
+          live.dispose();
+          exported.dispose();
+        }
+      });
+      expect(matched, isTrue);
+    });
+  }
+
+  for (final material in AvatarMaterial.values) {
     testWidgets('renders every state with ${material.name}', (tester) async {
       final controller = AvatarController();
       final boundary = GlobalKey();
