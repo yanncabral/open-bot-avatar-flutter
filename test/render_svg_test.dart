@@ -5,6 +5,8 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
 import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 
+import 'support/color_bits.dart';
+
 void main() {
   test('exports a deterministic frame of a state transition', () {
     final definition = getAvatarExample('mug')!;
@@ -109,7 +111,7 @@ void main() {
         );
         final paths = frame.commands.whereType<AvatarPathCommand>();
         final eyes = paths
-            .where((path) => path.color?.toARGB32() == eyeColor.toARGB32())
+            .where((path) => path.color?.argbBits == eyeColor.argbBits)
             .length;
         final slices = paths.length - eyes;
         expect(eyes, view.eyes, reason: 'depth $depth, yaw ${view.yaw}');
@@ -152,7 +154,7 @@ void main() {
       final eyes = frame.commands
           .whereType<AvatarPathCommand>()
           .indexed
-          .where((entry) => entry.$2.color?.toARGB32() == 0xff151515)
+          .where((entry) => entry.$2.color?.argbBits == 0xff151515)
           .toList();
       final order = [
         for (final (index, command) in eyes)
@@ -200,7 +202,7 @@ void main() {
       final order = [
         for (final (index, command)
             in frame.commands.whereType<AvatarPathCommand>().indexed)
-          if (command.color?.toARGB32() == avatarDefaultEyeColor.toARGB32())
+          if (command.color?.argbBits == avatarDefaultEyeColor.argbBits)
             (
               index,
               command.path.getBounds().center.dx < definition.eyes.x ? 0 : 1
@@ -259,7 +261,7 @@ void main() {
         (fill.last, last)
       ]) {
         expect((ribbon.from - expected.$1).distance, lessThan(1e-4));
-        expect(ribbon.colors.map((color) => color.toARGB32()), expected.$2);
+        expect(ribbon.colors.map((color) => color.argbBits), expected.$2);
       }
     }
   });
@@ -304,7 +306,7 @@ void main() {
             size: size);
         final body = frame.commands.whereType<AvatarPathCommand>().where(
             (command) =>
-                command.color?.toARGB32() == avatarDefaultColor.toARGB32());
+                command.color?.argbBits == avatarDefaultColor.argbBits);
         expect(body, hasLength(slices[index]),
             reason: 'size $size, yaw $yaw, pitch $pitch');
       }
@@ -324,7 +326,7 @@ void main() {
 
     Iterable<AvatarPathCommand> eyes(AvatarVectorFrame frame) =>
         frame.commands.whereType<AvatarPathCommand>().where((command) =>
-            command.color?.toARGB32() == avatarDefaultEyeColor.toARGB32());
+            command.color?.argbBits == avatarDefaultEyeColor.argbBits);
 
     expect(eyes(shrinking), hasLength(2));
     expect(eyes(replaced), isEmpty);
@@ -403,7 +405,7 @@ void main() {
     expect(
         frame.commands
             .whereType<AvatarPathCommand>()
-            .every((command) => command.color?.toARGB32() == 0xffff6a1a),
+            .every((command) => command.color?.argbBits == 0xffff6a1a),
         isTrue);
   });
 
@@ -625,7 +627,7 @@ void main() {
       final captured = buildAvatarFrame(definition: definition, pose: pose)
           .commands
           .whereType<AvatarPathCommand>()
-          .where((command) => command.color?.toARGB32() == 0xff151515)
+          .where((command) => command.color?.argbBits == 0xff151515)
           .toList();
       expect(ink, hasLength(2));
       for (final (index, id) in ink.indexed) {

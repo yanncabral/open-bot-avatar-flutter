@@ -8,6 +8,8 @@ import 'package:open_bot_avatar/src/motion.dart' show avatarSeed;
 import 'package:open_bot_avatar/src/ribbons.dart';
 import 'package:open_bot_avatar/src/painter.dart';
 
+import 'support/color_bits.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('working and celebration ribbons match the upstream piece layout', () {
@@ -163,7 +165,7 @@ void main() {
     final seed = avatarSeed('mug');
     List<int> shades(Color color) => ribbonPalette(color, seed)
         .expand((lane) => lane)
-        .map((stop) => stop.toARGB32())
+        .map((stop) => stop.argbBits)
         .toList();
 
     expect(shades(p3), shades(srgb));
