@@ -74,7 +74,7 @@ class AvatarVolume {
           if (solid.path.contains(hole.probe)) hole.contour,
       ];
       final profile = axis != null
-          ? _Profile.from(solid, axis, horizontal: true)
+          ? _Profile.from(solid, axis, horizontal: true, holes: cuts)
           : solids.length > 1 && cuts.isEmpty
               ? _Profile.from(solid, solid.bounds.center.dx, horizontal: false)
               : null;
@@ -263,7 +263,8 @@ class _Profile {
   double get maxRadius => radii.reduce(math.max);
 
   static _Profile? from(_Contour contour, double axis,
-      {required bool horizontal}) {
+      {required bool horizontal, List<_Contour> holes = const []}) {
+    final outlines = [contour, ...holes];
     final bounds = contour.bounds;
     final start = horizontal ? bounds.left : bounds.top;
     final end = horizontal ? bounds.right : bounds.bottom;
@@ -276,16 +277,18 @@ class _Profile {
       final pos = (start + i * _step)
           .clamp(start + .01, math.max(start + .01, end - .01));
       final crossings = <double>[];
-      final points = contour.points;
-      for (var j = 0; j < points.length; j++) {
-        final a = points[j];
-        final b = points[(j + 1) % points.length];
-        final s0 = horizontal ? a.dx : a.dy;
-        final s1 = horizontal ? b.dx : b.dy;
-        if ((s0 <= pos) == (s1 <= pos)) continue;
-        final v0 = horizontal ? a.dy : a.dx;
-        final v1 = horizontal ? b.dy : b.dx;
-        crossings.add(v0 + (v1 - v0) * (pos - s0) / (s1 - s0));
+      for (final outline in outlines) {
+        final points = outline.points;
+        for (var j = 0; j < points.length; j++) {
+          final a = points[j];
+          final b = points[(j + 1) % points.length];
+          final s0 = horizontal ? a.dx : a.dy;
+          final s1 = horizontal ? b.dx : b.dy;
+          if ((s0 <= pos) == (s1 <= pos)) continue;
+          final v0 = horizontal ? a.dy : a.dx;
+          final v1 = horizontal ? b.dy : b.dx;
+          crossings.add(v0 + (v1 - v0) * (pos - s0) / (s1 - s0));
+        }
       }
       if (crossings.isEmpty) {
         radii.add(0);

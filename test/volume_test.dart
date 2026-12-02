@@ -35,6 +35,20 @@ void main() {
     expect(largest, closeTo(66, .08));
   });
 
+  test('a symmetric cutout prevents a part from revolving', () {
+    const body = 'M5 35H55V65H5Z M65 45H95V55H65Z';
+    const eyes = AvatarEyes(x: 30, y: 40, spacing: 10, scale: 1);
+    final solid = AvatarVolume(parseAvatarPath(body), eyes, 6);
+    final cutout = AvatarVolume(
+      parseAvatarPath('$body M15 42V58H45V42Z'),
+      eyes,
+      6,
+    );
+
+    expect(solid.maxDepth, closeTo(30, .01));
+    expect(cutout.maxDepth, lessThan(22));
+  });
+
   test('zero depth keeps the silhouette in the source plane', () {
     final flat = volume('mug', 0);
     expect(flat.horizontalSlices, isEmpty);
