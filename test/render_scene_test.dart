@@ -66,6 +66,67 @@ void main() {
         contains('transform="matrix(1.2252 0.152 -0.152 1.2252 50.5 53)"'));
   });
 
+  test('animated built-in marks match reference positions and scales', () {
+    final mug = getAvatarExample('mug')!;
+    // Transforms sampled from sceneFrame at upstream e10afe4.
+    const frames = [
+      (
+        AvatarState.thinking,
+        .6,
+        null,
+        [
+          '1.115 0 0 1.115 30.04 42.88',
+          '1.0254 0 0 1.0254 50.5 50.77',
+          '1 0 0 1 70.96 53',
+        ]
+      ),
+      (
+        AvatarState.blocked,
+        .1,
+        null,
+        [
+          '1 -0.0031 0.0031 1 50.46 39.22',
+          '1 -0.0031 0.0031 1 50.56 71.5',
+        ]
+      ),
+      (
+        AvatarState.blocked,
+        2.6,
+        null,
+        [
+          '0.9991 0.0424 -0.0424 0.9991 51.16 37.43',
+          '0.9991 0.0424 -0.0424 0.9991 49.75 70.67',
+        ]
+      ),
+      (
+        AvatarState.blocked,
+        .6,
+        AvatarMotionBlend(
+            state: AvatarState.thinking, stateAge: .9, progress: .5),
+        [
+          '0.0233 0 0 0.0233 50.5 52.75',
+          '0.0233 0 0 0.0233 50.5 53.46',
+          '0.026 0 0 0.026 50.02 52.76',
+          '0.0239 0 0 0.0239 50.5 52.95',
+          '0.0233 0 0 0.0233 50.98 53',
+        ]
+      ),
+    ];
+    for (final (state, time, blend, expected) in frames) {
+      final frame = buildAvatarSceneFrame(
+          definition: mug,
+          state: state,
+          time: time,
+          stateAge: blend == null ? time : .2,
+          motionBlend: blend);
+      final matrices = RegExp(r'transform="matrix\(([^"]+)\)"')
+          .allMatches(frame.front)
+          .map((match) => match[1]);
+      expect(matrices, orderedEquals(expected),
+          reason: '${state.name} at $time seconds');
+    }
+  });
+
   test('scene frames preserve eye morphs, ribbons, and replacing marks', () {
     final definition = getAvatarExample('mug')!;
     final custom = buildAvatarSceneFrame(
