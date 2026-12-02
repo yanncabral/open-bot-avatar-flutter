@@ -142,15 +142,18 @@ class FluffyFrame {
         socket: socket,
         bodyVertex: capture(bodyAttributes),
         shellVertex: capture(shellAttributes));
-    raster.addSurface(projected.first, bodyIndices);
+    const faceBatch = 1024;
+    for (var first = 0; first < bodyFaces; first += faceBatch) {
+      yield null;
+      raster.addSurface(projected.first, bodyIndices,
+          firstFace: first, endFace: math.min(bodyFaces, first + faceBatch));
+    }
     final keepShell = keepCoat();
     for (var i = 1; i <= drawn; i++) {
-      yield null;
       final layer = projected[i];
       final cutoff = .21 + .59 * i / shells;
-      raster.addSurface(layer, mesh.indices,
-          idOffset: bodyFaces + (i - 1) * faces,
-          accepts: (sample, id, depth, a, b, c, wb, wc) {
+      bool accepts(int sample, int id, double depth, int a, int b, int c,
+          double wb, double wc) {
         if (keepShell?.call(sample, id, depth, a, b, c, wb, wc) == false)
           return false;
         final ia = 9 * a, ib = 9 * b, ic = 9 * c;
@@ -172,7 +175,16 @@ class FluffyFrame {
         shellWinner[pixel] = id;
         shellHeight[pixel] = height;
         return true;
-      });
+      }
+
+      for (var first = 0; first < faces; first += faceBatch) {
+        yield null;
+        raster.addSurface(layer, mesh.indices,
+            idOffset: bodyFaces + (i - 1) * faces,
+            accepts: accepts,
+            firstFace: first,
+            endFace: math.min(faces, first + faceBatch));
+      }
     }
     yield null;
     // Both vertices in a cross-section share the lighting attributes.

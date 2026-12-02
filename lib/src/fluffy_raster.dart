@@ -82,8 +82,12 @@ class FluffyRaster {
   /// Adds an outward-facing surface. Surface triangles use negative
   /// identifiers below -1, leaving the nonnegative range for strand triangles.
   void addSurface(Float32List positions, Uint32List indices,
-      {int idOffset = 0, CoatCoverage? accepts}) {
-    for (var i = 0; i < indices.length; i += 3) {
+      {int idOffset = 0,
+      CoatCoverage? accepts,
+      int firstFace = 0,
+      int? endFace}) {
+    final end = endFace == null ? indices.length : endFace * 3;
+    for (var i = firstFace * 3; i < end; i += 3) {
       addTriangle(positions, indices[i], indices[i + 1], indices[i + 2],
           -2 - idOffset - i ~/ 3,
           cullBack: true, accepts: accepts);
