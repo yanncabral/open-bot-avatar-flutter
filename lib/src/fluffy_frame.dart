@@ -218,9 +218,6 @@ class FluffyFrame {
         final wb = (x * cy - y * cx) / det;
         final wc = (bx * y - by * x) / det;
         final wa = 1 - wb - wc;
-        final depth = wa * positions[a * 3 + 2] +
-            wb * positions[b * 3 + 2] +
-            wc * positions[c * 3 + 2];
         final strand = id < 0
             ? null
             : (
@@ -240,8 +237,22 @@ class FluffyFrame {
             wc * attributes[ic + k];
 
         final nx = attribute(0), ny = attribute(1), nz = attribute(2);
-        final socketSample = sampleEye(s, depth, a, b, c, wb, wc,
-            strand: id >= 0, relief: true, center: true);
+        final socketSample = socket == null
+            ? null
+            : sampleEye(
+                s,
+                wa * positions[a * 3 + 2] +
+                    wb * positions[b * 3 + 2] +
+                    wc * positions[c * 3 + 2],
+                a,
+                b,
+                c,
+                wb,
+                wc,
+                strand: id >= 0,
+                relief: true,
+                center: true,
+              );
         final eye = socketSample?.eye;
         final pocket = socketSample?.pocket ?? 0;
         final d = eye?.distance ?? 4.0;
