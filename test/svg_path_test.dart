@@ -31,6 +31,14 @@ void main() {
     expect(contour.any((point) => point.dy < 20.05), isTrue);
   });
 
+  test('the rotated watering can rim matches its SVG ellipse', () {
+    final rim = parseAvatarPath('M78.7 43A7 4.5 25 0 1 91.3 49'
+        'A7 4.5 25 0 1 78.7 43Z');
+    expect(rim.contains(const Offset(85, 46)), isTrue);
+    expect(rim.contains(const Offset(85, 40)), isFalse);
+    expect(rim.contains(const Offset(85, 52)), isFalse);
+  });
+
   test('quadratic, smooth cubic, relative and explicit curve commands agree',
       () {
     final short = parseAvatarPath(

@@ -195,18 +195,8 @@ Path parseAvatarPath(String data,
         check(rx);
         check(ry);
         final end = point(5);
-        if (rx == 0 || ry == 0) {
-          path.lineTo(end.dx, end.dy);
-        } else if (end != current) {
-          path.arcToPoint(end,
-              radius: Radius.elliptical(rx, ry),
-              rotation: rotation,
-              largeArc: large == 1,
-              clockwise: sweep == 1);
-        }
-        if (polygon != null)
-          _sampleArc(
-              current, end, rx, ry, rotation, large == 1, sweep == 1, polygon);
+        _appendArc(path, polygon, current, end, rx, ry, rotation, large == 1,
+            sweep == 1);
         current = end;
     }
     cubicControl = nextCubic;
@@ -216,11 +206,15 @@ Path parseAvatarPath(String data,
   return path;
 }
 
-// The reference volume tessellates elliptical arcs by their sagitta.
-void _sampleArc(Offset a, Offset b, double rx, double ry, double rotation,
-    bool large, bool sweep, List<Offset> out) {
+void _appendArc(Path path, List<Offset>? polygon, Offset a, Offset b, double rx,
+    double ry, double rotation, bool large, bool sweep) {
+  void line() {
+    if (a != b) path.lineTo(b.dx, b.dy);
+    polygon?.add(b);
+  }
+
   if (rx == 0 || ry == 0 || a == b) {
-    out.add(b);
+    line();
     return;
   }
   final phi = (rotation % 360) * math.pi / 180;
@@ -230,7 +224,7 @@ void _sampleArc(Offset a, Offset b, double rx, double ry, double rotation,
   final y = -sin * delta.dx + cos * delta.dy;
   final fit = x * x / (rx * rx) + y * y / (ry * ry);
   if (!fit.isFinite) {
-    out.add(b);
+    line();
     return;
   }
   if (fit > 1) {
@@ -240,7 +234,7 @@ void _sampleArc(Offset a, Offset b, double rx, double ry, double rotation,
   }
   final xTerm = ry * ry * x * x, yTerm = rx * rx * y * y;
   if (xTerm + yTerm == 0) {
-    out.add(b);
+    line();
     return;
   }
   final coef = (large == sweep ? -1 : 1) *
@@ -255,11 +249,30 @@ void _sampleArc(Offset a, Offset b, double rx, double ry, double rotation,
       start.dx * end.dx + start.dy * end.dy);
   if (!sweep && travel > 0) travel -= 2 * math.pi;
   if (sweep && travel < 0) travel += 2 * math.pi;
+
+  Offset offsetAt(double t) {
+    final x = rx * math.cos(t), y = ry * math.sin(t);
+    return Offset(cos * x - sin * y, sin * x + cos * y);
+  }
+
+  // Use the same ellipse for the path and the volume. Each arc of at most
+  // 90 degrees is an exact rational quadratic.
+  final segments = (travel.abs() / (math.pi / 2)).ceil().clamp(1, 4);
+  final span = travel / segments;
+  final weight = math.cos(span / 2);
+  for (var i = 0; i < segments; i++) {
+    final control = center + offsetAt(initial + span * (i + .5)) / weight;
+    final end =
+        i + 1 == segments ? b : center + offsetAt(initial + span * (i + 1));
+    path.conicTo(control.dx, control.dy, end.dx, end.dy, weight);
+  }
+
+  if (polygon == null) return;
+  // The reference volume tessellates elliptical arcs by their sagitta.
   final step = 2 * math.acos(math.max(-1, 1 - .02 / math.max(rx, ry)));
   final count = (travel.abs() / step).ceil().clamp(4, 256);
   for (var i = 1; i <= count; i++) {
     final t = initial + travel * i / count;
-    final x = rx * math.cos(t), y = ry * math.sin(t);
-    out.add(center + Offset(cos * x - sin * y, sin * x + cos * y));
+    polygon.add(center + offsetAt(t));
   }
 }
