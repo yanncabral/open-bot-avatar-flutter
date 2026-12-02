@@ -104,6 +104,7 @@ class SurfaceField {
       temp = previous;
     }
 
+    _truncateToHalfPrecision(field);
     return _pack(field, bounds,
         origin: origin,
         z0: -stepZ,
@@ -227,6 +228,18 @@ class SurfaceField {
       }
     }
     return distances;
+  }
+
+  // Match the reference glass texture's truncation to binary16 before
+  // storing the values in Flutter's portable fixed-point RGBA atlas.
+  static void _truncateToHalfPrecision(Float32List field) {
+    final bits =
+        Uint32List.view(field.buffer, field.offsetInBytes, field.length);
+    for (var i = 0; i < bits.length; i++) {
+      final raw = bits[i];
+      final exponent = (raw >> 23) & 0xff;
+      bits[i] = exponent <= 112 ? raw & 0x80000000 : raw & 0xffffe000;
+    }
   }
 
   static SurfaceField _pack(
