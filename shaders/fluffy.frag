@@ -62,6 +62,10 @@ float brushedHeight(vec3 root, vec3 lean) {
 vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
                    vec3 normal, vec3 sweep, vec2 edge, float edgePull) {
   const float density = 1.82;
+  float detail = min(1., 1. / (2.56 * pixelSize));
+  float rootFraction = max(2., ceil(8. * sqrt(detail))) / 8.;
+  // The shader samples round sections, so preserve area as roots are culled.
+  float widthScale = inversesqrt(rootFraction);
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
   float rise = max(0., altitude - .585);
@@ -74,6 +78,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   // estimated footprint, including the corners.
   for (int i = 0; i < 9; i++) {
     vec2 id = cell + vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.);
+    if (rootFraction < 1. && hash(vec3(id, surface + 47.)) >= rootFraction) continue;
     float variation = hash(vec3(id, surface));
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
     float fiberLength = mix(1.6, 3.8, lengthSeed);
@@ -88,7 +93,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     vec2 along = surface == 11. ? direction.zy :
                  surface == 21. ? direction.xz : direction.xy;
     vec2 center = root + density * fiberLength * progress * along;
-    float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress);
+    float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress) * widthScale;
     float aa = min(.19, pixelSize * .28);
     float crossDistance = length(position - center) / density;
     float strand = 1. - smoothstep(max(0., width - aa), width + aa, crossDistance);
