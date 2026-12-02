@@ -47,7 +47,8 @@ Future<FluffyBodyImage?> renderFluffyBody(
   final radius =
       (math.sqrt(width * width + height * height + depth * depth) + 4)
           .ceilToDouble();
-  final density = pixelsPerUnit * bodyScale;
+  // The coat is rasterized before the body-to-mark transform is applied.
+  final density = pixelsPerUnit;
   final pixels = (2 * radius * density).ceil().clamp(32, 1024);
   final eyes = ink.a == 0 ? const <Path>[] : geometry.eyeShapes(pose).toList();
   final sockets = [

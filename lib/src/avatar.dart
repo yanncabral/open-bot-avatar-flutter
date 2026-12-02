@@ -127,7 +127,6 @@ class OpenBotAvatar extends StatefulWidget {
 typedef _CoatKey = ({
   AvatarGeometry geometry,
   double depth,
-  double bodyScale,
   double yaw,
   double pitch,
   ({Offset gaze, double left, double right, double arc, double slit})? eyes,
@@ -151,13 +150,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void _prepareCoat() {
     final pose = _frame.value.pose;
     final key = widget.material == AvatarMaterial.fluffy &&
+            AvatarPainter.scaleForBody(pose) > .001 &&
             widget.depth > 0 &&
             _surfacePixelsPerUnit.isFinite &&
             _surfacePixelsPerUnit > 0
         ? (
             geometry: _geometry,
             depth: widget.depth,
-            bodyScale: AvatarPainter.scaleForBody(pose),
             yaw: pose.yaw,
             pitch: pose.pitch,
             eyes:
@@ -174,8 +173,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       _coat?.image.dispose();
       _coat = null;
     }
-    if (key == null || key.bodyScale <= .001 || _coatPending || _coatAttempted)
-      return;
+    if (key == null || _coatPending || _coatAttempted) return;
     // The coat can be reused across root-only motion. Avoid submitting
     // jobs for a view or eye shape that is currently changing each tick.
     if (!_still && _time - _coatChangedAt < .15) return;

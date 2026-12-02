@@ -269,7 +269,7 @@ class AvatarPainter extends CustomPainter {
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,
-            pixelSize: pixelSize / bodyScale,
+            pixelSize: pixelSize,
             cy: project.cy,
             sy: project.sy,
             cp: project.cp,
