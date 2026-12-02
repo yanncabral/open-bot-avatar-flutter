@@ -603,13 +603,11 @@ class _VolumePart {
                       0, 1 - math.pow((level - wall) / filletDepth, 2))));
       final path = distances == null
           ? _profileSlice(profile!, level)
-          : box == null && inset <= .0001
-              ? outline
-              : _contour(distances, inset, box);
+          : _contour(distances, inset, box);
       if (path.getBounds().isEmpty) return;
       // Cull with the clearance of the generated slice, which can differ
       // from the requested inset when a contour runs between grid samples.
-      final gap = identical(path, outline) ? 0.0 : _sliceInset(path);
+      final gap = _sliceInset(path);
       yield (axis: axis, at: -level, inset: gap, outline: path);
       yield (axis: axis, at: level, inset: gap, outline: path);
     }
