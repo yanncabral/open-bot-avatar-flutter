@@ -27,6 +27,24 @@ void main() {
     expect(firstBytes.any((value) => value != 0), isTrue);
   });
 
+  test('small glass exports preserve coverage across the material grid',
+      () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      material: AvatarMaterial.glass,
+      view: (yaw: 0, pitch: 0),
+      reducedMotion: true,
+      size: 24,
+    );
+    addTearDown(image.dispose);
+    final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    int alpha(int x, int y) => data.getUint8((y * 24 + x) * 4 + 3);
+
+    // Reference at 1x DPR has alpha 203 on the handle and 88 on the top edge.
+    expect(alpha(17, 10), closeTo(203, 8));
+    expect(alpha(13, 4), closeTo(88, 8));
+  });
+
   test('captures a glass mark with no mounted widget or controller', () async {
     final definition = getAvatarExample('mug')!;
     final pose = computeAvatarPose(
