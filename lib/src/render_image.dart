@@ -84,11 +84,16 @@ Future<Image> renderAvatarImage({
         }
       }
 
-      if (fluffy) {
-        bodyImage = await renderFluffyBody(
-            geometry, volume, current.pose, color, eyeColor, scale);
-      } else {
+      if (!fluffy) {
         surface = await prepare(volume, highQuality);
+      } else if (AvatarPainter.scaleForBody(current.pose) > .001) {
+        try {
+          bodyImage = await renderFluffyBody(
+              geometry, volume, current.pose, color, eyeColor, scale);
+        } on Exception {
+          // The same shader can back both image export and the live widget.
+          surface = await prepare(volume, highQuality);
+        }
       }
       if (surface != null || fluffy) {
         final outlines = <String, Path>{};
