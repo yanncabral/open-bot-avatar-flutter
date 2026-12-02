@@ -256,6 +256,24 @@ vec3 roundedNormal(vec3 p, vec3 n) {
   return normalize(n + .78 * (p - pivot) / extent);
 }
 
+float socketFiberTexel(vec2 cell) {
+  return texture(rootVolume, (mod(cell, 128.) + 384.5) / 512.).g;
+}
+
+float socketFiberTile(vec2 point) {
+  vec2 samplePoint = point * 8. - .5;
+  vec2 cell = floor(samplePoint), f = fract(samplePoint);
+  return mix(mix(socketFiberTexel(cell), socketFiberTexel(cell + vec2(1., 0.)), f.x),
+             mix(socketFiberTexel(cell + vec2(0., 1.)), socketFiberTexel(cell + 1.), f.x), f.y);
+}
+
+float socketFibers(vec3 p, vec3 normal) {
+  vec3 weights = pow(abs(normal), vec3(5.));
+  weights /= max(.001, dot(weights, vec3(1.)));
+  return dot(weights, vec3(socketFiberTile(p.zy),
+                          socketFiberTile(p.xz), socketFiberTile(p.xy)));
+}
+
 vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local, vec2 outward,
           bool fiberOnly, vec2 fiberLightData, float pocketDepth) {
   vec3 normal = view * roundedNormal(p, n);
@@ -273,14 +291,15 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   float grazing = 1. - smoothstep(.09, .83, abs(normal.z));
   float backlit = smoothstep(-.20, .79, dot(normal.xy, vec2(.66, -.75)));
   float upper = dot(outward, normalize(vec2(.96, -.28)));
+  float fibers = socket < 3.7 ? socketFibers(p, n) : .5;
   float buried = smoothstep(-.12, .82, pocketDepth);
-  float crease = (1. - smoothstep(-.12, 1.65 + 1.30 * upper, socket))
+  float crease = (1. - smoothstep(-.12, 1.65 + 1.30 * upper + .6 * (fibers - .5), socket))
     * mix(.24, 1., buried);
   float contact = (1. - smoothstep(-.04, .38, socket)) * mix(.35, 1., buried);
   float lip = smoothstep(.03,.49,socket) * (1. - smoothstep(1.10,3.65,socket));
   float gathered = clamp(.22 - .52 * outward.x + 1.14 * outward.y, 0., 1.22);
   float fiberLight = (sheen + .46 * grazing * backlit * rimExposure) * (1. - crease)
-    + lip * (.14 + .22 * height) * gathered * mix(.40, 1., local.z);
+    + lip * (.14 + .22 * fibers) * gathered * mix(.40, 1., local.z);
   diffuseLevel *= (1. - .48 * crease * (.76 + .18 * upper)) * (1. - (.36 + .04 * upper) * contact);
   float fill = .925 + .075 * smoothstep(.22, .81, height);
   float backing = diffuseLevel * fill;
