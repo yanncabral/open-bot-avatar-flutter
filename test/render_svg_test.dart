@@ -703,16 +703,31 @@ void main() {
         hasLength(ordered.length));
   });
 
-  test('SVG clamps requested display dimensions like the reference', () {
-    String render(double size) => renderAvatarSvg(
+  test('SVG matches the reference dimensions and keeps full slice detail', () {
+    // Standalone renderAvatarSvg at upstream e10afe4 draws 52 body slices.
+    for (final (size, dimensions) in <(double?, String?)>[
+      (null, null),
+      (0, null),
+      (double.nan, null),
+      (1, '8'),
+      (24.126, '24.13'),
+      (5000, '4096'),
+    ]) {
+      final svg = renderAvatarSvg(
           definition: definition,
           size: size,
-          reducedMotion: true,
-        );
-
-    expect(render(1), contains('width="8" height="8"'));
-    expect(render(5000), contains('width="4096" height="4096"'));
-    expect(render(0), isNot(contains(' width="0"')));
+          view: (yaw: .65, pitch: 0),
+          reducedMotion: true);
+      final openingTag = svg.substring(0, svg.indexOf('>'));
+      if (dimensions == null) {
+        expect(openingTag, isNot(contains(' width=')));
+        expect(openingTag, isNot(contains(' height=')));
+      } else {
+        expect(
+            openingTag, contains('width="$dimensions" height="$dimensions"'));
+      }
+      expect(RegExp(r'<use ').allMatches(svg), hasLength(52), reason: '$size');
+    }
   });
 
   test('legacy motion presets resolve independently of explicit overrides', () {

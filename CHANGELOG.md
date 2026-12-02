@@ -1,3 +1,7 @@
+## Unreleased
+
+- Round standalone SVG display dimensions to match the original renderer.
+
 ## 0.6.6
 
 - Preserve the shrinking body until it fully disappears behind a state mark.

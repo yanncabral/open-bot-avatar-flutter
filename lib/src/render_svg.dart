@@ -523,7 +523,7 @@ class _SvgCanvas implements Canvas {
         ? ''
         : '<title>${const HtmlEscape(HtmlEscapeMode.element).convert(label)}</title>';
     final dimension = size != null && size.isFinite && size > 0
-        ? _svgNumber(size.clamp(8.0, 4096.0))
+        ? _sceneRounded(size.clamp(8.0, 4096.0))
         : null;
     final dims =
         dimension == null ? '' : ' width="$dimension" height="$dimension"';
