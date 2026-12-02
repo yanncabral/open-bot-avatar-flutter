@@ -168,7 +168,8 @@ link, run:
 (
   set -e
   (cd example && flutter build web --wasm)
-  test ! -e test/assets && test ! -L test/assets
+  test ! -e test/assets
+  test ! -L test/assets
   ln -s ../example/build/web/assets test/assets
   trap 'unlink test/assets' EXIT
   flutter test --platform chrome --wasm test/glass_test.dart test/fluffy_test.dart
