@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.5
 
 - Support high-density image exports with a fixed logical display size.
 - Refine eye socket coverage sampling to better match material eye edges.
