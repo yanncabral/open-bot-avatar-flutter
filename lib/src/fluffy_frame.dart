@@ -145,6 +145,7 @@ class FluffyFrame {
     raster.addSurface(projected.first, bodyIndices);
     final keepShell = keepCoat();
     for (var i = 1; i <= drawn; i++) {
+      yield null;
       final layer = projected[i];
       final cutoff = .21 + .59 * i / shells;
       raster.addSurface(layer, mesh.indices,
@@ -185,9 +186,16 @@ class FluffyFrame {
       hidden[root] = 1;
       return true;
     }, shadeSection: capture(hair));
-    yield null;
-    raster.addStrands(hairMesh,
-        accepts: keepCoat(strand: true), hidden: hidden);
+    final keepStrand = keepCoat(strand: true);
+    const strandBatch = 4096;
+    for (var first = 0; first < strands; first += strandBatch) {
+      yield null;
+      raster.addStrands(hairMesh,
+          accepts: keepStrand,
+          hidden: hidden,
+          firstStrand: first,
+          endStrand: math.min(strands, first + strandBatch));
+    }
     yield null;
     final strandLods = Float64List(hairMesh.length ~/ 3)
       ..fillRange(0, hairMesh.length ~/ 3, double.nan);

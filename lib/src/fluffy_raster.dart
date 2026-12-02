@@ -93,9 +93,14 @@ class FluffyRaster {
   /// Adds projected hair ribbons, with eight XYZ vertices per ribbon.
   /// The identifier written to [triangle] is the strip vertex's index.
   void addStrands(Float32List positions,
-      {CoatCoverage? accepts, Uint8List? hidden}) {
-    for (var root = 0; root < positions.length ~/ 3; root += 8) {
-      if (hidden != null && hidden[root ~/ 8] != 0) continue;
+      {CoatCoverage? accepts,
+      Uint8List? hidden,
+      int firstStrand = 0,
+      int? endStrand}) {
+    final end = endStrand ?? positions.length ~/ 24;
+    for (var strand = firstStrand; strand < end; strand++) {
+      if (hidden != null && hidden[strand] != 0) continue;
+      final root = strand * 8;
       for (var face = 0; face < 6; face++) {
         final a = root + face;
         addTriangle(positions, a, a + 1, a + 2, a, accepts: accepts);
