@@ -5,10 +5,65 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
 import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/fiber_texture.dart';
+import 'package:open_bot_avatar/src/dye_ramp.dart';
 import 'package:open_bot_avatar/src/volume.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('pigment ramps match reference values across the color range', () async {
+    const reference = {
+      0xff000000: (
+        0.0,
+        [
+          [0, 0, 0],
+          [12, 12, 12],
+          [81, 81, 81]
+        ]
+      ),
+      0xffffffff: (
+        0.0,
+        [
+          [62, 62, 62],
+          [245, 245, 245],
+          [255, 255, 255]
+        ]
+      ),
+      0xffffe11e: (
+        1.0,
+        [
+          [56, 48, 2],
+          [254, 224, 30],
+          [255, 243, 175]
+        ]
+      ),
+      0xff2563eb: (
+        0.0,
+        [
+          [0, 1, 7],
+          [37, 98, 233],
+          [104, 155, 255]
+        ]
+      ),
+    };
+    for (final MapEntry(key: color, value: (yellow, samples))
+        in reference.entries) {
+      final ramp = DyeRamp(Color(color));
+      try {
+        final data =
+            (await ramp.image.toByteData(format: ImageByteFormat.rawRgba))!;
+        expect(ramp.yellow, yellow);
+        for (final (index, texel) in [0, 39, 95].indexed) {
+          for (var channel = 0; channel < 3; channel++) {
+            expect(data.getUint8(texel * 4 + channel),
+                closeTo(samples[index][channel], 1));
+          }
+        }
+      } finally {
+        ramp.image.dispose();
+      }
+    }
+  });
 
   test('fiber atlas keeps the reference seed and first mip average', () {
     final atlas = FiberTexture.atlas();
