@@ -269,7 +269,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         }
         return;
       }
-      setState(() => _coat = coat);
+      _coat = coat;
+      _repaintMaterial();
     });
   }
 
@@ -596,11 +597,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _markImages.remove(key)?.image.dispose();
         _markImages[key] = mark;
         final value = _frame.value;
-        _frame.value = AvatarFrame(value.pose, value.time, value.still,
-            placedMarks: value.placedMarks);
+        _repaintMaterial();
         _prepareFluffyMarks(value.placedMarks ?? const []);
       });
     }
+  }
+
+  void _repaintMaterial() {
+    final frame = _frame.value;
+    _frame.value = AvatarFrame(frame.pose, frame.time, frame.still,
+        placedMarks: frame.placedMarks);
   }
 
   void _clearMarkImages() {

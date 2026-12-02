@@ -171,12 +171,10 @@ void main() {
           still: true,
         ),
       ));
-      ui.Image? coat() =>
-          (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
-                  as AvatarPainter)
-              .liveBodyImage
-              ?.call()
-              ?.image;
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+              as AvatarPainter;
+      ui.Image? coat() => painter().liveBodyImage?.call()?.image;
       Future<ui.Image?> waitForCoat() async {
         final deadline = DateTime.now().add(const Duration(seconds: 5));
         while (coat() == null && DateTime.now().isBefore(deadline)) {
@@ -188,11 +186,16 @@ void main() {
 
       final front = await waitForCoat();
       expect(front, isNotNull);
+      final attachedPainter = painter();
       controller.view = (yaw: 1, pitch: 0);
       await tester.pump();
       final turned = await waitForCoat();
       expect(turned, isNotNull);
       expect(turned, isNot(same(front)));
+      // The independent shader load may replace the painter once.
+      if (painter().surface == attachedPainter.surface) {
+        expect(painter(), same(attachedPainter));
+      }
       await tester.pumpWidget(const SizedBox());
     });
     controller.dispose();
