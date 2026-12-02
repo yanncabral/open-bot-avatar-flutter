@@ -123,24 +123,48 @@ void main() {
     final controller = getAvatarExample('controller')!;
     // Upstream avatarFrame shape indices and eye order at default depth.
     const samples = [
-      (.3, 0.0, [(11, 42), (12, 58)]),
-      (1.57, 0.0, [(17, 58), (25, 42)]),
-      (-1.57, .2, <(int, int)>[]),
-      (.95, -.25, [(27, 42), (28, 58)]),
-      (-.95, .25, [(17, 42), (25, 58)]),
+      (.3, 0.0, [(11, 42), (12, 58)], [1, 0, 0, .98006658, 0, -1.96140090]),
+      (
+        1.57,
+        0.0,
+        [(17, 58), (25, 42)],
+        [.29628087, .18974925, 0, .98006658, 49.51246919, -9.35175217]
+      ),
+      (-1.57, .2, <(int, int)>[], <double>[]),
+      (
+        .95,
+        -.25,
+        [(27, 42), (28, 58)],
+        [.79608380, -.03024671, 0, .99875026, 19.27360616, 2.17301407]
+      ),
+      (
+        -.95,
+        .25,
+        [(17, 42), (25, 58)],
+        [.31532236, -.41277560, 0, .90044710, 19.99911259, 23.66882346]
+      ),
     ];
-    for (final (yaw, pitch, expected) in samples) {
+    for (final (yaw, pitch, expected, matrix) in samples) {
       final frame = buildAvatarFrame(
           definition: controller,
           reducedMotion: true,
           view: (yaw: yaw, pitch: pitch));
-      final actual = [
-        for (final (index, command)
-            in frame.commands.whereType<AvatarPathCommand>().indexed)
-          if (command.color?.toARGB32() == 0xff151515)
-            (index, command.path.getBounds().center.dx.round()),
+      final eyes = frame.commands
+          .whereType<AvatarPathCommand>()
+          .indexed
+          .where((entry) => entry.$2.color?.toARGB32() == 0xff151515)
+          .toList();
+      final order = [
+        for (final (index, command) in eyes)
+          (index, command.path.getBounds().center.dx.round()),
       ];
-      expect(actual, expected, reason: 'yaw $yaw, pitch $pitch');
+      final orientation = 'yaw $yaw, pitch $pitch';
+      expect(order, expected, reason: orientation);
+      if (eyes.isEmpty) continue;
+      final (:a, :b, :c, :d, :x, :y) = eyes.first.$2.transform;
+      expect([a, b, c, d, x, y],
+          orderedEquals(matrix.map((value) => closeTo(value, .001))),
+          reason: orientation);
     }
   });
 
