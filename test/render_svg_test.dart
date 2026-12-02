@@ -168,6 +168,48 @@ void main() {
     }
   });
 
+  test('mixed eye shapes follow the reference slice paint order', () {
+    // Eye command indices and identity from avatarFrame at upstream e10afe4.
+    const samples = [
+      ('controller', .4, -.24, [(7, 0), (8, 1)]),
+      ('controller', 1.2, .27, [(18, 1), (26, 0)]),
+      ('controller', -1.1, .3, [(19, 0), (27, 1)]),
+      ('mug', .4, -.24, [(40, 1), (41, 0)]),
+      ('mug', 1.2, .27, [(40, 1), (53, 0)]),
+      ('mug', -1.1, .3, [(33, 1)]),
+      ('sprout', .4, -.24, [(81, 1), (85, 0)]),
+      ('sprout', 1.2, .27, [(73, 1), (117, 0)]),
+      ('sprout', -1.1, .3, [(122, 1)]),
+    ];
+    final state = AvatarStateDefinition(
+        id: 'mixed',
+        builder: (context) => context.base
+          ..arc = .35
+          ..slit = .4
+          ..blink = .25
+          ..squintLeft = .3
+          ..squintRight = .6
+          ..gaze = const Offset(.55, -.4));
+    for (final (id, yaw, pitch, expected) in samples) {
+      final definition = getAvatarExample(id)!;
+      final frame = buildAvatarFrame(
+          definition: definition,
+          state: state,
+          reducedMotion: true,
+          view: (yaw: yaw, pitch: pitch));
+      final order = [
+        for (final (index, command)
+            in frame.commands.whereType<AvatarPathCommand>().indexed)
+          if (command.color?.toARGB32() == avatarDefaultEyeColor.toARGB32())
+            (
+              index,
+              command.path.getBounds().center.dx < definition.eyes.x ? 0 : 1
+            )
+      ];
+      expect(order, expected, reason: '\$id at yaw \$yaw, pitch \$pitch');
+    }
+  });
+
   test('animated ribbon gradients track the reference working and done frames',
       () {
     final mug = getAvatarExample('mug')!;
