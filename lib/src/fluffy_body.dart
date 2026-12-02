@@ -139,14 +139,19 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
 
 Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds) async {
   final Uint8List bytes;
+  final mips = FiberTexture.rootMips;
   final bands = kIsWeb || job.pixels < 160 ? 1 : 4;
   if (bands == 1) {
-    bytes = await compute(_renderCoat, job);
+    bytes = await compute(_renderBand, (job, mips, 0, job.pixels));
   } else {
     final tiles = await Future.wait([
       for (var i = 0; i < bands; i++)
-        compute(_renderBand,
-            (job, i * job.pixels ~/ bands, (i + 1) * job.pixels ~/ bands)),
+        compute(_renderBand, (
+          job,
+          mips,
+          i * job.pixels ~/ bands,
+          (i + 1) * job.pixels ~/ bands
+        )),
     ]);
     bytes = Uint8List(job.pixels * job.pixels * 4);
     var at = 0;
@@ -161,27 +166,26 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds) async {
   return (image: await decoder.future, bounds: bounds);
 }
 
-Uint8List _renderCoat(_CoatJob job, {int startRow = 0, int? endRow}) =>
-    FluffyFrame(job.geometry).render(
-      job.view,
-      job.color,
-      pixels: job.pixels,
-      startRow: startRow,
-      endRow: endRow,
-      radius: job.radius,
-      scale: job.density,
-      ink: job.ink,
-      socketFibers: job.fibers,
-      socket: job.sockets.isEmpty
-          ? null
-          : (point, z, normalZ) {
-              for (final socket in job.sockets) {
-                final sample = socket.sample(point, z, normalZ);
-                if (sample != null) return sample;
-              }
-              return null;
-            },
-    );
-
-Uint8List _renderBand((_CoatJob, int, int) band) =>
-    _renderCoat(band.$1, startRow: band.$2, endRow: band.$3);
+Uint8List _renderBand((_CoatJob, List<Uint8List>, int, int) band) {
+  final (job, mips, startRow, endRow) = band;
+  return FluffyFrame(job.geometry, rootMips: mips).render(
+    job.view,
+    job.color,
+    pixels: job.pixels,
+    startRow: startRow,
+    endRow: endRow,
+    radius: job.radius,
+    scale: job.density,
+    ink: job.ink,
+    socketFibers: job.fibers,
+    socket: job.sockets.isEmpty
+        ? null
+        : (point, z, normalZ) {
+            for (final socket in job.sockets) {
+              final sample = socket.sample(point, z, normalZ);
+              if (sample != null) return sample;
+            }
+            return null;
+          },
+  );
+}

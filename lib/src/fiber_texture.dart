@@ -95,11 +95,11 @@ class FiberTexture {
     }
   }
 
-  static Uint8List atlas() {
-    final rgba = Uint8List(side * side * 4);
-    for (var i = 3; i < rgba.length; i += 4) {
-      rgba[i] = 255;
-    }
+  // The CPU rasterizer and shader atlas use the same immutable mip chain.
+  static final rootMips = List<Uint8List>.unmodifiable(_buildRootMips());
+
+  static List<Uint8List> _buildRootMips() {
+    final levels = <Uint8List>[];
     var seed = 73021;
     var volume = Uint8List(64 * 64 * 64);
     for (var i = 0; i < volume.length; i++) {
@@ -107,18 +107,8 @@ class FiberTexture {
       seed = (seed * 1664525 + 1013904223).toUnsigned(32);
       volume[i] = seed >>> 24;
     }
-    for (var level = 0, n = 64; level <= 6; level++, n ~/= 2) {
-      for (var z = 0; z < n; z++) {
-        final left = z % 8 * n + (level > 2 ? 256 : 0);
-        final top = z ~/ 8 * n + (level > 2 ? (level - 3) * 8 : 0);
-        final channel = level > 2 ? 1 : level;
-        for (var y = 0; y < n; y++) {
-          for (var x = 0; x < n; x++) {
-            rgba[((top + y) * side + left + x) * 4 + channel] =
-                volume[(z * n + y) * n + x];
-          }
-        }
-      }
+    for (var n = 64; n >= 1; n ~/= 2) {
+      levels.add(volume.asUnmodifiableView());
       if (n == 1) break;
       final half = n ~/ 2;
       final next = Uint8List(half * half * half);
@@ -137,6 +127,28 @@ class FiberTexture {
         }
       }
       volume = next;
+    }
+    return levels;
+  }
+
+  static Uint8List atlas() {
+    final rgba = Uint8List(side * side * 4);
+    for (var i = 3; i < rgba.length; i += 4) {
+      rgba[i] = 255;
+    }
+    for (var level = 0, n = 64; level < rootMips.length; level++, n ~/= 2) {
+      final volume = rootMips[level];
+      for (var z = 0; z < n; z++) {
+        final left = z % 8 * n + (level > 2 ? 256 : 0);
+        final top = z ~/ 8 * n + (level > 2 ? (level - 3) * 8 : 0);
+        final channel = level > 2 ? 1 : level;
+        for (var y = 0; y < n; y++) {
+          for (var x = 0; x < n; x++) {
+            rgba[((top + y) * side + left + x) * 4 + channel] =
+                volume[(z * n + y) * n + x];
+          }
+        }
+      }
     }
     return rgba;
   }

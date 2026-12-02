@@ -11,31 +11,12 @@ import 'motion.dart';
 
 /// Renders the depth-tested coat into premultiplied RGBA bytes.
 class FluffyFrame {
-  FluffyFrame(this.geometry);
+  FluffyFrame(this.geometry, {List<Uint8List>? rootMips})
+      : _mips = rootMips ?? FiberTexture.rootMips;
 
   final FluffyStrands geometry;
-  static final _mips = _unpackMips();
+  final List<Uint8List> _mips;
   static final _tuftLodOffset = math.log(.42) / math.ln2;
-
-  static List<Uint8List> _unpackMips() {
-    final atlas = FiberTexture.atlas();
-    return List.generate(7, (level) {
-      final side = 64 >> level;
-      final mip = Uint8List(side * side * side);
-      for (var z = 0; z < side; z++) {
-        final left = z % 8 * side + (level > 2 ? 256 : 0);
-        final top = z ~/ 8 * side + (level > 2 ? (level - 3) * 8 : 0);
-        final channel = level > 2 ? 1 : level;
-        for (var y = 0; y < side; y++) {
-          for (var x = 0; x < side; x++) {
-            mip[(z * side + y) * side + x] =
-                atlas[((top + y) * FiberTexture.side + left + x) * 4 + channel];
-          }
-        }
-      }
-      return mip;
-    });
-  }
 
   Uint8List render(AvatarView view, Color color,
       {required int pixels,
@@ -370,8 +351,8 @@ class FluffyFrame {
     return t * t * (3 - 2 * t);
   }
 
-  static double _height(double x, double y, double z, double lx, double ly,
-      double lz, double lod, bool fewerReads) {
+  double _height(double x, double y, double z, double lx, double ly, double lz,
+      double lod, bool fewerReads) {
     final px = x / 15, py = y / 15, pz = z / 15;
     final dx = lx * .019, dy = ly * .019, dz = lz * .019;
     final pile = lod.clamp(0.0, 6.0);
@@ -398,13 +379,12 @@ class FluffyFrame {
         .clamp(0.0, 1.0);
   }
 
-  static double _blendMips(
-      double x, double y, double z, int level, double mix) {
+  double _blendMips(double x, double y, double z, int level, double mix) {
     final a = _volumeRead(x, y, z, level);
     return mix == 0 ? a : a + mix * (_volumeRead(x, y, z, level + 1) - a);
   }
 
-  static double _volumeRead(double x, double y, double z, int level) {
+  double _volumeRead(double x, double y, double z, int level) {
     final side = 64 >> level;
     final mip = _mips[level];
     final mask = side - 1;
