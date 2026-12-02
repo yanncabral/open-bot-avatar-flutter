@@ -26,7 +26,8 @@ class FluffyRaster {
   var _coverageStamp = 0;
 
   static const _sampleX = [.375, .875, .125, .625];
-  static const _sampleY = [.125, .375, .625, .875];
+  // The reference's sample pattern is in WebGL's bottom-up coordinates.
+  static const _sampleY = [.875, .625, .375, .125];
   late final _pixelScale = 2 * radius / size;
   late final _modelScale = size / (2 * radius);
   late final _centerX = List<double>.generate(
