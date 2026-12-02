@@ -106,36 +106,31 @@ float strandProgress(float rise) {
   return 2. / 3. + (rise - .28) / .60;
 }
 
+const float strandDensity = 2.3854; // sqrt(3.3 / .58)
+
+struct StrandSampling {
+  float rise;
+  float searchReach;
+  float rootFraction;
+  float widthScale;
+  float pixelAA;
+};
+
 // Evaluate tapered cross-sections of individual strands at a given height.
 // Roots are jittered in model space, so the same fibers remain attached to the
 // coat as it turns. The grid orientations are blended near a planar seam.
-vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
-                   vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket, float loft) {
+vec4 strandSection(vec2 xy, vec2 lean, float surface, float flow, vec3 tangent, vec3 bitangent,
+                   vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket, float loft,
+                   StrandSampling sampling) {
   // Keep the grid fixed in model space and vary how many roots survive
   // the projection. Near a seam, three grids share the coverage.
   float facing = abs(surface == 11. ? normal.x :
                     surface == 21. ? normal.y : normal.z);
   const float minimumFacing = .58;
-  const float density = 2.3854; // sqrt(3.3 / minimumFacing)
   float projectedFraction = minimumFacing / max(minimumFacing, facing);
-  float detail = min(1., 1. / (2.56 * pixelSize));
-  float passes = 8. * sqrt(detail);
-  // Spread each density step over a narrow size interval to avoid a
-  // simultaneous jump in the visible roots and their ribbon widths.
-  float ramp = smoothstep(0., .12, fract(passes));
-  float rootFraction = max(2., floor(passes) + ramp) / 8.;
-  // The shader samples round sections, so preserve area as roots are culled.
-  float widthScale = inversesqrt(rootFraction);
-  float activeFraction = rootFraction * projectedFraction;
-  vec2 position = xy * density;
-  // The reference strand starts above the body and rises quadratically.
-  // Fur is packed down against the socket rim.
-  float rise = max(0., altitude - (.52 * loft + .065));
-  // Above the average tip, center the search on a strand long enough
-  // to reach this slice.
-  float middleLength = max(2.7 * loft, rise / .48);
-  float middleProgress = strandProgress(rise / middleLength);
-  vec2 footprint = position - density * middleProgress * middleLength * lean * .86;
+  float activeFraction = sampling.rootFraction * projectedFraction;
+  vec2 position = xy * strandDensity;
+  vec2 footprint = position - sampling.searchReach * lean * .86;
   vec2 cell = floor(footprint);
   float coverage = 0.;
   vec3 samples = vec3(0.);
@@ -154,7 +149,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     if (socket < .10 - .08 * variation) continue;
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
     float fiberLength = mix(1.6, 3.8, lengthSeed) * loft;
-    float progress = strandProgress(rise / fiberLength);
+    float progress = strandProgress(sampling.rise / fiberLength);
     if (progress >= 1.) continue;
     vec2 root = id + .5 + vec2(variation - .5, lengthSeed - .5) * .62;
     float angle = flow + (variation - .5) * 2.6;
@@ -168,9 +163,9 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     vec3 offset = .93 * progress * comb + squaredProgress * (bend - .12 * comb);
     vec2 along = surface == 11. ? offset.zy :
                  surface == 21. ? offset.xz : offset.xy;
-    vec2 center = root + density * fiberLength * along;
-    float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress) * widthScale;
-    vec2 delta = (position - center) / density;
+    vec2 center = root + strandDensity * fiberLength * along;
+    float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress) * sampling.widthScale;
+    vec2 delta = (position - center) / strandDensity;
     float crossDistance = length(delta);
     vec3 lateral = surface == 11. ? vec3(0., delta.y, delta.x) :
                    surface == 21. ? vec3(delta.x, 0., delta.y) :
@@ -178,7 +173,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     vec2 screenDelta = (mat3(viewX, viewY, viewZ) * lateral).xy;
     // A grazing view compresses a model-space section into fewer pixels.
     float foreshortening = length(screenDelta) / max(.001, crossDistance);
-    float aa = min(.19, rasterFootprint() * .28 / max(.5, foreshortening));
+    float aa = min(.19, sampling.pixelAA / max(.5, foreshortening));
     float strand = 1. - smoothstep(max(0., width - aa), width + aa, crossDistance);
     strand *= activation * (1. - smoothstep(.89, 1., progress));
     float contribution = (1. - coverage) * strand;
@@ -193,8 +188,25 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
 
 vec4 strands(vec3 point, vec3 foot, vec3 normal, vec3 lean, float altitude, float socket, vec2 local) {
   float loft = socketLoft(socket);
+  // The reference strand starts above the body and rises quadratically.
+  // Fur is packed down against the socket rim.
+  float rise = max(0., altitude - (.52 * loft + .065));
   // No ribbon can reach beyond the tip of the longest possible strand.
-  if (altitude - (.52 * loft + .065) >= .48 * 3.8 * loft) return vec4(0.);
+  if (rise >= .48 * 3.8 * loft) return vec4(0.);
+  // Above the average tip, center the search on a strand long enough
+  // to reach this slice.
+  float middleLength = max(2.7 * loft, rise / .48);
+  float middleProgress = strandProgress(rise / middleLength);
+  float searchReach = strandDensity * middleProgress * middleLength;
+  float pixelAA = rasterFootprint() * .28;
+  float detail = min(1., 1. / (2.56 * pixelSize));
+  float passes = 8. * sqrt(detail);
+  // Spread each density step over a narrow size interval to avoid a
+  // simultaneous jump in the visible roots and their ribbon widths.
+  float ramp = smoothstep(0., .12, fract(passes));
+  float rootFraction = max(2., floor(passes) + ramp) / 8.;
+  // The shader samples round sections, so preserve area as roots are culled.
+  float widthScale = inversesqrt(rootFraction);
   vec3 weights = pow(abs(normal), vec3(5.));
   weights /= max(.001, dot(weights, vec3(1.)));
   vec3 tangent = normalize(cross(normal,
@@ -205,9 +217,13 @@ vec4 strands(vec3 point, vec3 foot, vec3 normal, vec3 lean, float altitude, floa
   vec2 radial = local * vec2(1.7, 1.) + vec2(.001);
   vec2 edge = vec2(-radial.y, radial.x) / max(length(radial), .001);
   float edgePull = .88 * (1. - smoothstep(.4, 3.5, socket));
-  return weights.x * strandSection(point.zy, lean.zy, 11., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket, loft) +
-         weights.y * strandSection(point.xz, lean.xz, 21., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket, loft) +
-         weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket, loft);
+  StrandSampling sampling = StrandSampling(rise, searchReach, rootFraction, widthScale, pixelAA);
+  return weights.x * strandSection(point.zy, lean.zy, 11., flow, tangent, bitangent,
+                                    normal, lean, edge, edgePull, socket, loft, sampling) +
+         weights.y * strandSection(point.xz, lean.xz, 21., flow, tangent, bitangent,
+                                    normal, lean, edge, edgePull, socket, loft, sampling) +
+         weights.z * strandSection(point.xy, lean.xy, 31., flow, tangent, bitangent,
+                                    normal, lean, edge, edgePull, socket, loft, sampling);
 }
 
 vec3 dye(float exposure, float diffuse, float fiberLight, float fill) {
