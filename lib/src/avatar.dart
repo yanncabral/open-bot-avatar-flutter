@@ -718,14 +718,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       return true;
     });
     final generation = _markImageGeneration;
-    for (final (:part, :growth) in marks) {
-      final scale = part.scale.isFinite ? part.scale : 1.0;
+    for (final entry in marks) {
+      final part = entry.part;
       final pixelsPerUnit = _surfacePixelsPerUnit;
       final key = part.capsule ?? part.svg;
-      if (key == null ||
-          (scale * growth).abs() <= .0001 ||
-          !pixelsPerUnit.isFinite ||
-          pixelsPerUnit <= 0) continue;
+      if (key == null || !pixelsPerUnit.isFinite || pixelsPerUnit <= 0)
+        continue;
       final double density;
       final Future<FluffyBodyImage> Function(bool Function()) render;
       if (key is Rect &&

@@ -119,9 +119,8 @@ Future<Image> renderAvatarImage({
       if (surface != null || fluffy || depth == 0) {
         final outlines = <String, Path>{};
         final capsules = <Rect>{};
-        for (final (:part, :growth) in marks) {
-          final partScale = part.scale.isFinite ? part.scale : 1.0;
-          if ((partScale * growth).abs() <= .0001) continue;
+        for (final entry in marks) {
+          final part = entry.part;
           final capsule = part.capsule;
           if (fluffy &&
               capsule != null &&

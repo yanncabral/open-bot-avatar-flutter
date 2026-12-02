@@ -259,6 +259,7 @@ class AvatarFrame {
       if (entry.weight <= .45) continue;
       final growth = smooth((entry.weight - .45) / .55);
       for (final part in entry.mark.parts(context)) {
+        if (part.scale == 0) continue;
         final bounds = part.capsule ?? part.outline?.getBounds();
         if (bounds == null || !bounds.isFinite || bounds.isEmpty) continue;
         placed.add((part: part, growth: growth));
@@ -632,7 +633,6 @@ class AvatarPainter extends CustomPainter {
       final turn = part.turn.isFinite ? part.turn : 0.0;
       final offset = part.offset.isFinite ? part.offset : Offset.zero;
       final scale = (part.scale.isFinite ? part.scale : 1.0) * growth;
-      if (scale.abs() <= .0001) continue;
       canvas.save();
       canvas.translate(bounds.center.dx, bounds.center.dy);
       canvas.rotate(turn);

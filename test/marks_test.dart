@@ -90,6 +90,26 @@ void main() {
     expect(placed.single.growth, 1);
   });
 
+  test('marks retain tiny nonzero scales in captured vector frames', () {
+    final mark = AvatarMarkDefinition(
+      id: 'scaled',
+      builder: (_) => [
+        for (final scale in [0.0, .00009, -.00009])
+          AvatarMarkPart.capsule(width: 20, height: 20, scale: scale),
+      ],
+    );
+    final frame = buildAvatarFrame(
+      definition: getAvatarExample('mug')!,
+      pose: AvatarPose()..showMark(mark),
+      reducedMotion: true,
+    );
+
+    final scales = frame.commands
+        .whereType<AvatarPathCommand>()
+        .map((command) => command.transform.a);
+    expect(scales, [.00009, -.00009]);
+  });
+
   testWidgets('controller switches the body to a custom SVG mark',
       (tester) async {
     final controller = AvatarController();
