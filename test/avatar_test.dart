@@ -228,7 +228,7 @@ void main() {
             return AvatarPose(
               lift: -context.time,
               yaw: -.3 + context.time * .002,
-              gaze: Offset(context.time * .001, 0),
+              gaze: Offset(context.time * .2, 0),
               blink: .9 + context.time,
               ribbons: .5,
             )..showMark(mark, (.46 + context.time * .05).clamp(.46, .50));
@@ -262,11 +262,17 @@ void main() {
       final lift = painter().frame.value.pose.lift;
       final blink = painter().frame.value.pose.blink;
       final gaze = painter().frame.value.pose.gaze;
+      final eyeOffset = painter().geometry.eyeOffset(gaze);
       final scale = AvatarPainter.scaleForBody(painter().frame.value.pose);
       await tester.pump(const Duration(milliseconds: 250));
       expect(painter().frame.value.pose.lift, isNot(lift));
       expect(painter().frame.value.pose.blink, isNot(blink));
       expect(painter().frame.value.pose.gaze, isNot(gaze));
+      expect(
+          (painter().geometry.eyeOffset(painter().frame.value.pose.gaze) -
+                  eyeOffset)
+              .distance,
+          greaterThan(.05));
       expect(
           painter().frame.value.placedMarks!.single.growth, isNot(markGrowth));
       expect(

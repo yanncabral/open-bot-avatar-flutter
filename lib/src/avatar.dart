@@ -130,13 +130,13 @@ class OpenBotAvatar extends StatefulWidget {
 
 typedef _CoatKey = ({
   AvatarView view,
+  AvatarEyeShapeInputs? eyes,
   _CoatStyle style,
 });
 
 typedef _CoatStyle = ({
   AvatarGeometry geometry,
   double depth,
-  AvatarEyeShapeInputs? eyes,
   bool approximateEyes,
   Color color,
   Color ink,
@@ -188,10 +188,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
               _surfacePixelsPerUnit > 0
           ? (
               view: (yaw: pose.yaw, pitch: pose.pitch),
+              eyes: _coatEyes(pose, reuse: reuse),
               style: (
                 geometry: _geometry,
                 depth: widget.depth,
-                eyes: _coatEyes(pose, reuse: reuse),
                 approximateEyes: reuse && widget.eyeColor.a > 0,
                 color: widget.color.withValues(alpha: 1),
                 ink: widget.eyeColor,
@@ -248,7 +248,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       cached == target ||
       (reuse &&
           cached.style == target.style &&
-          _withinCoatTolerance(cached.view, target.view, target.style));
+          _withinCoatTolerance(cached, target));
 
   // Native workers can sample motion immediately. On the web, sample only
   // after the pose has stayed reusable for several animation frames and
@@ -263,7 +263,23 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             _time - _lastCoatStart >= _liveCoatInterval);
   }
 
-  bool _withinCoatTolerance(AvatarView a, AvatarView b, _CoatStyle style) {
+  bool _withinCoatTolerance(_CoatKey cached, _CoatKey target) {
+    final a = cached.view, b = target.view, style = target.style;
+    final oldEyes = cached.eyes, newEyes = target.eyes;
+    var eyeShift = 0.0;
+    if (oldEyes != newEyes) {
+      if (oldEyes == null ||
+          newEyes == null ||
+          oldEyes.arc != 0 ||
+          oldEyes.slit != 0 ||
+          newEyes.arc != 0 ||
+          newEyes.slit != 0) return false;
+      // Bound the capsule's contour displacement by its translation and
+      // the full change in opening, which also covers its vertical offset.
+      eyeShift = (oldEyes.gaze - newEyes.gaze).distance +
+          math.max((oldEyes.left - newEyes.left).abs(),
+              (oldEyes.right - newEyes.right).abs());
+    }
     final volume = style.geometry.volume(style.depth);
     final rx = volume.bounds.width / 2;
     final ry = volume.bounds.height / 2;
@@ -276,7 +292,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         rx * (as * ap - bs * bp).abs() +
         rz * (ac * ap - bc * bp).abs();
     // Match the reference's 0.6 logical pixel displacement budget.
-    return Offset(dx, dy).distance * style.pixelsPerUnit / _devicePixelRatio <
+    return (Offset(dx, dy).distance + eyeShift) *
+            style.pixelsPerUnit /
+            _devicePixelRatio <
         .6;
   }
 
