@@ -43,8 +43,16 @@ float brushedHeight(vec3 root, vec3 lean) {
   vec3 p = root / 15.;
   vec3 stepUV = lean * .019;
   float locks = 4. * roots(p);
-  locks += 5. * (roots(p + 1.4 * stepUV) + roots(p - 1.4 * stepUV));
-  locks += roots(p + 3. * stepUV) + roots(p - 3. * stepUV);
+  // At small sizes the two inner taps on either side resolve into one.
+  if (pixelSize >= 1. / 1.28) {
+    locks += 5. * (roots(p + 1.4 * stepUV) + roots(p - 1.4 * stepUV));
+    locks += roots(p + 3. * stepUV) + roots(p - 3. * stepUV);
+  } else {
+    for (int i = 1; i <= 3; i++) {
+      vec3 delta = float(i) * stepUV;
+      locks += (4. - float(i)) * (roots(p + delta) + roots(p - delta));
+    }
+  }
   return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (roots(.42 * p) - .5), 0., 1.);
 }
 
