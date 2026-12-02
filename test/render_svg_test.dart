@@ -119,6 +119,31 @@ void main() {
     }
   });
 
+  test('flat eyes follow the reference slice paint order at oblique views', () {
+    final controller = getAvatarExample('controller')!;
+    // Upstream avatarFrame shape indices and eye order at default depth.
+    const samples = [
+      (.3, 0.0, [(11, 42), (12, 58)]),
+      (1.57, 0.0, [(17, 58), (25, 42)]),
+      (-1.57, .2, <(int, int)>[]),
+      (.95, -.25, [(27, 42), (28, 58)]),
+      (-.95, .25, [(17, 42), (25, 58)]),
+    ];
+    for (final (yaw, pitch, expected) in samples) {
+      final frame = buildAvatarFrame(
+          definition: controller,
+          reducedMotion: true,
+          view: (yaw: yaw, pitch: pitch));
+      final actual = [
+        for (final (index, command)
+            in frame.commands.whereType<AvatarPathCommand>().indexed)
+          if (command.color?.toARGB32() == 0xff151515)
+            (index, command.path.getBounds().center.dx.round()),
+      ];
+      expect(actual, expected, reason: 'yaw $yaw, pitch $pitch');
+    }
+  });
+
   test('animated ribbon gradients track the reference working and done frames',
       () {
     final mug = getAvatarExample('mug')!;
