@@ -63,7 +63,8 @@ Future<FluffyBodyImage?> renderFluffyBody(
   final mesh = variants.putIfAbsent(
       (cell, eyeScale),
       () => FluffyStrands(
-          volume, FluffyMesh.bake(volume, cell: cell, eyeScale: eyeScale)));
+          volume, FluffyMesh.bake(volume, cell: cell, eyeScale: eyeScale))
+        ..prepareRoots());
   return _renderImage((
     geometry: mesh,
     view: (yaw: pose.yaw, pitch: pose.pitch),

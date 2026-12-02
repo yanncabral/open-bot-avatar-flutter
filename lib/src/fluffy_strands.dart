@@ -67,6 +67,36 @@ class FluffyStrands {
   final _Vector _pivot, _extent;
   Offset get center => Offset(_pivot.x, _pivot.y);
 
+  late final Float64List _rootGeometry = _bakeRootGeometry();
+
+  void prepareRoots() {
+    // Initialize once on the mesh owner before sending it to a worker.
+    _rootGeometry;
+  }
+
+  Float64List _bakeRootGeometry() {
+    final roots = mesh.roots;
+    final geometry = Float64List(roots.length ~/ 8 * 10);
+    for (var i = 0; i < roots.length; i += 8) {
+      final p = _vector(roots[i], roots[i + 1], roots[i + 2]);
+      final n = _vector(roots[i + 3], roots[i + 4], roots[i + 5]).unit;
+      final normal = _shadingNormal(p, n);
+      final comb = _combNoise(p, n, roots[i + 6]);
+      final at = i ~/ 8 * 10;
+      geometry[at] = n.x;
+      geometry[at + 1] = n.y;
+      geometry[at + 2] = n.z;
+      geometry[at + 3] = normal.x;
+      geometry[at + 4] = normal.y;
+      geometry[at + 5] = normal.z;
+      geometry[at + 6] = _wave(p);
+      geometry[at + 7] = comb.x;
+      geometry[at + 8] = comb.y;
+      geometry[at + 9] = comb.z;
+    }
+    return geometry;
+  }
+
   int _passes(double scale) =>
       math.max(2, (8 * math.sqrt((scale / 2.56).clamp(0.0, 1.0))).ceil());
 
@@ -94,26 +124,25 @@ class FluffyStrands {
     final count = strandCount(scale);
     final vertices = Float32List(count * 8 * 3);
     final basis = _ViewBasis(view);
+    final geometry = _rootGeometry;
 
     var out = 0;
     for (var i = 0; i < count * 8; i += 8) {
       final position =
           _vector(mesh.roots[i], mesh.roots[i + 1], mesh.roots[i + 2]);
-      final n =
-          _vector(mesh.roots[i + 3], mesh.roots[i + 4], mesh.roots[i + 5]).unit;
+      final root = i ~/ 8 * 10;
+      final n = _vector(geometry[root], geometry[root + 1], geometry[root + 2]);
+      final rootNormal =
+          _vector(geometry[root + 3], geometry[root + 4], geometry[root + 5]);
       final variation = mesh.roots[i + 6], lengthSeed = mesh.roots[i + 7];
-      final (:p, :lean, :loft, :eye, :shading, body: _) =
-          _deform(position, n, basis, socket);
+      final (:p, :lean, :loft, :eye, :shading, body: _) = _deform(
+          position, n, basis, socket,
+          normal: rootNormal, wave: geometry[root + 6]);
 
-      final tangent =
-          n.cross(n.y.abs() < .93 ? _vector(0, 1, 0) : _vector(1, 0, 0)).unit;
-      final bitangent = n.cross(tangent);
-      final flow = 2.3 * math.sin(.24 * p.x + .13 * p.z + math.sin(.22 * p.y)) +
-          1.3 * math.sin(.32 * p.y - .15 * p.x);
-      final combAngle = flow + (variation - .5) * 2.6;
-      var comb = lean +
-          (tangent * math.cos(combAngle) + bitangent * math.sin(combAngle)) *
-              .24;
+      final noise = eye == null
+          ? _vector(geometry[root + 7], geometry[root + 8], geometry[root + 9])
+          : _combNoise(p, n, variation);
+      var comb = lean + noise;
       if (eye != null && eye.distance < 3.5) {
         final radial = Offset(1.7 * eye.local.dx + .001, eye.local.dy + .001);
         var edge = Offset(-radial.dy, radial.dx) / radial.distance;
@@ -210,6 +239,27 @@ class FluffyStrands {
     return output;
   }
 
+  _Vector _shadingNormal(_Vector position, _Vector n) {
+    final centered = position - _pivot;
+    final rounded = _vector(
+        centered.x / _extent.x, centered.y / _extent.y, centered.z / _extent.z);
+    return (n + rounded * .78).unit;
+  }
+
+  double _wave(_Vector position) =>
+      .21 * math.sin(position.dot(_vector(.11, .045, .08))) +
+      .14 * math.sin(.13 * position.y - .07 * position.z);
+
+  static _Vector _combNoise(_Vector p, _Vector n, double variation) {
+    final tangent =
+        n.cross(n.y.abs() < .93 ? _vector(0, 1, 0) : _vector(1, 0, 0)).unit;
+    final bitangent = n.cross(tangent);
+    final flow = 2.3 * math.sin(.24 * p.x + .13 * p.z + math.sin(.22 * p.y)) +
+        1.3 * math.sin(.32 * p.y - .15 * p.x);
+    final angle = flow + (variation - .5) * 2.6;
+    return (tangent * math.cos(angle) + bitangent * math.sin(angle)) * .24;
+  }
+
   ({
     _Vector p,
     _Vector lean,
@@ -218,14 +268,10 @@ class FluffyStrands {
     _Vector shading,
     _Vector body
   }) _deform(_Vector position, _Vector n, _ViewBasis basis,
-      StrandSocketSampler? socket) {
-    final centered = position - _pivot;
-    final rounded = _vector(
-        centered.x / _extent.x, centered.y / _extent.y, centered.z / _extent.z);
-    final shading = (n + rounded * .78).unit;
-    final wave = .21 * math.sin(position.dot(_vector(.11, .045, .08))) +
-        .14 * math.sin(.13 * position.y - .07 * position.z);
-    final angle = .22 + .94 * basis.x.dot(shading) + wave;
+      StrandSocketSampler? socket,
+      {_Vector? normal, double? wave}) {
+    final shading = normal ?? _shadingNormal(position, n);
+    final angle = .22 + .94 * basis.x.dot(shading) + (wave ?? _wave(position));
     final sweep =
         basis.x * math.sin(angle) + basis.y * math.cos(angle) + basis.z * .18;
     final lean = sweep - n * n.dot(sweep);
