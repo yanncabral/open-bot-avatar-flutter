@@ -517,7 +517,7 @@ class _VolumePart {
 
   /// Slice a lathe using a continuous field both inside and outside its rim.
   /// The height field alone has a steep discontinuity at the outline.
-  Path _profileSlice(_Profile profile, double level) {
+  ({Path path, double inset}) _profileSlice(_Profile profile, double level) {
     final distances = _outlineDistances;
     final values = Float64List(distances.length);
     final drop = level / math.max(scale, 1e-6);
@@ -601,13 +601,10 @@ class _VolumePart {
               (1 -
                   math.sqrt(math.max(
                       0, 1 - math.pow((level - wall) / filletDepth, 2))));
-      final path = distances == null
+      final (:path, inset: gap) = distances == null
           ? _profileSlice(profile!, level)
           : _contour(distances, inset, box);
       if (path.getBounds().isEmpty) return;
-      // Cull with the clearance of the generated slice, which can differ
-      // from the requested inset when a contour runs between grid samples.
-      final gap = _sliceInset(path);
       yield (axis: axis, at: -level, inset: gap, outline: path);
       yield (axis: axis, at: level, inset: gap, outline: path);
     }
@@ -725,19 +722,6 @@ class _VolumePart {
     return boxes;
   }
 
-  double _sliceInset(Path slice) {
-    var inset = double.infinity;
-    for (final contour in slice.computeMetrics()) {
-      final points = (contour.length / 3).ceil();
-      for (var i = 0; i < points; i++) {
-        final point =
-            contour.getTangentForOffset(contour.length * i / points)!.position;
-        inset = math.min(inset, _distance(point));
-      }
-    }
-    return inset.isFinite ? inset : 0;
-  }
-
   Iterable<VolumeSlice> horizontalSlices() sync* {
     final stride =
         math.max(1, (math.max(1.1, bounds.width / 40) / step).round());
@@ -808,7 +792,8 @@ class _VolumePart {
 
   /// Trace a level set on the sampled grid. An edge keeps the same integer ID
   /// in both neighboring cells so paths join without floating-point lookups.
-  Path _contour(Float64List values, double level, [_ThinBox? box]) {
+  ({Path path, double inset}) _contour(Float64List values, double level,
+      [_ThinBox? box]) {
     final neighbors = <int, List<int>>{};
     final points = <int, Offset>{};
     void connect(int a, int b) {
@@ -870,6 +855,8 @@ class _VolumePart {
     }
 
     final path = Path()..fillType = PathFillType.evenOdd;
+    var inset = double.infinity;
+    var pointIndex = 0;
     final visited = <int>{};
     for (final start in neighbors.keys) {
       if (visited.contains(start)) continue;
@@ -884,9 +871,15 @@ class _VolumePart {
         previous = current;
         current = next;
       }
-      if (current == start && loop.length >= 3) _appendSliceLoop(path, loop);
+      if (current != start || loop.length < 3) continue;
+      final contour = _simplifySliceLoop(loop, preserveWidth: false);
+      if (contour.length < 3) continue;
+      for (final point in contour) {
+        if (pointIndex++ % 3 == 0) inset = math.min(inset, _distance(point));
+      }
+      _drawSliceLoop(path, contour);
     }
-    return path;
+    return (path: path, inset: inset.isFinite ? inset : 0);
   }
 }
 
@@ -894,6 +887,12 @@ class _VolumePart {
 // Keep sharp corners where rounding would move the silhouette too far.
 void _appendSliceLoop(Path path, List<Offset> loop,
     {bool preserveWidth = false}) {
+  final contour = _simplifySliceLoop(loop, preserveWidth: preserveWidth);
+  if (contour.length >= 3) _drawSliceLoop(path, contour);
+}
+
+List<Offset> _simplifySliceLoop(List<Offset> loop,
+    {required bool preserveWidth}) {
   if (loop.length > 8) {
     const tolerance = .04;
     final count = loop.length;
@@ -940,8 +939,11 @@ void _appendSliceLoop(Path path, List<Offset> loop,
       for (var i = 0; i < count; i++)
         if (keep[i] != 0) loop[i]
     ];
-    if (loop.length < 3) return;
   }
+  return loop;
+}
+
+void _drawSliceLoop(Path path, List<Offset> loop) {
   final n = loop.length;
   final points = [
     for (final p in loop)
