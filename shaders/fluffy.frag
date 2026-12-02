@@ -529,6 +529,10 @@ vec4 traceCoat(vec2 xy) {
     if (layer > 0.) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
         * (.54 + .27 * layer);
+      // At grazing angles the ray crosses more pile within the same layer.
+      // Increase coverage only where this shell already contains fibers.
+      float grazing = 1. - smoothstep(.10, .43, abs(dot(n, rd)));
+      pile = mix(pile, 1., .20 * grazing * step(.01, pile));
       alpha *= pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
     }
     if (alpha < .001) continue;
