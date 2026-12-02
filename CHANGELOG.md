@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.2
 
 - Match the reference precision of eye morph paths in CSS scene frames and standalone SVG.
 - Keep translucent flat bodies in one compositing run when their eyes are invisible.
