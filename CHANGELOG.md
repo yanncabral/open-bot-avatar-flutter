@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 - Trace slice crossings in the same order and grid coordinates as the reference.
 - Preserve the original part layers and their cutouts at zero depth.
