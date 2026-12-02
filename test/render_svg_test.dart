@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
+import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 
 void main() {
   test('exports a deterministic frame of a state transition', () {
@@ -246,6 +247,38 @@ void main() {
         expect(bounds.topLeft.dy, closeTo(reference.top, .001));
         expect(bounds.bottomRight.dx, closeTo(reference.right, .001));
         expect(bounds.bottomRight.dy, closeTo(reference.bottom, .001));
+      }
+    }
+  });
+
+  test('SVG ribbons keep the original polygon vertices in paint order', () {
+    final pose = computeAvatarPose(
+        avatarId: definition.id, state: AvatarState.working, time: 2.8);
+    final geometry = AvatarGeometry(definition);
+    final pieces = geometry.ribbons(pose, geometry.volume(6).bounds);
+    final svg = renderAvatarSvg(definition: definition, pose: pose);
+    final paths = {
+      for (final match
+          in RegExp(r'<path id="([^"]+)"[^>]+ d="([^"]+)"').allMatches(svg))
+        match[1]!: match[2]!,
+    };
+    final ribbonIds =
+        RegExp(r'<use href="#([^"]+)" fill="url\(').allMatches(svg);
+    final expected = [
+      for (final front in [false, true])
+        ...pieces.where((piece) =>
+            piece.front == front && (piece.end - piece.start).distance > .01),
+    ];
+    expect(ribbonIds, hasLength(expected.length));
+    expect(expected, isNotEmpty);
+    for (final (index, match) in ribbonIds.indexed) {
+      final source = paths[match[1]]!;
+      final vertices = RegExp(r'[ML](-?[\d.]+) (-?[\d.]+)').allMatches(source);
+      expect(vertices, hasLength(expected[index].points.length));
+      for (final (vertex, coordinates) in vertices.indexed) {
+        final point = expected[index].points[vertex];
+        expect(double.parse(coordinates[1]!), closeTo(point.dx, .00001));
+        expect(double.parse(coordinates[2]!), closeTo(point.dy, .00001));
       }
     }
   });

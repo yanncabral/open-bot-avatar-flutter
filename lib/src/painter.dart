@@ -503,10 +503,17 @@ class AvatarPainter extends CustomPainter {
       final middle = colorAt((piece.from + piece.to) / 2);
       final path = Path()..addPolygon(piece.points, true);
       final colors = [colorAt(piece.from), middle, colorAt(piece.to)];
-      if ((piece.end - piece.start).distance <= .01) {
+      final solid = (piece.end - piece.start).distance <= .01;
+      if (canvas is _SvgCanvas) {
+        String pathData() => _svgPolygon(piece.points);
+        if (solid) {
+          canvas.drawPath(path, Paint()..color = middle, pathData: pathData);
+        } else {
+          canvas.drawGradient(path, piece.start, piece.end, colors,
+              pathData: pathData);
+        }
+      } else if (solid) {
         canvas.drawPath(path, Paint()..color = middle);
-      } else if (canvas is _SvgCanvas) {
-        canvas.drawGradient(path, piece.start, piece.end, colors);
       } else {
         canvas.drawPath(
             path,

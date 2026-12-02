@@ -333,7 +333,8 @@ class _SvgCanvas implements Canvas {
   void drawRRect(RRect rect, Paint paint) =>
       drawPath(Path()..addRRect(rect), paint);
 
-  void drawGradient(Path path, Offset from, Offset to, List<Color> colors) {
+  void drawGradient(Path path, Offset from, Offset to, List<Color> colors,
+      {required String Function() pathData}) {
     if (commands case final commands?) {
       commands.add(AvatarPathCommand._(path, _matrix,
           gradient: AvatarLinearGradient._(from, to, colors)));
@@ -349,7 +350,7 @@ class _SvgCanvas implements Canvas {
           'stop-color="${_svgColor(color)}" stop-opacity="${_svgNumber(color.a)}"/>');
     }
     _defs.write('</linearGradient>');
-    _drawPath(path, 'url(#$id)', 1);
+    _drawPath(path, 'url(#$id)', 1, pathData: pathData);
   }
 
   void drawSourcePath(Path path, Paint paint, String source) {
@@ -422,6 +423,15 @@ String _canonicalSvgPath(String source) {
   parseAvatarPath(source,
       centered: true, canonical: data, preserveCanonicalPrecision: true);
   return data.toString();
+}
+
+String _svgPolygon(List<Offset> points) {
+  final data = StringBuffer();
+  for (final (index, point) in points.indexed) {
+    data.write(
+        '${index == 0 ? 'M' : 'L'}${_svgNumber(point.dx)} ${_svgNumber(point.dy)}');
+  }
+  return (data..write('Z')).toString();
 }
 
 String _svgPath(Path path) {
