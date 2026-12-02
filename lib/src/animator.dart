@@ -85,10 +85,13 @@ class AvatarAnimator {
   AvatarMood _mood = AvatarMood.neutral;
   _Look? _before;
 
+  /// Advances gaze and transitions at [now], in seconds.
+  /// Explicit [state] and [mood] override the corresponding [motion] preset.
   AvatarAnimationStep step({
     required double now,
-    AvatarBehavior state = AvatarState.idle,
-    AvatarMood mood = AvatarMood.neutral,
+    AvatarBehavior? state,
+    AvatarMood? mood,
+    AvatarMotion? motion,
     Offset? target,
     bool holdGaze = false,
     bool reducedMotion = false,
@@ -107,6 +110,9 @@ class AvatarAnimator {
       _follow = next.state;
     }
 
+    final look = resolveAvatarLook(state: state, mood: mood, motion: motion);
+    state = look.state;
+    mood = look.mood;
     final old = _state;
     if (old == null) {
       final age = state.startAge;

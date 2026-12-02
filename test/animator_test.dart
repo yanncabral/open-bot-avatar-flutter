@@ -48,6 +48,39 @@ void main() {
     expect(settled.poseAt(avatarId: 'mug', time: 3).roll, 30);
   });
 
+  test('legacy presets participate in interrupted animator transitions', () {
+    final animator = AvatarAnimator();
+    final thinking = animator.step(now: 1, motion: AvatarMotion.thinking);
+    expect(thinking.state, AvatarState.thinking);
+    expect(thinking.mood, AvatarMood.neutral);
+    expect(thinking.moving, isFalse);
+
+    final happy = animator.step(now: 1.1, motion: AvatarMotion.happy);
+    expect(happy.state, AvatarState.idle);
+    expect(happy.mood, AvatarMood.happy);
+    expect(happy.motionBlend?.state, AvatarState.thinking);
+    expect(happy.motionBlend?.stateAge, closeTo(.1, 1e-12));
+
+    final waiting = animator.step(
+        now: 1.2, motion: AvatarMotion.happy, state: AvatarState.waiting);
+    expect(waiting.state, AvatarState.waiting);
+    expect(waiting.mood, AvatarMood.happy);
+    expect(waiting.motionBlend?.previous?.state, AvatarState.thinking);
+    expect(waiting.motionBlend?.previous?.progress,
+        closeTo(.14307310225677572, 1e-12));
+
+    final neutral = animator.step(
+        now: 1.21,
+        motion: AvatarMotion.thinking,
+        state: AvatarState.waiting,
+        mood: AvatarMood.neutral);
+    expect(neutral.state, AvatarState.waiting);
+    expect(neutral.mood, AvatarMood.neutral);
+    expect(neutral.stateAge, closeTo(.01, 1e-12));
+    expect(neutral.motionBlend?.state, AvatarState.waiting);
+    expect(neutral.motionBlend?.mood, AvatarMood.happy);
+  });
+
   test('pointer gaze respects eye origin and minimum reach', () {
     const bounds = Rect.fromLTWH(30, 45, 80, 80);
     const eyes = Offset(.25, .75);

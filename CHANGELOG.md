@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Support legacy motion presets in custom animation loops.
 - Round standalone SVG display dimensions to match the original renderer.
 
 ## 0.6.6
