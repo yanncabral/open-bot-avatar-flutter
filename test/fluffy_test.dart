@@ -63,14 +63,16 @@ void main() {
           )),
     ];
     Future<({List<int> coat, List<int> face, int corner, int fringe, int dark})>
-        sample(double yawCos, double yawSin) async {
+        sample(double yawCos, double yawSin,
+            {Color ink = const Color(0xff151515),
+            bool hideEyes = false}) async {
       final recorder = PictureRecorder();
       final canvas = Canvas(recorder)..scale(.8);
       renderer.body(canvas,
-          eyes: eyes,
+          eyes: hideEyes ? const [] : eyes,
           eyeScale: 1.45,
           color: const Color(0xffff6a1a),
-          ink: const Color(0xff151515),
+          ink: ink,
           pixelSize: 1.25,
           cy: yawCos,
           sy: yawSin,
@@ -117,5 +119,9 @@ void main() {
     expect(side.dark, lessThan(front.dark));
     expect(back.dark, 0);
     expect(back.face[0], greaterThan(120));
+    final transparent = await sample(1, 0, ink: const Color(0x00151515));
+    final withoutEyes = await sample(1, 0, hideEyes: true);
+    expect(transparent.face, withoutEyes.face);
+    expect(transparent.dark, withoutEyes.dark);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

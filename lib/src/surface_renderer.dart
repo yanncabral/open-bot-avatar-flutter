@@ -152,7 +152,9 @@ class SurfaceRenderer {
     required double eyeScale,
   }) {
     final field = _field;
-    final boxes = eyes.map((path) => path.getBounds()).toList();
+    final boxes = ink.a == 0
+        ? const <Rect>[]
+        : eyes.map((path) => path.getBounds()).toList();
     final socketDepths = [
       for (var i = 0; i < boxes.length; i++)
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
