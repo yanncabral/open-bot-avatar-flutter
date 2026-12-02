@@ -246,6 +246,7 @@ void main() {
       AvatarPainter painter() =>
           tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
               as AvatarPainter;
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
       final deadline = DateTime.now().add(const Duration(seconds: 5));
       ui.Image? coat;
@@ -281,6 +282,7 @@ void main() {
       // without letting a second raster job start.
       controller.view = (yaw: .001, pitch: 0);
       controller.view = (yaw: .801, pitch: 0);
+      await tester.pump(const Duration(milliseconds: 100));
       final turnDeadline = DateTime.now().add(const Duration(seconds: 5));
       ui.Image? turnedCoat;
       do {

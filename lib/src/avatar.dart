@@ -250,13 +250,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           cached.style == target.style &&
           _withinCoatTolerance(cached.view, target.view, target.style));
 
-  // Native workers may sample ongoing motion at a bounded rate. On the
-  // web the mesh runs on the UI isolate, so wait for a reusable pose.
+  // Native workers can sample motion immediately. On the web, sample only
+  // after the pose has stayed reusable for several animation frames.
   bool get _canRenderCoat =>
       _still ||
       _time - _coatChangedAt >= .15 ||
-      (!kIsWeb &&
-          !_liveCoatRunning &&
+      (!_liveCoatRunning &&
+          (!kIsWeb || _time - _coatChangedAt >= .075) &&
           _time - _lastCoatStart >= _liveCoatInterval);
 
   bool _withinCoatTolerance(AvatarView a, AvatarView b, _CoatStyle style) {
