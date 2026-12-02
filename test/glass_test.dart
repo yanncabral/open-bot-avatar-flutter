@@ -10,6 +10,27 @@ import 'package:open_bot_avatar/src/volume.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('a superseded glass request skips the distance atlas upload', () async {
+    final volume = AvatarGeometry(getAvatarExample('mug')!).volume(6);
+    var images = 0;
+    var checks = 0;
+    final previous = Image.onCreate;
+    Image.onCreate = (image) {
+      images++;
+      previous?.call(image);
+    };
+    try {
+      await expectLater(
+          SurfaceRenderer.load(volume,
+              highQuality: true, isObsolete: () => ++checks > 1),
+          throwsA(isA<Exception>()));
+      expect(checks, 2);
+      expect(images, 0);
+    } finally {
+      Image.onCreate = previous;
+    }
+  });
+
   test('glass capsules reuse a sprite across renderers and mark sizes',
       () async {
     final mug = getAvatarExample('mug')!;

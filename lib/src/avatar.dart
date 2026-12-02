@@ -647,6 +647,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       for (final entry in marks)
         if (entry.part.svg case final path?) path,
     };
+    _markSurfaceRequests.removeWhere((key, _) {
+      if (active.contains(key)) return false;
+      if (_markSurfaces[key] == null) _markModels.remove(key);
+      return true;
+    });
     for (final entry in marks) {
       final svg = entry.part.svg;
       final outline = entry.part.outline;
@@ -664,12 +669,15 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       final markRequest = (highQuality: highQuality, token: Object());
       _markSurfaceRequests[svg] = markRequest;
       if (_markSurfaces[svg]?.highQuality == highQuality) continue;
-      SurfaceRenderer.load(volume, highQuality: highQuality, fluffy: false)
+      bool obsolete() =>
+          !mounted ||
+          generation != _surfaceGeneration ||
+          !identical(_markModels[svg], volume) ||
+          _markSurfaceRequests[svg] != markRequest;
+      SurfaceRenderer.load(volume,
+              highQuality: highQuality, isObsolete: obsolete)
           .then((renderer) {
-        if (!mounted ||
-            generation != _surfaceGeneration ||
-            !identical(_markModels[svg], volume) ||
-            _markSurfaceRequests[svg] != markRequest) {
+        if (obsolete()) {
           renderer.dispose();
           return;
         }

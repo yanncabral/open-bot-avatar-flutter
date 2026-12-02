@@ -51,6 +51,10 @@ class _SurfaceAtlas {
   }
 }
 
+class _SurfaceRequestCancelled implements Exception {
+  const _SurfaceRequestCancelled();
+}
+
 /// Owns a pair of shader instances and shares their immutable volume texture.
 class SurfaceRenderer {
   SurfaceRenderer._(FragmentProgram program, this._image, this._field,
@@ -84,7 +88,10 @@ class SurfaceRenderer {
   }
 
   static Future<SurfaceRenderer> load(AvatarVolume volume,
-      {required bool highQuality, bool fluffy = false}) async {
+      {required bool highQuality,
+      bool fluffy = false,
+      bool Function()? isObsolete}) async {
+    if (isObsolete?.call() == true) throw const _SurfaceRequestCancelled();
     final pending = _programs.putIfAbsent(
         fluffy, () => loadInRenderZone(() => _loadProgram(fluffy)));
     final (program, error, stack) = await pending;
@@ -93,11 +100,13 @@ class SurfaceRenderer {
       Error.throwWithStackTrace(error!, stack!);
     }
     final fibers = fluffy ? await FiberTexture.image : null;
+    if (isObsolete?.call() == true) throw const _SurfaceRequestCancelled();
     final atlas =
         _SurfaceAtlas.acquire((volume, !fluffy && highQuality, fluffy));
     try {
       final (data, atlasError, atlasStack) = await atlas.data;
       if (data == null) Error.throwWithStackTrace(atlasError!, atlasStack!);
+      if (isObsolete?.call() == true) throw const _SurfaceRequestCancelled();
       return SurfaceRenderer._(
           program, data.image, data.field, volume, fibers, atlas);
     } catch (_) {
