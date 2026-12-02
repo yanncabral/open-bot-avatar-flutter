@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -151,8 +152,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   _CoatKey? _coatKey;
   AvatarPose? _coatPose;
   double _coatChangedAt = 0;
+  double _lastCoatStart = 0;
   bool _coatPending = false;
   bool _coatAttempted = false;
+  static bool _liveCoatRunning = false;
 
   ({Offset gaze, double left, double right, double arc, double slit})?
       _coatEyes(AvatarPose pose, {required bool reuse}) {
@@ -213,11 +216,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       _coat = null;
     }
     if (key == null || _coatPending || _coatAttempted) return;
-    // The coat can be reused across root-only motion. Avoid submitting
-    // jobs for a view or eye shape that is currently changing each tick.
-    if (!_still && _time - _coatChangedAt < .15) return;
+    if (!_canRenderCoat) return;
     _queueCoat();
   }
+
+  // Native workers may sample ongoing motion at a bounded rate. On the
+  // web the mesh runs on the UI isolate, so wait for a reusable pose.
+  bool get _canRenderCoat =>
+      _still ||
+      _time - _coatChangedAt >= .15 ||
+      (!kIsWeb && !_liveCoatRunning && _time - _lastCoatStart >= .15);
 
   bool _withinCoatTolerance(AvatarView a, AvatarView b, _CoatStyle style) {
     final volume = style.geometry.volume(style.depth);
@@ -245,11 +253,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _coatPending = false;
         return;
       }
-      if (!_still && _time - _coatChangedAt < .15) {
+      if (!_canRenderCoat) {
         _coatPending = false;
         return;
       }
       _coatAttempted = true;
+      _lastCoatStart = _time;
+      final live = !_still && _time - _coatChangedAt < .15;
+      if (live) _liveCoatRunning = true;
       final style = request.style;
       final geometry = style.geometry;
       FluffyBodyImage? coat;
@@ -259,9 +270,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       } on Exception {
         // The runtime shader remains available if rasterization fails.
       } finally {
+        if (live) _liveCoatRunning = false;
         _coatPending = false;
       }
       if (!mounted || _coatKey != request) {
+        // Keep displaying the current shader frame if the mesh missed its
+        // pose window, even when the worker has finished successfully.
         coat?.image.dispose();
         if (mounted) {
           _prepareCoat();

@@ -201,7 +201,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('animated fluffy reuses its mesh across body transforms',
+  testWidgets('animated fluffy reuses nearby meshes and refreshes after a turn',
       (tester) async {
     final controller = AvatarController(
       state: AvatarStateDefinition(
@@ -256,6 +256,15 @@ void main() {
       controller.view = (yaw: .8, pitch: 0);
       await tester.pump();
       expect(painter().liveBodyImage?.call(), isNull);
+      final turnDeadline = DateTime.now().add(const Duration(seconds: 5));
+      ui.Image? turnedCoat;
+      do {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+        turnedCoat = painter().liveBodyImage?.call()?.image;
+      } while (turnedCoat == null && DateTime.now().isBefore(turnDeadline));
+      expect(turnedCoat, isNotNull);
+      expect(turnedCoat, isNot(same(coat)));
       await tester.pumpWidget(const SizedBox());
     });
     controller.dispose();
