@@ -175,7 +175,6 @@ class FluffyStrands {
         comb = _vector(comb.x + mix * (edge.dx - comb.x),
             comb.y + mix * (edge.dy - comb.y), comb.z);
       }
-      final bend = n.cross(comb) * ((variation - .5) * .45);
       final length = (1.6 + 2.2 * lengthSeed) * loft;
       final width = (.073 + .11 * lengthSeed) * 8 / passes;
       final base = p + n * (.52 * loft + .065) - _pivot;
@@ -190,6 +189,7 @@ class FluffyStrands {
           continue;
         }
       }
+      final bend = n.cross(comb) * ((variation - .5) * .45);
       final normal =
           shadeSection == null ? null : basis.turn((shading + comb * .19).unit);
       final pileRoot = _vector(position.x, position.y, p.z);
