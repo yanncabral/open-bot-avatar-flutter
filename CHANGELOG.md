@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Trace slice crossings in the same order and grid coordinates as the reference.
 - Preserve the original part layers and their cutouts at zero depth.
 - Match the reference simplification of side slice contours.
 - Match the reference CSS scene placement by using contour bounds for slice viewports.

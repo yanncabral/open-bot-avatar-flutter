@@ -919,7 +919,6 @@ class _VolumePart {
       Float64List values, double level,
       [_ThinBox? box]) {
     final neighbors = <int, List<int>>{};
-    final points = <int, Offset>{};
     void connect(int a, int b) {
       (neighbors[a] ??= []).add(b);
       (neighbors[b] ??= []).add(a);
@@ -945,37 +944,47 @@ class _VolumePart {
         final b = sample(col + 1, row);
         final c = sample(col + 1, row + 1);
         final d = sample(col, row + 1);
-        final mask = (a >= 0 ? 1 : 0) |
-            (b >= 0 ? 2 : 0) |
-            (c >= 0 ? 4 : 0) |
-            (d >= 0 ? 8 : 0);
-        if (mask == 0 || mask == 15) continue;
-        final corner = origin + Offset(col * step, row * step);
-        final hits = <int>[];
-        void hit(double p, double q, int id, double x, double y, bool across) {
-          if ((p >= 0) == (q >= 0)) return;
-          hits.add(id);
-          if (points.containsKey(id)) return;
-          final fraction = p / (p - q);
-          points[id] = corner +
-              Offset((x + (across ? fraction : 0)) * step,
-                  (y + (across ? 0 : fraction)) * step);
-        }
-
-        hit(a, b, 2 * i, 0, 0, true);
-        hit(b, c, 2 * (i + 1) + 1, 1, 0, false);
-        hit(d, c, 2 * (i + columns), 0, 1, true);
-        hit(a, d, 2 * i + 1, 0, 0, false);
-        if (hits.length == 2) {
-          connect(hits[0], hits[1]);
-        } else if ((a + b + c + d >= 0) == (mask == 5)) {
-          connect(hits[0], hits[1]);
-          connect(hits[2], hits[3]);
+        final tl = a >= 0, tr = b >= 0, br = c >= 0, bl = d >= 0;
+        if (tl == tr && tr == br && br == bl) continue;
+        final topEdge = 2 * i, bottomEdge = 2 * (i + columns);
+        final leftEdge = topEdge + 1, rightEdge = topEdge + 3;
+        if (tl == br && tr == bl) {
+          final center = a + b + c + d >= 0;
+          if (tl == center) {
+            connect(topEdge, rightEdge);
+            connect(bottomEdge, leftEdge);
+          } else {
+            connect(leftEdge, topEdge);
+            connect(rightEdge, bottomEdge);
+          }
+        } else if (tl != tr) {
+          connect(
+              topEdge,
+              tr != br
+                  ? rightEdge
+                  : br != bl
+                      ? bottomEdge
+                      : leftEdge);
+        } else if (tr != br) {
+          connect(rightEdge, br != bl ? bottomEdge : leftEdge);
         } else {
-          connect(hits[0], hits[3]);
-          connect(hits[1], hits[2]);
+          connect(bottomEdge, leftEdge);
         }
       }
+    }
+
+    Offset crossing(int edge) {
+      final index = edge >> 1;
+      final col = index % columns;
+      final row = index ~/ columns;
+      final first = sample(col, row);
+      final vertical = edge.isOdd;
+      final second = vertical ? sample(col, row + 1) : sample(col + 1, row);
+      final fraction = first / (first - second);
+      final x = col - left + (vertical ? 0 : fraction);
+      final y = row - top + (vertical ? fraction : 0);
+      return Offset(origin.dx + left * step + x * step,
+          origin.dy + top * step + y * step);
     }
 
     final path = Path();
@@ -989,7 +998,7 @@ class _VolumePart {
       var current = start;
       int? previous;
       while (visited.add(current)) {
-        loop.add(points[current]!);
+        loop.add(crossing(current));
         final options = neighbors[current]!;
         if (options.length != 2) break;
         final next = options[0] == previous ? options[1] : options[0];
