@@ -180,21 +180,31 @@ class FluffyFrame {
     final hair = Float64List(strands * 4 * 9);
     final hidden = Uint8List(strands);
     final occlusionTest = raster.occlusionTest();
-    final hairMesh = geometry.project(view, scale, socket: socket,
-        occluded: (root, x, y, z, reach) {
+    bool hideStrand(int root, double x, double y, double z, double reach) {
       if (!occlusionTest(x, y, z, reach)) return false;
       hidden[root] = 1;
       return true;
-    }, shadeSection: capture(hair));
+    }
+
+    final hairMesh = Float32List(strands * 24);
+    final shadeSection = capture(hair);
     final keepStrand = keepCoat(strand: true);
     const strandBatch = 4096;
     for (var first = 0; first < strands; first += strandBatch) {
+      final end = math.min(strands, first + strandBatch);
+      yield null;
+      geometry.projectInto(hairMesh, view, scale,
+          firstStrand: first,
+          endStrand: end,
+          socket: socket,
+          shadeSection: shadeSection,
+          occluded: hideStrand);
       yield null;
       raster.addStrands(hairMesh,
           accepts: keepStrand,
           hidden: hidden,
           firstStrand: first,
-          endStrand: math.min(strands, first + strandBatch));
+          endStrand: end);
     }
     yield null;
     final strandLods = Float64List(hairMesh.length ~/ 3)

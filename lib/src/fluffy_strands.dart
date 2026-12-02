@@ -144,14 +144,34 @@ class FluffyStrands {
     bool Function(int root, double x, double y, double z, double reach)?
         occluded,
   }) {
-    final passes = _passes(scale);
     final count = strandCount(scale);
     final vertices = Float32List(count * 8 * 3);
+    projectInto(vertices, view, scale,
+        firstStrand: 0,
+        endStrand: count,
+        socket: socket,
+        shadeSection: shadeSection,
+        occluded: occluded);
+    return vertices;
+  }
+
+  void projectInto(
+    Float32List vertices,
+    AvatarView view,
+    double scale, {
+    required int firstStrand,
+    required int endStrand,
+    StrandSocketSampler? socket,
+    CoatVertex? shadeSection,
+    bool Function(int root, double x, double y, double z, double reach)?
+        occluded,
+  }) {
+    final passes = _passes(scale);
     final basis = _ViewBasis(view);
     final geometry = _rootGeometry;
 
-    var out = 0;
-    for (var i = 0; i < count * 8; i += 8) {
+    var out = firstStrand * 24;
+    for (var i = firstStrand * 8; i < endStrand * 8; i += 8) {
       final position =
           _vector(mesh.roots[i], mesh.roots[i + 1], mesh.roots[i + 2]);
       final root = i ~/ 8 * 10;
@@ -219,7 +239,6 @@ class FluffyStrands {
         vertices[out++] = center.z;
       }
     }
-    return vertices;
   }
 
   /// Projects the body and its raised layers from a single deformed mesh.
