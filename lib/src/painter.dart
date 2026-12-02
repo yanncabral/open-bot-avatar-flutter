@@ -215,6 +215,7 @@ class AvatarPainter extends CustomPainter {
       this.liveBodyImage,
       this.markSurfaces = const {},
       this.markImages = const {},
+      this.combineFlatSlices = false,
       this.devicePixelRatio = 1})
       : super(repaint: frame);
 
@@ -228,6 +229,7 @@ class AvatarPainter extends CustomPainter {
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
   final Map<String, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
+  final bool combineFlatSlices;
   final double devicePixelRatio;
 
   static double scaleForBody(AvatarPose pose) {
@@ -344,6 +346,35 @@ class AvatarPainter extends CustomPainter {
     final colorAlpha = color.a;
     final bodyPaint = Paint()..color = color.withValues(alpha: 1);
     final eyePaint = Paint()..color = eyeColor;
+    if (combineFlatSlices && canvas is! _SvgCanvas) {
+      // Make one silhouette per run of body slices. Resolve coverage once
+      // along each run's edge, while keeping the depth order of the eyes.
+      final layers = <({Path path, bool eye})>[];
+      try {
+        for (final object in objects) {
+          final projected = object.path.transform(object.matrix);
+          if (object.eye || layers.isEmpty || layers.last.eye) {
+            layers.add((path: projected, eye: object.eye));
+          } else {
+            final body = layers.removeLast().path;
+            layers.add((
+              path: Path.combine(PathOperation.union, body, projected),
+              eye: false,
+            ));
+          }
+        }
+      } on StateError {
+        // On a failed path operation, paint the original ordered slices.
+        layers.clear();
+      }
+      if (layers.isNotEmpty) {
+        final flatPaint = Paint()..color = color;
+        for (final layer in layers) {
+          canvas.drawPath(layer.path, layer.eye ? eyePaint : flatPaint);
+        }
+        return;
+      }
+    }
     // Composite the body once when the host supplies a translucent tint.
     var groupOpen = false;
     for (final object in objects) {
@@ -470,6 +501,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.surface != surface ||
       oldDelegate.markSurfaces != markSurfaces ||
       oldDelegate.markImages != markImages ||
+      oldDelegate.combineFlatSlices != combineFlatSlices ||
       oldDelegate.devicePixelRatio != devicePixelRatio;
 }
 

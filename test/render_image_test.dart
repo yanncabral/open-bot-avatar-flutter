@@ -8,6 +8,21 @@ import 'package:open_bot_avatar/src/render_resources.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('flat slice union preserves through-holes and the eyes', () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      size: 100,
+      pose: AvatarPose(yaw: 0, pitch: 0),
+    );
+    addTearDown(image.dispose);
+    final pixels = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    int channel(int x, int y, int channel) =>
+        pixels.getUint8((y * image.width + x) * 4 + channel);
+    expect(channel(75, 53, 3), 0);
+    expect(channel(82, 53, 3), 255);
+    expect(channel(34, 49, 0), lessThan(40));
+  });
+
   test('decodes premultiplied coat pixels without darkening the edge',
       () async {
     final pixels = Uint8List.fromList([64, 32, 16, 128, 255, 106, 26, 255]);
