@@ -368,8 +368,8 @@ class _SvgCanvas implements Canvas {
     }
     final id = '@@g${_gradients++}';
     _defs.write('<linearGradient id="$id" gradientUnits="userSpaceOnUse" '
-        'x1="${_svgNumber(from.dx)}" y1="${_svgNumber(from.dy)}" '
-        'x2="${_svgNumber(to.dx)}" y2="${_svgNumber(to.dy)}">');
+        'x1="${_svgRibbonCoordinate(from.dx)}" y1="${_svgRibbonCoordinate(from.dy)}" '
+        'x2="${_svgRibbonCoordinate(to.dx)}" y2="${_svgRibbonCoordinate(to.dy)}">');
     for (var i = 0; i < colors.length; i++) {
       final color = colors[i];
       _defs.write('<stop offset="${_svgNumber(i / (colors.length - 1))}" '
@@ -459,11 +459,14 @@ String _canonicalSvgPath(String source) {
   return data.toString();
 }
 
-String _svgPolygon(List<Offset> points) {
+String _svgRibbonCoordinate(double value) =>
+    _svgNumber((value * 100 + .5).floor() / 100);
+
+String _svgRibbonPolygon(List<Offset> points) {
   final data = StringBuffer();
   for (final (index, point) in points.indexed) {
     data.write(
-        '${index == 0 ? 'M' : 'L'}${_svgNumber(point.dx)} ${_svgNumber(point.dy)}');
+        '${index == 0 ? 'M' : 'L'}${_svgRibbonCoordinate(point.dx)} ${_svgRibbonCoordinate(point.dy)}');
   }
   return (data..write('Z')).toString();
 }

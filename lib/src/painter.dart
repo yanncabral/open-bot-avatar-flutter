@@ -650,7 +650,7 @@ class AvatarPainter extends CustomPainter {
           : [colorAt(piece.from), middle, colorAt(piece.to)];
       if (canvas is _SvgCanvas) {
         canvas.drawGradient(path, piece.start, end, colors,
-            pathData: () => _svgPolygon(piece.points));
+            pathData: () => _svgRibbonPolygon(piece.points));
       } else if (short) {
         canvas.drawPath(path, Paint()..color = middle);
       } else {

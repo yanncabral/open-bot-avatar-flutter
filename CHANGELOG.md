@@ -1,3 +1,7 @@
+## Unreleased
+
+- Match reference ribbon path and gradient coordinate precision in SVG and CSS scene markup.
+
 ## 0.6.1
 
 - Give each shared edge sample one owner in fluffy software rasterization.

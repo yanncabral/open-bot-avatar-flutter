@@ -407,7 +407,7 @@ void main() {
     }
   });
 
-  test('SVG ribbons keep the original polygon vertices in paint order', () {
+  test('SVG ribbons keep reference coordinate precision and paint order', () {
     final pose = computeAvatarPose(
         avatarId: definition.id, state: AvatarState.working, time: 2.8);
     final geometry = AvatarGeometry(definition);
@@ -426,14 +426,32 @@ void main() {
     ];
     expect(ribbonIds, hasLength(expected.length));
     expect(expected, isNotEmpty);
+    final gradients = RegExp(
+            r'<linearGradient [^>]*x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"')
+        .allMatches(svg)
+        .toList();
+    expect(gradients, hasLength(expected.length));
+    double rounded(double value) => (value * 100 + .5).floor() / 100;
     for (final (index, match) in ribbonIds.indexed) {
+      final piece = expected[index];
+      final end = (piece.end - piece.start).distance <= .01
+          ? piece.start + const Offset(.01, 0)
+          : piece.end;
+      expect([
+        for (var i = 1; i <= 4; i++) double.parse(gradients[index][i]!)
+      ], [
+        rounded(piece.start.dx),
+        rounded(piece.start.dy),
+        rounded(end.dx),
+        rounded(end.dy),
+      ]);
       final source = paths[match[1]]!;
       final vertices = RegExp(r'[ML](-?[\d.]+) (-?[\d.]+)').allMatches(source);
       expect(vertices, hasLength(expected[index].points.length));
       for (final (vertex, coordinates) in vertices.indexed) {
         final point = expected[index].points[vertex];
-        expect(double.parse(coordinates[1]!), closeTo(point.dx, .00001));
-        expect(double.parse(coordinates[2]!), closeTo(point.dy, .00001));
+        expect(double.parse(coordinates[1]!), rounded(point.dx));
+        expect(double.parse(coordinates[2]!), rounded(point.dy));
       }
     }
   });
