@@ -150,7 +150,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
   AvatarMotionBlend? motionBlend,
   Offset? lookAt,
   double gazeWeight = 1,
-  Color color = const Color(0xffff6a1a),
+  Color color = avatarDefaultColor,
   double depth = avatarDefaultDepth,
   double? size,
   double time = 0,
@@ -218,7 +218,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
       geometry: geometry,
       frame: notifier,
       color: color,
-      eyeColor: const Color(0xff151515),
+      eyeColor: avatarDefaultEyeColor,
       depth: depth,
       material: AvatarMaterial.flat,
     );

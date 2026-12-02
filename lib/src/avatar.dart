@@ -18,6 +18,7 @@ import 'volume.dart';
 import 'motion.dart';
 import 'painter.dart';
 import 'render_resources.dart';
+import 'srgb.dart';
 
 export 'painter.dart' show AvatarMaterial;
 
@@ -99,8 +100,8 @@ class OpenBotAvatar extends StatefulWidget {
     super.key,
     required this.definition,
     this.controller,
-    this.color = const Color(0xffff6a1a),
-    this.eyeColor = const Color(0xff151515),
+    this.color = avatarDefaultColor,
+    this.eyeColor = avatarDefaultEyeColor,
     AvatarBehavior? state,
     AvatarMood? mood,
     AvatarMotion? motion,

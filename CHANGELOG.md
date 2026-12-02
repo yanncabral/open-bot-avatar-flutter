@@ -1,3 +1,7 @@
+## Unreleased
+
+- Expose the original default body and eye colors as Flutter constants.
+
 ## 0.6.3
 
 - Export resting and blinking pill eyes as native rounded SVG rectangles.

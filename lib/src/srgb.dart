@@ -1,6 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+/// The original avatar's default body pigment.
+const Color avatarDefaultColor = Color(0xffff6a1a);
+
+/// The original avatar's default eye ink.
+const Color avatarDefaultEyeColor = Color(0xff151515);
+
 double decodeSrgb(double value) => value <= .04045
     ? value / 12.92
     : math.pow((value + .055) / 1.055, 2.4).toDouble();

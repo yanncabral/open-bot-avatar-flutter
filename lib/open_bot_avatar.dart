@@ -40,6 +40,7 @@ export 'src/motion.dart'
         resolveAvatarLook,
         computeAvatarPose;
 export 'src/render_image.dart' show renderAvatarImage;
+export 'src/srgb.dart' show avatarDefaultColor, avatarDefaultEyeColor;
 export 'src/painter.dart'
     show
         AvatarAffineTransform,

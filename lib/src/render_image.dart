@@ -7,6 +7,7 @@ import 'definition.dart';
 import 'fluffy_body.dart';
 import 'motion.dart';
 import 'painter.dart';
+import 'srgb.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
 
@@ -31,8 +32,8 @@ Future<Image> renderAvatarImage({
   double gazeWeight = 1,
   AvatarMaterial material = AvatarMaterial.flat,
   AvatarCustomMaterial? customMaterial,
-  Color color = const Color(0xffff6a1a),
-  Color eyeColor = const Color(0xff151515),
+  Color color = avatarDefaultColor,
+  Color eyeColor = avatarDefaultEyeColor,
   int size = 100,
   double depth = avatarDefaultDepth,
   double time = 0,

@@ -8,6 +8,7 @@ import 'fluffy_lighting.dart';
 import 'fluffy_raster.dart';
 import 'fluffy_strands.dart';
 import 'motion.dart';
+import 'srgb.dart';
 
 /// Renders the depth-tested coat into premultiplied RGBA bytes.
 class FluffyFrame {
@@ -27,7 +28,7 @@ class FluffyFrame {
       int? endRow,
       StrandSocketSampler? socket,
       SocketFibers? socketFibers,
-      Color ink = const Color(0xff151515)}) {
+      Color ink = avatarDefaultEyeColor}) {
     return renderSteps(view, color,
             pixels: pixels,
             radius: radius,
@@ -51,7 +52,7 @@ class FluffyFrame {
       int? endRow,
       StrandSocketSampler? socket,
       SocketFibers? socketFibers,
-      Color ink = const Color(0xff151515)}) sync* {
+      Color ink = avatarDefaultEyeColor}) sync* {
     final raster =
         FluffyRaster(pixels, radius, startRow: startRow, endRow: endRow);
     final lighting = FluffyLighting(color, DyeRamp(color));
