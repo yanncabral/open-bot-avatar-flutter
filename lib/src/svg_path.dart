@@ -292,7 +292,8 @@ void _appendArc(
     line();
     return;
   }
-  final phi = (rotation % 360) * math.pi / 180;
+  final radians = rotation * math.pi / 180;
+  final phi = radians.isFinite ? radians : (rotation % 360) * math.pi / 180;
   final cos = math.cos(phi), sin = math.sin(phi);
   final delta = (a - b) / 2;
   final x = cos * delta.dx + sin * delta.dy;
@@ -307,14 +308,16 @@ void _appendArc(
     rx *= k;
     ry *= k;
   }
-  final xTerm = ry * ry * x * x, yTerm = rx * rx * y * y;
-  if (xTerm + yTerm == 0) {
+  final yTerm = rx * rx * y * y, xTerm = ry * ry * x * x;
+  final denominator = yTerm + xTerm;
+  if (denominator == 0) {
     line();
     return;
   }
+  // Preserve the operation order at the near-zero discriminant of an
+  // arc whose radii were just expanded to fit its endpoints.
   final coef = (large == sweep ? -1 : 1) *
-      math.sqrt(
-          math.max(0, (rx * rx * ry * ry - xTerm - yTerm) / (xTerm + yTerm)));
+      math.sqrt(math.max(0, (rx * rx * ry * ry - yTerm - xTerm) / denominator));
   final cx = coef * rx * y / ry, cy = -coef * ry * x / rx;
   final center = Offset(cos * cx - sin * cy, sin * cx + cos * cy) + (a + b) / 2;
   final start = Offset((x - cx) / rx, (y - cy) / ry);

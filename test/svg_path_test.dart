@@ -149,6 +149,25 @@ void main() {
         closeTo(long.computeMetrics().single.length, 1e-8));
   });
 
+  test('expanded rotated arcs follow the reference contour samples', () {
+    final polygons = <List<Offset>>[];
+    parseAvatarPath(
+      'M20 25A30 17 -407 1 1 80 65Z',
+      polygons: polygons,
+    );
+    final contour = polygons.single;
+    expect(contour, hasLength(64));
+    for (final (index, x, y) in [
+      (1, 22.05130681759033, 22.62351799404703),
+      (7, 35.628486581051845, 9.729203393729257),
+      (32, 91.1401907984895, -2.6617742897262673),
+      (62, 81.97672210698478, 62.57379485364331),
+    ]) {
+      expect(contour[index].dx, closeTo(x, 1e-9));
+      expect(contour[index].dy, closeTo(y, 1e-9));
+    }
+  });
+
   test('v1 arcs require separate valid flags and bounded nonnegative radii',
       () {
     for (final data in [

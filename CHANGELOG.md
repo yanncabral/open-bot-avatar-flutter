@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference tessellation of rotated SVG arcs when their radii expand to fit the endpoints.
 - Validate canonical silhouette geometry and report the first eye sample that falls outside it.
 - Compute pointer gaze from the transformed bounds of the avatar and preserve mouse gaze when a click is canceled.
 - Allow vector frame captures to choose the live slice detail for a display size.
