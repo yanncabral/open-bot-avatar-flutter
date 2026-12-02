@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'definition.dart';
 import 'surface_renderer.dart';
 import 'motion.dart';
+import 'marks.dart';
 import 'ribbons.dart';
 import 'volume.dart';
 
@@ -18,7 +19,6 @@ class AvatarGeometry {
       : path = parseAvatarPath(definition.path),
         eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
-    bounds = path.getBounds();
     eyeScale = eyes.scale * 1.45;
     while (eyeScale > eyes.scale && !_fits(eyeScale, Offset.zero, 3)) {
       eyeScale = math.max(eyes.scale, eyeScale - .025);
@@ -28,7 +28,6 @@ class AvatarGeometry {
   final Path path;
   final AvatarEyes eyes;
   final int seed;
-  late final Rect bounds;
   late final double eyeScale;
   double? _depth;
   AvatarVolume? _volume;
@@ -77,7 +76,23 @@ class AvatarGeometry {
 }
 
 class AvatarFrame {
-  const AvatarFrame(this.pose, this.time, this.still);
+  const AvatarFrame(this.pose, this.time, this.still, {this.placedMarks});
+  final List<PlacedMarkPart>? placedMarks;
+
+  List<PlacedMarkPart> layoutMarks(Rect bounds, int seed) {
+    final context = (
+      unit: bounds.shortestSide.clamp(34.0, 78.0),
+      time: still ? 0.0 : time + noise(seed, 9) * 10,
+      still: still
+    );
+    return [
+      for (final entry in pose.marks)
+        if (entry.weight > .45)
+          for (final part in entry.mark.parts(context))
+            (part: part, growth: smooth((entry.weight - .45) / .55)),
+    ];
+  }
+
   final AvatarPose pose;
   final double time;
   final bool still;
@@ -92,6 +107,7 @@ class AvatarPainter extends CustomPainter {
       required this.depth,
       required this.material,
       this.surface,
+      this.markSurfaces = const {},
       this.devicePixelRatio = 1})
       : super(repaint: frame);
 
@@ -101,6 +117,7 @@ class AvatarPainter extends CustomPainter {
   final double depth;
   final AvatarMaterial material;
   final SurfaceRenderer? surface;
+  final Map<String, SurfaceRenderer?> markSurfaces;
   final double devicePixelRatio;
 
   @override
@@ -113,8 +130,10 @@ class AvatarPainter extends CustomPainter {
     final pixelSize = 100 / (side * devicePixelRatio);
     final bounds = volume.bounds;
     final project = _Projection(pose, bounds.center);
-    final scale = 1 - smooth((pose.dots + pose.bang) / .55);
-    final bodyScale = math.max(pose.dots, pose.bang) > .45
+    final marks = pose.marks;
+    final totalWeight = marks.fold(0.0, (sum, entry) => sum + entry.weight);
+    final scale = 1 - smooth(totalWeight / .55);
+    final bodyScale = marks.any((entry) => entry.weight > .45)
         ? scale
         : math.max(scale, 1 - smooth(.45 / .55));
     canvas.save();
@@ -152,7 +171,7 @@ class AvatarPainter extends CustomPainter {
     }
     canvas.restore();
     _ribbons(canvas, ribbons, front: true);
-    _marks(canvas, current, pixelSize);
+    _marks(canvas, current, bounds, pixelSize);
     canvas.restore();
   }
 
@@ -245,47 +264,53 @@ class AvatarPainter extends CustomPainter {
     }
   }
 
-  void _marks(Canvas canvas, AvatarFrame current, double pixelSize) {
-    final bounds = geometry.bounds;
-    final u = bounds.shortestSide.clamp(34.0, 78.0);
-    final t = current.still ? 0.0 : current.time + noise(geometry.seed, 9) * 10;
-    void draw(double weight, void Function(double growth) parts) {
-      final growth = smooth((weight - .45) / .55);
-      if (growth <= 0) return;
+  void _marks(
+      Canvas canvas, AvatarFrame current, Rect bounds, double pixelSize) {
+    final placed =
+        current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
+    for (final entry in placed) {
+      final (:part, :growth) = entry;
+      final turn = part.turn.isFinite ? part.turn : 0.0;
+      final offset = part.offset.isFinite ? part.offset : Offset.zero;
+      final scale = (part.scale.isFinite ? part.scale : 1.0) * growth;
+      if (scale.abs() <= .0001) continue;
       canvas.save();
       canvas.translate(bounds.center.dx, bounds.center.dy);
-      canvas.scale(growth);
-      parts(growth);
+      canvas.rotate(turn);
+      canvas.translate(offset.dx * growth, offset.dy * growth);
+      canvas.scale(scale);
+      final localPixelSize = pixelSize / scale.abs();
+      final capsule = part.capsule;
+      final outline = part.outline;
+      if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
+        final renderer = surface;
+        if (renderer == null) {
+          canvas.drawRRect(
+              RRect.fromRectAndRadius(
+                  capsule, Radius.circular(capsule.width / 2)),
+              Paint()..color = color);
+        } else {
+          renderer.capsule(canvas, capsule, color, localPixelSize);
+        }
+      } else if (outline != null) {
+        final renderer = markSurfaces[part.svg];
+        if (renderer == null) {
+          canvas.drawPath(outline, Paint()..color = color);
+        } else {
+          renderer.body(canvas,
+              eyes: const [],
+              eyeScale: 1,
+              color: color,
+              ink: const Color(0),
+              pixelSize: localPixelSize,
+              cy: 1,
+              sy: 0,
+              cp: 1,
+              sp: 0);
+        }
+      }
       canvas.restore();
     }
-
-    void shape(Offset center, double w, double h, double growth) {
-      final rect = Rect.fromCenter(center: center, width: w, height: h);
-      final renderedSurface = surface;
-      if (renderedSurface != null) {
-        renderedSurface.capsule(canvas, rect, color, pixelSize / growth);
-        return;
-      }
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(w / 2)),
-          Paint()..color = color);
-    }
-
-    draw(current.pose.dots, (growth) {
-      for (var i = 0; i < 3; i++) {
-        final phase = ((t - i * .17) % 1.25) / 1.25;
-        final hop =
-            current.still || phase >= .4 ? 0.0 : math.sin(math.pi * phase / .4);
-        final width = .2 * u * (1 + .12 * hop);
-        shape(Offset((i - 1) * .31 * u, -.16 * u * hop), width, width, growth);
-      }
-    });
-    draw(current.pose.bang, (growth) {
-      final alarm = current.still ? 1.0 : unit((t % 2.6) / (2.6 * .3));
-      final lift = -.09 * u * math.sin(math.pi * alarm);
-      canvas.rotate(.2 * math.sin(3 * tau * alarm) * (1 - alarm));
-      shape(Offset(0, -.165 * u + lift), .21 * u, .5 * u, growth);
-      shape(Offset(0, .3 * u + lift * .45), .23 * u, .23 * u, growth);
-    });
   }
 
   void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
@@ -320,6 +345,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
       oldDelegate.surface != surface ||
+      oldDelegate.markSurfaces != markSurfaces ||
       oldDelegate.devicePixelRatio != devicePixelRatio;
 }
 

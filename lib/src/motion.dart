@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'marks.dart';
+
 enum AvatarMood { neutral, happy }
 
 abstract interface class AvatarBehavior {
@@ -39,8 +41,6 @@ class AvatarStateDefinition implements AvatarBehavior {
   AvatarPose pose(AvatarStateContext context) => builder(context);
 }
 
-enum AvatarMark { dots, bang }
-
 /// A frame in viewBox units. Yaw and pitch are radians, roll is degrees.
 class AvatarPose {
   AvatarPose({
@@ -77,13 +77,32 @@ class AvatarPose {
   double ribbons, cage, sweep, dots, bang;
   Offset gaze;
 
-  void showMark(AvatarMark mark, [double weight = 1]) {
-    switch (mark) {
-      case AvatarMark.dots:
-        dots = weight;
-      case AvatarMark.bang:
-        bang = weight;
+  final _customMarks = <String, WeightedMark>{};
+
+  /// Makes a built-in or custom mark replace the body by the given amount.
+  void showMark(AvatarMarkShape mark, [double weight = 1]) {
+    final value = weight.isFinite ? unit(weight) : 0.0;
+    if (mark == AvatarMark.dots) {
+      dots = value;
+    } else if (mark == AvatarMark.bang) {
+      bang = value;
+    } else if (value > 0) {
+      _customMarks[mark.id] = (mark: mark, weight: value);
+    } else {
+      _customMarks.remove(mark.id);
     }
+  }
+
+  List<WeightedMark> get marks {
+    final entries = <String, WeightedMark>{
+      if (dots.isFinite && dots > 0)
+        'dots': (mark: AvatarMark.dots, weight: unit(dots)),
+      if (bang.isFinite && bang > 0)
+        'bang': (mark: AvatarMark.bang, weight: unit(bang)),
+      ..._customMarks,
+    };
+    return entries.values.toList()
+      ..sort((a, b) => a.mark.id.compareTo(b.mark.id));
   }
 
   static AvatarPose blend(AvatarPose a, AvatarPose b, double t) {
@@ -94,7 +113,7 @@ class AvatarPose {
             ? x
             : mix(x, y);
     final turn = b.yaw - a.yaw;
-    return AvatarPose(
+    final result = AvatarPose(
       yaw: a.yaw + (turn - tau * (turn / tau).round()) * t,
       pitch: mix(a.pitch, b.pitch),
       roll: mix(a.roll, b.roll),
@@ -110,9 +129,15 @@ class AvatarPose {
       ribbons: mix(a.ribbons, b.ribbons),
       cage: ribbon(a.cage, b.cage),
       sweep: ribbon(a.sweep, b.sweep),
-      dots: mix(a.dots, b.dots),
-      bang: mix(a.bang, b.bang),
     );
+    final start = {for (final entry in a.marks) entry.mark.id: entry};
+    final end = {for (final entry in b.marks) entry.mark.id: entry};
+    for (final id in {...start.keys, ...end.keys}) {
+      final mark = end[id]?.mark ?? start[id]!.mark;
+      final weight = mix(start[id]?.weight ?? 0, end[id]?.weight ?? 0);
+      if (weight > 0) result.showMark(mark, weight);
+    }
+    return result;
   }
 }
 

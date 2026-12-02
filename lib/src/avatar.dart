@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 
 import 'definition.dart';
 import 'surface_renderer.dart';
+import 'marks.dart';
+import 'volume.dart';
 import 'motion.dart';
 import 'painter.dart';
 
@@ -129,6 +131,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late final ValueNotifier<AvatarFrame> _frame;
   late AvatarGeometry _geometry;
   SurfaceRenderer? _surface;
+  final _markSurfaces = <String, SurfaceRenderer?>{};
   ({
     AvatarGeometry geometry,
     double depth,
@@ -212,6 +215,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         : null;
     if (request == _surfaceRequest) return;
     _surfaceRequest = request;
+    _clearMarkSurfaces();
     _surface?.dispose();
     _surface = null;
     if (request == null) return;
@@ -284,7 +288,65 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _publish();
   }
 
-  void _publish() => _frame.value = AvatarFrame(_pose(), _time, _still);
+  void _publish() {
+    final frame = AvatarFrame(_pose(), _time, _still);
+    final bounds = _geometry.volume(widget.depth).bounds;
+    final marks = frame.layoutMarks(bounds, _geometry.seed);
+    _prepareMarkSurfaces(marks);
+    _frame.value =
+        AvatarFrame(frame.pose, frame.time, frame.still, placedMarks: marks);
+  }
+
+  void _prepareMarkSurfaces(List<PlacedMarkPart> marks) {
+    final request = _surfaceRequest;
+    if (request == null) return;
+    final active = <String>{
+      for (final entry in marks)
+        if (entry.part.svg case final path?) path,
+    };
+    for (final entry in marks) {
+      final svg = entry.part.svg;
+      final outline = entry.part.outline;
+      if (svg == null ||
+          outline == null ||
+          outline.getBounds().isEmpty ||
+          _markSurfaces.containsKey(svg)) continue;
+      if (_markSurfaces.length >= 12) {
+        final evicted = _markSurfaces.keys
+            .where((key) => !active.contains(key))
+            .firstOrNull;
+        if (evicted == null) continue;
+        _markSurfaces.remove(evicted)?.dispose();
+      }
+      _markSurfaces[svg] = null;
+      final volume = AvatarVolume(outline,
+          const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0), request.depth);
+      SurfaceRenderer.load(volume,
+              highQuality: request.highQuality, fluffy: request.fluffy)
+          .then((renderer) {
+        if (!mounted ||
+            !identical(_surfaceRequest, request) ||
+            !_markSurfaces.containsKey(svg) ||
+            _markSurfaces[svg] != null) {
+          renderer.dispose();
+          return;
+        }
+        _markSurfaces[svg] = renderer;
+        _frame.value = AvatarFrame(
+            _frame.value.pose, _frame.value.time, _frame.value.still,
+            placedMarks: _frame.value.placedMarks);
+      }, onError: (Object error, StackTrace stack) {
+        // The Canvas outline remains available while the shader is unavailable.
+      });
+    }
+  }
+
+  void _clearMarkSurfaces() {
+    for (final renderer in _markSurfaces.values) {
+      renderer?.dispose();
+    }
+    _markSurfaces.clear();
+  }
 
   void _advanceGaze(double dt) {
     final controller = widget.controller;
@@ -397,6 +459,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
               depth: widget.depth,
               material: widget.material,
               surface: _surface,
+              markSurfaces: _markSurfaces,
               devicePixelRatio: _devicePixelRatio),
         ),
       ),
@@ -412,6 +475,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     widget.controller?.removeListener(_refresh);
     if (widget.followPointer) _stopFollowingPointer();
     _surfaceRequest = null;
+    _clearMarkSurfaces();
     _surface?.dispose();
     _ticker.dispose();
     _frame.dispose();

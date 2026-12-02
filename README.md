@@ -49,4 +49,24 @@ Use `still: true` for a fixed pose. By default the widget respects Flutter's sys
 
 Custom behavior uses `AvatarStateDefinition` with a stable ID and a pose builder. The builder receives the animation time, state age, mood, and reduced-motion preference. Start with `context.base` or `context.rest()` and set the fields you want to change.
 
+A custom behavior can replace the body with an animated mark. The layout
+callback receives the mark unit, animation time and still-mode preference.
+
+```dart
+final warning = AvatarMarkDefinition(
+  id: 'warning',
+  builder: (_) => [
+    AvatarMarkPart.svg('M0 -18L18 14H-18Z'),
+  ],
+);
+controller.state = AvatarStateDefinition(
+  id: 'warning',
+  builder: (context) => context.base..showMark(warning),
+);
+```
+
+Use `AvatarMarkPart.capsule` for circles and rounded bars. Keep an SVG outline
+stable and animate its offset, rotation or scale in the layout callback so the
+renderer can reuse its volume.
+
 The upstream starter silhouettes, gallery and animation model originate in Open Bot Avatar by Dominik Scholz, licensed under MIT.

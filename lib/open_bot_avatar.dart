@@ -5,6 +5,13 @@ export 'src/avatar.dart';
 export 'src/definition.dart'
     show AvatarDefinition, AvatarEyes, AvatarValidation, validateAvatar;
 export 'src/examples.dart';
+export 'src/marks.dart'
+    show
+        AvatarMark,
+        AvatarMarkShape,
+        AvatarMarkDefinition,
+        AvatarMarkPart,
+        AvatarMarkContext;
 export 'src/motion.dart'
     show
         AvatarMood,
@@ -12,5 +19,4 @@ export 'src/motion.dart'
         AvatarBehavior,
         AvatarStateDefinition,
         AvatarPose,
-        AvatarStateContext,
-        AvatarMark;
+        AvatarStateContext;

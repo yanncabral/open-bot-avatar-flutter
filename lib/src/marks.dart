@@ -1,0 +1,118 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'definition.dart';
+
+/// Geometry and time available to a mark's layout callback.
+typedef AvatarMarkContext = ({double unit, double time, bool still});
+
+/// Shape that can replace the body in an avatar pose.
+abstract interface class AvatarMarkShape {
+  String get id;
+  List<AvatarMarkPart> parts(AvatarMarkContext context);
+}
+
+/// User-defined mark, assembled from one or more silhouettes.
+class AvatarMarkDefinition implements AvatarMarkShape {
+  const AvatarMarkDefinition({required this.id, required this.builder});
+
+  @override
+  final String id;
+
+  /// Lay out the parts at their full size, relative to the mark's center.
+  final List<AvatarMarkPart> Function(AvatarMarkContext) builder;
+
+  @override
+  List<AvatarMarkPart> parts(AvatarMarkContext context) => builder(context);
+}
+
+/// One silhouette in a mark. Keep the outline stable during animation and
+/// animate its [offset], [turn] or [scale] in the layout callback.
+class AvatarMarkPart {
+  /// A closed SVG path drawn in coordinates local to the part. The part is
+  /// attached to the mark at the origin of those coordinates.
+  AvatarMarkPart.svg(
+    String path, {
+    this.offset = Offset.zero,
+    this.turn = 0,
+    this.scale = 1,
+  })  : svg = path,
+        outline = parseAvatarPath(path, centered: true),
+        capsule = null;
+
+  /// A circle or vertical capsule centered at the origin.
+  AvatarMarkPart.capsule({
+    required double width,
+    required double height,
+    this.offset = Offset.zero,
+    this.turn = 0,
+    this.scale = 1,
+  })  : assert(width > 0 && height >= width && height < double.infinity),
+        svg = null,
+        outline = null,
+        capsule =
+            Rect.fromCenter(center: Offset.zero, width: width, height: height);
+
+  /// Distance from the mark center, in viewBox units.
+  final Offset offset;
+
+  /// Rotation about the mark's center, in radians.
+  final double turn;
+
+  /// Scale applied in the part's local coordinates.
+  final double scale;
+
+  final String? svg;
+  final Path? outline;
+  final Rect? capsule;
+}
+
+enum AvatarMark implements AvatarMarkShape {
+  dots,
+  bang;
+
+  @override
+  String get id => name;
+
+  @override
+  List<AvatarMarkPart> parts(AvatarMarkContext context) {
+    final (:unit, :time, :still) = context;
+    return switch (this) {
+      AvatarMark.dots => [
+          for (var i = 0; i < 3; i++)
+            _dot(unit, i, still ? 0 : ((time - i * .17) % 1.25) / 1.25),
+        ],
+      AvatarMark.bang =>
+        _alarm(unit, still ? 1 : (time % 2.6 / (.3 * 2.6)).clamp(0.0, 1.0)),
+    };
+  }
+
+  static AvatarMarkPart _dot(double unit, int i, double phase) {
+    final hop = phase < .4 ? math.sin(math.pi * phase / .4) : 0.0;
+    return AvatarMarkPart.capsule(
+        width: .2 * unit,
+        height: .2 * unit,
+        offset: Offset((i - 1) * .31 * unit, -.16 * unit * hop),
+        scale: 1 + .12 * hop);
+  }
+
+  static List<AvatarMarkPart> _alarm(double unit, double phase) {
+    final lift = phase >= 1 ? 0.0 : -.09 * unit * math.sin(math.pi * phase);
+    final turn = .2 * math.sin(math.pi * 6 * phase) * (1 - phase);
+    return [
+      AvatarMarkPart.capsule(
+          width: .21 * unit,
+          height: .5 * unit,
+          offset: Offset(0, -.165 * unit + lift),
+          turn: turn),
+      AvatarMarkPart.capsule(
+          width: .23 * unit,
+          height: .23 * unit,
+          offset: Offset(0, .3 * unit + lift * .45),
+          turn: turn),
+    ];
+  }
+}
+
+typedef WeightedMark = ({AvatarMarkShape mark, double weight});
+typedef PlacedMarkPart = ({AvatarMarkPart part, double growth});

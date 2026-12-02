@@ -1,0 +1,119 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/painter.dart';
+import 'package:open_bot_avatar/src/surface_renderer.dart';
+import 'package:open_bot_avatar/src/volume.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final diamond = AvatarMarkDefinition(
+    id: 'diamond',
+    builder: (context) => [
+      AvatarMarkPart.svg('M0 -16L16 0L0 16L-16 0Z'),
+    ],
+  );
+  final badge = AvatarStateDefinition(
+    id: 'badge',
+    builder: (context) => context.base..showMark(diamond),
+  );
+
+  test('blend orders marks by ID and uses the destination definition', () {
+    final other = AvatarMarkDefinition(id: 'diamond', builder: (_) => []);
+    final first = AvatarPose()
+      ..showMark(diamond)
+      ..showMark(AvatarMark.dots);
+    final next = AvatarPose()
+      ..showMark(other, .5)
+      ..showMark(AvatarMark.bang);
+    final mixed = AvatarPose.blend(first, next, .5);
+    expect(mixed.marks.map((m) => m.mark.id), ['bang', 'diamond', 'dots']);
+    expect(mixed.marks[1].mark, same(other));
+    expect(mixed.marks[1].weight, .75);
+    expect(mixed.dots, .5);
+    expect(mixed.bang, .5);
+  });
+
+  testWidgets('controller switches the body to a custom SVG mark',
+      (tester) async {
+    final controller = AvatarController();
+    final boundary = GlobalKey();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+          child: RepaintBoundary(
+        key: boundary,
+        child: OpenBotAvatar(
+            definition: getAvatarExample('controller')!,
+            controller: controller,
+            still: true),
+      )),
+    ));
+    controller.state = badge;
+    await tester.pump();
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final samples = await tester.runAsync(() async {
+      final image = await render.toImage();
+      try {
+        final data =
+            (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        return [
+          for (final x in [25, 49, 75]) data.getUint8((50 * 100 + x) * 4 + 3)
+        ];
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(samples, [0, 255, 0]);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
+
+  for (final material in [AvatarMaterial.fluffy, AvatarMaterial.glass]) {
+    test('custom SVG mark uses ${material.name} lighting', () async {
+      final definition = getAvatarExample('controller')!;
+      final geometry = AvatarGeometry(definition);
+      final part = diamond.parts((unit: 50, time: 0, still: true)).single;
+      final renderer = await SurfaceRenderer.load(
+        AvatarVolume(part.outline!,
+            const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0), 6),
+        highQuality: false,
+        fluffy: material == AvatarMaterial.fluffy,
+      );
+      addTearDown(renderer.dispose);
+      final frame =
+          ValueNotifier(AvatarFrame(AvatarPose()..showMark(diamond), 0, true));
+      addTearDown(frame.dispose);
+      final recorder = ui.PictureRecorder();
+      AvatarPainter(
+        geometry: geometry,
+        frame: frame,
+        depth: 6,
+        material: material,
+        color: const Color(0xffff6a1a),
+        eyeColor: const Color(0xff151515),
+        markSurfaces: {part.svg!: renderer},
+      ).paint(Canvas(recorder), const Size(100, 100));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        final data =
+            (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        int channel(int x, int y, int index) =>
+            data.getUint8((y * 100 + x) * 4 + index);
+        expect(channel(20, 50, 3), 0);
+        expect(channel(50, 50, 3),
+            material == AvatarMaterial.glass ? inInclusiveRange(30, 245) : 255);
+        expect([channel(50, 50, 0), channel(50, 50, 1), channel(50, 50, 2)],
+            isNot([255, 106, 26]));
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    });
+  }
+}

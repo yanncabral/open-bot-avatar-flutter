@@ -172,7 +172,7 @@ Rect _outlineBounds(Path path) {
   return Rect.fromLTRB(left, top, right, bottom);
 }
 
-Path parseAvatarPath(String data) {
+Path parseAvatarPath(String data, {bool centered = false}) {
   if (data.length > 6000 || RegExp('[Mm]').allMatches(data).length > 16) {
     throw const FormatException('The outline exceeds the v1 SVG path limits.');
   }
@@ -180,7 +180,7 @@ Path parseAvatarPath(String data) {
       .hasMatch(data)) {
     throw const FormatException('Expected a closed SVG path.');
   }
-  final proxy = _PathBuilder();
+  final proxy = _PathBuilder(centered ? -120 : -20);
   try {
     writeSvgPathDataToPath(data, proxy);
   } catch (_) {
@@ -192,6 +192,9 @@ Path parseAvatarPath(String data) {
 }
 
 class _PathBuilder implements PathProxy {
+  _PathBuilder(this.minimum);
+
+  final double minimum;
   final path = Path();
   bool open = false;
   bool invalid = false;
@@ -200,7 +203,8 @@ class _PathBuilder implements PathProxy {
   void _check(List<double> values) {
     _commands++;
     if (_commands > 400 ||
-        values.any((value) => !value.isFinite || value < -20 || value > 120)) {
+        values.any(
+            (value) => !value.isFinite || value < minimum || value > 120)) {
       throw const FormatException(
           'The outline exceeds the v1 SVG path limits.');
     }
