@@ -176,29 +176,36 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     );
   }
 
+  bool _mayReuseCoat(AvatarFrame frame) =>
+      !_still &&
+      frame.pose.ribbons <= .01 &&
+      frame.placedMarks?.isNotEmpty != true;
+
+  _CoatKey? _desiredCoat(AvatarPose pose, bool reuse) =>
+      widget.material == AvatarMaterial.fluffy &&
+              AvatarPainter.scaleForBody(pose) > .001 &&
+              widget.depth > 0 &&
+              _surfacePixelsPerUnit.isFinite &&
+              _surfacePixelsPerUnit > 0
+          ? (
+              view: (yaw: pose.yaw, pitch: pose.pitch),
+              style: (
+                geometry: _geometry,
+                depth: widget.depth,
+                eyes: _coatEyes(pose, reuse: reuse),
+                approximateEyes: reuse && widget.eyeColor.a > 0,
+                color: widget.color,
+                ink: widget.eyeColor,
+                pixelsPerUnit: _surfacePixelsPerUnit
+              ),
+            )
+          : null;
+
   void _prepareCoat() {
     final frame = _frame.value;
     final pose = frame.pose;
-    final reuse =
-        !_still && pose.ribbons <= .01 && frame.placedMarks?.isNotEmpty != true;
-    var key = widget.material == AvatarMaterial.fluffy &&
-            AvatarPainter.scaleForBody(pose) > .001 &&
-            widget.depth > 0 &&
-            _surfacePixelsPerUnit.isFinite &&
-            _surfacePixelsPerUnit > 0
-        ? (
-            view: (yaw: pose.yaw, pitch: pose.pitch),
-            style: (
-              geometry: _geometry,
-              depth: widget.depth,
-              eyes: _coatEyes(pose, reuse: reuse),
-              approximateEyes: reuse && widget.eyeColor.a > 0,
-              color: widget.color,
-              ink: widget.eyeColor,
-              pixelsPerUnit: _surfacePixelsPerUnit
-            ),
-          )
-        : null;
+    final reuse = _mayReuseCoat(frame);
+    var key = _desiredCoat(pose, reuse);
     final previous = _coatKey;
     if (key != null && previous != null && _matchesCoat(previous, key, reuse)) {
       key = previous;
@@ -302,6 +309,18 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         // The runtime shader remains available if rasterization fails.
       } finally {
         _coatPending = false;
+      }
+      if (mounted && coat != null && _coatKey != request && _coat == null) {
+        final frame = _frame.value;
+        final reuse = _mayReuseCoat(frame);
+        final target = _desiredCoat(frame.pose, reuse);
+        // A reversal may bring the current pose back into the completed
+        // frame's tolerance after a different request replaced its key.
+        if (target != null && _matchesCoat(request, target, reuse)) {
+          _coatKey = request;
+          _coatPose = pose;
+          _coatAttempted = true;
+        }
       }
       if (!mounted || _coatKey != request) {
         // Keep displaying the current shader frame if the mesh missed its

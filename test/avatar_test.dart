@@ -261,6 +261,10 @@ void main() {
       controller.view = (yaw: .8, pitch: 0);
       await tester.pump();
       expect(painter().liveBodyImage?.call(), isNull);
+      // Move away from the in-flight pose and back within its tolerance
+      // without letting a second raster job start.
+      controller.view = (yaw: .001, pitch: 0);
+      controller.view = (yaw: .801, pitch: 0);
       final turnDeadline = DateTime.now().add(const Duration(seconds: 5));
       ui.Image? turnedCoat;
       do {
