@@ -4,8 +4,31 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 void main() {
+  testWidgets('updates pixel density when the view metrics change',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(Center(
+      child: OpenBotAvatar(
+        definition: getAvatarExample('mug')!,
+        still: true,
+        label: '',
+      ),
+    ));
+    double density() =>
+        (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+                as AvatarPainter)
+            .devicePixelRatio;
+
+    expect(density(), 1);
+    tester.view.devicePixelRatio = 2;
+    await tester.pump();
+    expect(density(), 2);
+  });
+
   test('bundled definitions round-trip through the JSON contract', () {
     expect(avatarExamples, hasLength(7));
     for (final definition in [...avatarExamples, ...avatarGallery]) {

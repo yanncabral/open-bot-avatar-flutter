@@ -170,7 +170,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     super.didChangeDependencies();
     final view = View.maybeOf(context);
     final viewId = view?.viewId;
-    _devicePixelRatio = view?.devicePixelRatio ?? 1;
+    _devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ??
+        view?.devicePixelRatio ??
+        1;
     if (viewId != _viewId) _pointerPosition = null;
     _viewId = viewId;
     _updateMotionPreference();
