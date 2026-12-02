@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Replace or clear state marks by ID when custom and built-in definitions share it.
 - Apply legacy motion presets through controller updates with explicit state and mood overrides.
 - Expose the original default body and eye colors as Flutter constants.
 

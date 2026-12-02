@@ -58,6 +58,25 @@ void main() {
     expect(mixed.bang, .5);
   });
 
+  test('setting a mark replaces or clears any previous mark with its ID', () {
+    final custom = AvatarMarkDefinition(id: 'dots', builder: (_) => []);
+    final pose = AvatarPose(dots: 1)..showMark(custom, .75);
+    expect(pose.marks.single, (mark: custom, weight: .75));
+
+    pose.showMark(AvatarMark.dots, .5);
+    expect(pose.marks.single, (mark: AvatarMark.dots, weight: .5));
+
+    pose
+      ..showMark(custom)
+      ..showMark(custom, 0);
+    expect(pose.marks, isEmpty);
+
+    pose
+      ..showMark(custom)
+      ..showMark(AvatarMark.dots, 0);
+    expect(pose.marks, isEmpty);
+  });
+
   testWidgets('controller switches the body to a custom SVG mark',
       (tester) async {
     final controller = AvatarController();

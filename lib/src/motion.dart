@@ -252,16 +252,20 @@ class AvatarPose {
   final _customMarks = <String, WeightedMark>{};
 
   /// Makes a built-in or custom mark replace the body by the given amount.
+  ///
+  /// Replaces the previous mark with the same ID. A zero weight removes it.
   void showMark(AvatarMarkShape mark, [double weight = 1]) {
     final value = weight.isFinite ? unit(weight) : 0.0;
-    if (mark == AvatarMark.dots) {
-      dots = value;
-    } else if (mark == AvatarMark.bang) {
-      bang = value;
-    } else if (value > 0) {
-      _customMarks[mark.id] = (mark: mark, weight: value);
+    final id = mark.id;
+    if (id == AvatarMark.dots.id) {
+      dots = identical(mark, AvatarMark.dots) ? value : 0;
+    } else if (id == AvatarMark.bang.id) {
+      bang = identical(mark, AvatarMark.bang) ? value : 0;
+    }
+    if (mark is! AvatarMark && value > 0) {
+      _customMarks[id] = (mark: mark, weight: value);
     } else {
-      _customMarks.remove(mark.id);
+      _customMarks.remove(id);
     }
   }
 
