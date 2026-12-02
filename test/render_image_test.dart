@@ -48,6 +48,22 @@ void main() {
     expect(alpha(32, 46), inInclusiveRange(30, 245));
   });
 
+  test('a rectangular view box clips content in the square padding', () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      view: (yaw: 0, pitch: 0),
+      reducedMotion: true,
+      viewBox: const Rect.fromLTWH(10, 35, 80, 30),
+      size: 80,
+    );
+    addTearDown(image.dispose);
+    final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    int alpha(int x, int y) => data.getUint8((y * 80 + x) * 4 + 3);
+    expect(alpha(30, 20), 0);
+    expect(alpha(30, 40), 255);
+    expect(alpha(30, 60), 0);
+  });
+
   test('extent matches the reference size and leaves room for a deep side view',
       () async {
     final barbell = getAvatarExample('barbell')!;

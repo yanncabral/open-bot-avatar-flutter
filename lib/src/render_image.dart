@@ -15,6 +15,7 @@ import 'volume.dart';
 /// [time] is in seconds and controls the mark layout. The caller
 /// owns the resulting image and should dispose it after use. Pass a [viewBox]
 /// from [avatarExtent] to fit the full animation envelope inside the image.
+/// The view box is clipped and centered in the square output.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -94,7 +95,13 @@ Future<Image> renderAvatarImage({
       }
     }
     final recorder = PictureRecorder();
+    final outputCenter = Offset(size / 2, size / 2);
     final canvas = Canvas(recorder)
+      ..clipRect(Rect.fromCenter(
+        center: outputCenter,
+        width: box.width * scale,
+        height: box.height * scale,
+      ))
       ..translate(
           size / 2 - box.center.dx * scale, size / 2 - box.center.dy * scale);
     final picture = _paintFrame(
