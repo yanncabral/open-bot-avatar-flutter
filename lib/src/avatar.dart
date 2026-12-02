@@ -150,6 +150,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late AvatarGeometry _geometry;
   SurfaceRenderer? _surface;
   FluffyBodyImage? _coat;
+  ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
   _CoatKey? _coatKey;
   AvatarPose? _coatPose;
   double _coatChangedAt = 0;
@@ -199,26 +200,45 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           )
         : null;
     final previous = _coatKey;
-    if (key != null &&
-        previous != null &&
-        previous != key &&
-        reuse &&
-        previous.style == key.style &&
-        _withinCoatTolerance(previous.view, key.view, key.style)) {
+    if (key != null && previous != null && _matchesCoat(previous, key, reuse)) {
       key = previous;
     }
     if (previous != key) {
-      _coatKey = key;
+      final saved = _previousCoat;
+      final restored =
+          saved != null && key != null && _matchesCoat(saved.key, key, reuse)
+              ? saved
+              : null;
+      if (restored != null) {
+        _previousCoat = null;
+      } else if (saved != null &&
+          (saved.key.style != key?.style || _coat != null)) {
+        saved.coat.image.dispose();
+        _previousCoat = null;
+      }
+      if (_coat case final coat?) {
+        if (key != null && previous?.style == key.style) {
+          _previousCoat = (key: previous!, coat: coat);
+        } else {
+          coat.image.dispose();
+        }
+      }
+      _coatKey = restored?.key ?? key;
       _coatPose = key == null ? null : pose;
       _coatChangedAt = _time;
-      _coatAttempted = false;
-      _coat?.image.dispose();
-      _coat = null;
+      _coatAttempted = restored != null;
+      _coat = restored?.coat;
     }
     if (key == null || _coatPending || _coatAttempted) return;
     if (!_canRenderCoat) return;
     _queueCoat();
   }
+
+  bool _matchesCoat(_CoatKey cached, _CoatKey target, bool reuse) =>
+      cached == target ||
+      (reuse &&
+          cached.style == target.style &&
+          _withinCoatTolerance(cached.view, target.view, target.style));
 
   // Native workers may sample ongoing motion at a bounded rate. On the
   // web the mesh runs on the UI isolate, so wait for a reusable pose.
@@ -253,7 +273,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _coatPending = false;
         return;
       }
-      if (!_canRenderCoat) {
+      if (_coatAttempted || !_canRenderCoat) {
         _coatPending = false;
         return;
       }
@@ -291,6 +311,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           _prepareCoat();
           if (_coatPending) WidgetsBinding.instance.ensureVisualUpdate();
         }
+        return;
+      }
+      if (_coat != null) {
+        coat?.image.dispose();
         return;
       }
       _coat = coat;
@@ -762,6 +786,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _clearMarkSurfaces();
     _surface?.dispose();
     _coat?.image.dispose();
+    _previousCoat?.coat.image.dispose();
     _ticker.dispose();
     _frame.dispose();
     super.dispose();

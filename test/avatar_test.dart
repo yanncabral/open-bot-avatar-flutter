@@ -189,6 +189,11 @@ void main() {
       final attachedPainter = painter();
       controller.view = (yaw: 1, pitch: 0);
       await tester.pump();
+      expect(coat(), isNull);
+      controller.view = (yaw: 0, pitch: 0);
+      expect(coat(), same(front));
+      controller.view = (yaw: 1, pitch: 0);
+      await tester.pump();
       final turned = await waitForCoat();
       expect(turned, isNotNull);
       expect(turned, isNot(same(front)));
