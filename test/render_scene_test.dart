@@ -57,6 +57,11 @@ void main() {
       pose: AvatarPose(arc: .5, ribbons: 1, sweep: 4),
     );
     expect(custom.eyes.every((eye) => eye.d.contains('Q')), isTrue);
+    // Upstream eyePath for the first Mug eye at an even pill-to-arc blend.
+    expect(
+        custom.eyes.first.d,
+        startsWith(
+            'M33.48 42.03Q34 41.95 34.52 42.03Q35.05 42.11 35.53 42.33'));
     expect(custom.back + custom.front, contains('<linearGradient'));
     final thinking = buildAvatarSceneFrame(
       definition: definition,

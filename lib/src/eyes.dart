@@ -13,10 +13,15 @@ double eyeOpening(double width, double height, double blink, double squint) =>
 // Sample all three outlines from the top, clockwise, so their contours
 // interpolate even when the aspect ratios are very different.
 Path eyeShape(double w, double h, double open, double arc, double slit,
-    {StringBuffer? svg, Offset svgOrigin = Offset.zero, Offset? socketOrigin}) {
+    {StringBuffer? svg,
+    Offset svgOrigin = Offset.zero,
+    Offset? socketOrigin,
+    String Function(double)? svgCoordinate}) {
   String coordinates(Offset point) {
     final p = point + svgOrigin;
-    return '${p.dx} ${p.dy}';
+    return svgCoordinate == null
+        ? '${p.dx} ${p.dy}'
+        : '${svgCoordinate(p.dx)} ${svgCoordinate(p.dy)}';
   }
 
   if (arc == 0 && slit == 0) {

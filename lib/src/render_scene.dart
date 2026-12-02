@@ -198,7 +198,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
     final data = StringBuffer();
     if (!happy && (inputs.arc > 0 || inputs.slit > 0)) {
       eyeShape(width, height, open, inputs.arc, inputs.slit,
-          svg: data, svgOrigin: plane.center);
+          svg: data, svgOrigin: plane.center, svgCoordinate: _sceneRounded);
     }
     return (
       visible:

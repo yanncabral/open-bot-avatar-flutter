@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference precision of eye morph paths in CSS scene frames.
 - Keep translucent flat bodies in one compositing run when their eyes are invisible.
 - Match flat raster colors to the SVG export for Display P3 and extended sRGB inputs.
 - Convert pigments and eye colors to sRGB before shading glass and fluffy materials.
