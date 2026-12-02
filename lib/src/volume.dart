@@ -792,8 +792,9 @@ class _VolumePart {
           rim(end, end + 1),
         ];
         if (!run.any((p) => p.dx >= .05)) continue;
-        path.addPolygon(
-            [...run, for (final p in run.reversed) Offset(-p.dx, p.dy)], true);
+        _appendSliceLoop(
+            path, [...run, for (final p in run.reversed) Offset(-p.dx, p.dy)],
+            preserveWidth: true);
       }
       if (path.getBounds().isEmpty) continue;
       yield (
@@ -891,7 +892,8 @@ class _VolumePart {
 
 // Simplify the traced section, then round gentle bends between edge midpoints.
 // Keep sharp corners where rounding would move the silhouette too far.
-void _appendSliceLoop(Path path, List<Offset> loop) {
+void _appendSliceLoop(Path path, List<Offset> loop,
+    {bool preserveWidth = false}) {
   if (loop.length > 8) {
     const tolerance = .04;
     final count = loop.length;
@@ -923,6 +925,16 @@ void _appendSliceLoop(Path path, List<Offset> loop) {
       if (split == start) continue;
       keep[split] = 1;
       chains.addAll([(start, split), (split, end)]);
+    }
+    if (preserveWidth) {
+      // Preserve the silhouette where a broad side is almost parallel to the
+      // grid and its widest sample falls within the simplification tolerance.
+      var left = 0, right = 0;
+      for (var i = 1; i < count; i++) {
+        if (loop[i].dx < loop[left].dx) left = i;
+        if (loop[i].dx > loop[right].dx) right = i;
+      }
+      keep[left] = keep[right] = 1;
     }
     loop = [
       for (var i = 0; i < count; i++)
