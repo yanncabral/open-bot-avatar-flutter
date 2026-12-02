@@ -168,13 +168,26 @@ vec3 dye(float exposure, float diffuse, float fiberLight, float fill) {
   return mix(rgb, (hue + scatter) * brightness * fill, yellow);
 }
 
-float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer) {
+float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer,
+                 out float coverage) {
+  coverage = 1.;
+  float nearest = 1.e6;
+  float nearestT = start;
   float t = start;
   for (int i = 0; i < 56; i++) {
     float d = mapSDF(ro + rd * t) - layer;
     if (d < .055) return t;
+    if (layer <= 0. && d < nearest) {
+      nearest = d;
+      nearestT = t;
+    }
     t += max(.07, d * .76);
     if (t > stop) break;
+  }
+  // Preserve subpixel silhouettes when the ray misses the solid backing.
+  if (layer <= 0. && nearest < .5 * pixelSize) {
+    coverage = .5 * (1. - smoothstep(.055, .5 * pixelSize, nearest));
+    return nearestT;
   }
   return -1.;
 }
@@ -205,7 +218,9 @@ float seatedHit(vec3 ro, vec3 rd, vec3 n, float hit, float stop) {
     if (t > stop) break;
   }
   // A nearly tangent ray can leave the body through a recessed corner.
-  return surfaceHit(ro, rd, min(t, stop), stop, 0.);
+  float coverage;
+  float fallback = surfaceHit(ro, rd, min(t, stop), stop, 0., coverage);
+  return coverage == 1. ? fallback : -1.;
 }
 
 vec3 roundedNormal(vec3 p, vec3 n) {
@@ -277,7 +292,8 @@ void main() {
     // outermost layer the reference rise curve cannot reach the sample.
     bool fiberOnly = pass == 2;
     float layer = pass < 2 ? (3. - float(pass)) / 3. : fiberOnly ? 1.60 / 3.05 : (4. - float(pass)) / 3.;
-    float t = surfaceHit(ro, rd, start, stop, 3.05 * layer);
+    float bodyCoverage;
+    float t = surfaceHit(ro, rd, start, stop, 3.05 * layer, bodyCoverage);
     if (t < 0.) continue;
     start = max(start, t - .14);
     vec3 p = ro + rd * t;
@@ -299,7 +315,7 @@ void main() {
     vec3 lean = sweep - n * dot(n,sweep);
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
-    float alpha = 1.;
+    float alpha = bodyCoverage;
     vec4 fibers = socket > .1 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec4(0.);
     // Farther strands occupy less area than the shorter backing fibers.
     if (pass < 4) {
