@@ -6,13 +6,15 @@ import 'fluffy_strands.dart';
 
 /// Samples a front-facing eye opening in the material's model coordinates.
 class FluffySocket {
-  FluffySocket(Path path, this.hostDepth)
-      : center = path.getBounds().center,
-        width = path.getBounds().width,
-        span = path.getBounds().longestSide + 2 * _pad {
+  FluffySocket(Path path, double hostDepth, {Rect? bounds})
+      : this._(path, hostDepth, bounds ?? path.getBounds());
+
+  FluffySocket._(Path path, this.hostDepth, Rect bounds)
+      : center = bounds.center,
+        width = bounds.width,
+        span = bounds.longestSide + 2 * _pad {
     final metric = path.computeMetrics().firstOrNull;
     if (metric == null || width <= 0) return;
-    final bounds = path.getBounds();
     final ratio = bounds.height / width;
     final exposure = FluffySocket.exposure(bounds.size);
     height = bounds.height * exposure;
@@ -71,10 +73,16 @@ class FluffySocket {
     final raster = Float64List(tileSide);
     final coverage = Uint8List(tileSide * tileSide);
     final crossings = <double>[];
+    var top = double.infinity;
+    var bottom = double.negativeInfinity;
+    for (final point in outline) {
+      top = math.min(top, point.dy);
+      bottom = math.max(bottom, point.dy);
+    }
     final cap = math.min(1.0, 1 / ratio);
     for (var row = 0; row < tileSide; row++) {
       final py = (row + .5 - halfTile) * unit;
-      if (py.abs() > height / 2 + unit / 2) continue;
+      if (py + unit / 2 < top || py - unit / 2 > bottom) continue;
       raster.fillRange(0, tileSide, 0);
       for (var subrow = 0; subrow < subrows; subrow++) {
         final scanY = (row + (subrow + .5) / subrows - halfTile) * unit;

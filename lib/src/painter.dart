@@ -196,6 +196,25 @@ class AvatarGeometry {
     );
   }
 
+  // The reference sizes a happy socket from the control hull of the
+  // stroked quadratic, including a full stroke of padding on each side.
+  List<Rect>? happySocketBounds(AvatarPose pose) {
+    if (unit(pose.arc) < 1) return null;
+    final w = 4 * eyeScale;
+    final h = 11 * eyeScale;
+    final gaze = eyeOffset(pose.gaze);
+    final stroke = w * .6;
+    // Canvas derives the control hull from coordinates serialized to .01.
+    double coordinate(double value) => (100 * value + .5).floor() / 100;
+    return [
+      for (final x in [eyes.x - eyes.spacing / 2, eyes.x + eyes.spacing / 2])
+        Rect.fromLTRB(coordinate(x - w * .72), coordinate(eyes.y - h * .42),
+                coordinate(x + w * .72), coordinate(eyes.y + h * .1))
+            .inflate(stroke)
+            .shift(gaze),
+    ];
+  }
+
   Iterable<Path> eyeShapes(AvatarPose pose, {List<String>? svgPaths}) sync* {
     final inputs = eyeShapeInputs(pose);
     for (final side in [-1, 1]) {
@@ -315,6 +334,9 @@ class AvatarPainter extends CustomPainter {
       } else if (renderedSurface != null) {
         renderedSurface.body(canvas,
             eyes: geometry.eyeShapes(pose).toList(),
+            socketBounds: material == AvatarMaterial.glass
+                ? geometry.happySocketBounds(pose)
+                : null,
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,

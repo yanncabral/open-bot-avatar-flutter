@@ -117,6 +117,7 @@ class SurfaceRenderer {
 
   void body(Canvas canvas,
       {required List<Path> eyes,
+      List<Rect>? socketBounds,
       required double eyeScale,
       required Color color,
       required Color ink,
@@ -140,6 +141,7 @@ class SurfaceRenderer {
       color: color,
       ink: ink,
       eyes: eyes,
+      socketBounds: socketBounds,
       eyeScale: eyeScale,
     );
   }
@@ -235,6 +237,7 @@ class SurfaceRenderer {
     required Color ink,
     required List<Path> eyes,
     required double eyeScale,
+    List<Rect>? socketBounds,
     _CapsuleKey? capsuleKey,
   }) {
     final bounds = Rect.fromCircle(center: center, radius: radius);
@@ -249,7 +252,7 @@ class SurfaceRenderer {
     final field = _field;
     final boxes = ink.a == 0
         ? const <Rect>[]
-        : eyes.map((path) => path.getBounds()).toList();
+        : socketBounds ?? eyes.map((path) => path.getBounds()).toList();
     final socketDepths = [
       for (var i = 0; i < boxes.length; i++)
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
@@ -402,7 +405,7 @@ class SurfaceRenderer {
     const width = 2 * side;
     final atlas = Uint8List(width * side)..fillRange(0, width * side, 255);
     for (var i = 0; i < eyes.length; i++) {
-      FluffySocket(eyes[i].shift(-boxes[i].center), 0).copyTileTo(atlas, i);
+      FluffySocket(eyes[i], 0, bounds: boxes[i]).copyTileTo(atlas, i);
     }
     // Record one draw per gray value so the updated mask is available to
     // the runtime effect in this paint, including when exporting one frame.

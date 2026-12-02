@@ -52,12 +52,14 @@ List<FluffySocket> _socketsFor(
   final previous = _eyeSockets[volume];
   if (previous != null && previous.$1 == inputs) return previous.$2;
   final eyes = geometry.eyeShapes(pose).toList();
+  final bounds = geometry.happySocketBounds(pose);
   final sockets = [
     for (var i = 0; i < math.min(eyes.length, volume.eyePlanes.length); i++)
       FluffySocket(
           eyes[i],
           volume.socketDepth(volume.eyePlanes[i].center, geometry.eyeScale) +
-              .8),
+              .8,
+          bounds: bounds?[i]),
   ];
   _eyeSockets[volume] = (inputs, sockets);
   return sockets;

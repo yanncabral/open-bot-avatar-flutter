@@ -1,3 +1,7 @@
+## Unreleased
+
+- Use the reference socket bounds for happy eyes in fluffy and glass finishes.
+
 ## 0.6.0
 
 - Preserve the constant gradient on very short ribbon pieces in SVG and vector frames.

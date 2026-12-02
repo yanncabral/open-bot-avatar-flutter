@@ -20,6 +20,26 @@ import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('happy sockets use the padded quadratic hull and follow gaze', () {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final happy = AvatarPose(arc: 1, gaze: const Offset(.4, -.3));
+    final reference = geometry.happySocketBounds(happy)!;
+    final path = geometry.eyeShapes(happy).first;
+    final socket = FluffySocket(path, 4, bounds: reference.first);
+
+    expect(reference, hasLength(2));
+    expect(reference.first.width, closeTo(10.56 * geometry.eyeScale, .01));
+    expect(reference.first.height, closeTo(10.52 * geometry.eyeScale, .01));
+    expect(socket.span, closeTo(reference.first.longestSide + 7.6, 1e-8));
+    expect(socket.center, reference.first.center);
+    expect(reference.first.height, greaterThan(path.getBounds().height));
+    expect(
+        reference.first.center -
+            geometry.happySocketBounds(AvatarPose(arc: 1))!.first.center,
+        within(distance: 1e-8, from: geometry.eyeOffset(happy.gaze)));
+    expect(geometry.happySocketBounds(AvatarPose(arc: .99)), isNull);
+  });
+
   test('capsule sprites stay at the lower density at an exact boundary',
       () async {
     const capsule = Rect.fromLTWH(-5.5, -5.5, 11, 11);
