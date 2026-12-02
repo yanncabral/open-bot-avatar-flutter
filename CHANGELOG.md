@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Export flat frames as standalone SVG with vector paths, marks, and ribbon gradients.
 - Give fluffy eye sockets physical relief so their rims can occlude the beads as the avatar turns.
 - Use the reference seeded 3D root texture and directional filter for fluffy shading.
 - Match the reference eye enlargement and directional gaze clearance near the silhouette.

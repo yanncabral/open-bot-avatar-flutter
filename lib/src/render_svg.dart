@@ -1,0 +1,195 @@
+part of 'painter.dart';
+
+/// Renders a flat avatar frame as standalone SVG with a 100 × 100 viewBox.
+///
+/// Pass a [pose] from [computeAvatarPose] to freeze a particular moment.
+/// [time] is in seconds and controls animated marks. A null [label] uses the
+/// avatar's name. Pass an empty label for decorative output.
+String renderAvatarSvg({
+  required AvatarDefinition definition,
+  AvatarPose? pose,
+  Color color = const Color(0xffff6a1a),
+  Color eyeColor = const Color(0xff151515),
+  double depth = 6,
+  double time = 0,
+  bool reducedMotion = false,
+  String? label,
+  double? size,
+}) {
+  if (!depth.isFinite || depth < 0 || depth > 14) {
+    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
+  }
+  final clock = time.isFinite ? time : 0.0;
+  final sink = _SvgCanvas();
+  final frame = ValueNotifier(AvatarFrame(
+    pose ??
+        computeAvatarPose(
+            avatarId: definition.id, time: clock, reducedMotion: reducedMotion),
+    clock,
+    reducedMotion,
+  ));
+  try {
+    AvatarPainter(
+      geometry: AvatarGeometry(definition),
+      frame: frame,
+      color: color,
+      eyeColor: eyeColor,
+      depth: depth,
+      material: AvatarMaterial.flat,
+    ).paint(sink, const Size.square(100));
+    return sink.finish(label ?? definition.name, size);
+  } finally {
+    frame.dispose();
+  }
+}
+
+typedef _Affine = ({
+  double a,
+  double b,
+  double c,
+  double d,
+  double x,
+  double y
+});
+
+/// Records the affine transforms and filled geometry emitted by the flat
+/// painter. The other Canvas operations are outside this vector export path.
+class _SvgCanvas implements Canvas {
+  static const _identity = (a: 1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0);
+  final _defs = StringBuffer();
+  final _draws = StringBuffer();
+  final _saved = <({_Affine matrix, bool layer})>[];
+  final _paths = Map<Path, String>.identity();
+  _Affine _matrix = _identity;
+  int _gradients = 0;
+
+  @override
+  void save() => _saved.add((matrix: _matrix, layer: false));
+
+  @override
+  void saveLayer(Rect? bounds, Paint paint) {
+    _saved.add((matrix: _matrix, layer: true));
+    _draws.write('<g opacity="${_svgNumber(paint.color.a)}">');
+  }
+
+  @override
+  void restore() {
+    final saved = _saved.removeLast();
+    _matrix = saved.matrix;
+    if (saved.layer) _draws.write('</g>');
+  }
+
+  @override
+  void translate(double dx, double dy) => _apply(1, 0, 0, 1, dx, dy);
+
+  @override
+  void scale(double sx, [double? sy]) => _apply(sx, 0, 0, sy ?? sx, 0, 0);
+
+  @override
+  void rotate(double radians) {
+    final c = math.cos(radians);
+    final s = math.sin(radians);
+    _apply(c, s, -s, c, 0, 0);
+  }
+
+  @override
+  void transform(Float64List matrix4) => _apply(
+      matrix4[0], matrix4[1], matrix4[4], matrix4[5], matrix4[12], matrix4[13]);
+
+  void _apply(double a, double b, double c, double d, double x, double y) {
+    final m = _matrix;
+    _matrix = (
+      a: m.a * a + m.c * b,
+      b: m.b * a + m.d * b,
+      c: m.a * c + m.c * d,
+      d: m.b * c + m.d * d,
+      x: m.a * x + m.c * y + m.x,
+      y: m.b * x + m.d * y + m.y,
+    );
+  }
+
+  @override
+  void drawPath(Path path, Paint paint) =>
+      _drawPath(path, _svgColor(paint.color), paint.color.a);
+
+  @override
+  void drawRRect(RRect rect, Paint paint) =>
+      drawPath(Path()..addRRect(rect), paint);
+
+  void drawGradient(Path path, Offset from, Offset to, List<Color> colors) {
+    final id = '@@g${_gradients++}';
+    _defs.write('<linearGradient id="$id" gradientUnits="userSpaceOnUse" '
+        'x1="${_svgNumber(from.dx)}" y1="${_svgNumber(from.dy)}" '
+        'x2="${_svgNumber(to.dx)}" y2="${_svgNumber(to.dy)}">');
+    for (var i = 0; i < colors.length; i++) {
+      final color = colors[i];
+      _defs.write('<stop offset="${_svgNumber(i / (colors.length - 1))}" '
+          'stop-color="${_svgColor(color)}" stop-opacity="${_svgNumber(color.a)}"/>');
+    }
+    _defs.write('</linearGradient>');
+    _drawPath(path, 'url(#$id)', 1);
+  }
+
+  void _drawPath(Path path, String fill, double opacity) {
+    if (opacity <= 0) return;
+    final id = _paths.putIfAbsent(path, () {
+      final id = '@@p${_paths.length}';
+      final fillRule =
+          path.fillType == PathFillType.evenOdd ? 'evenodd' : 'nonzero';
+      _defs.write(
+          '<path id="$id" fill-rule="$fillRule" d="${_svgPath(path)}"/>');
+      return id;
+    });
+    final m = _matrix;
+    final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    final alpha = opacity < 1 ? ' opacity="${_svgNumber(opacity)}"' : '';
+    _draws.write(
+        '<use href="#$id" fill="$fill"$alpha transform="matrix($matrix)"/>');
+  }
+
+  String finish(String label, double? size) {
+    final semantics = label.isEmpty
+        ? 'aria-hidden="true"'
+        : 'role="img" aria-label="${const HtmlEscape(HtmlEscapeMode.attribute).convert(label)}"';
+    final title = label.isEmpty
+        ? ''
+        : '<title>${const HtmlEscape(HtmlEscapeMode.element).convert(label)}</title>';
+    final dims = size != null && size.isFinite && size > 0
+        ? ' width="${_svgNumber(size)}" height="${_svgNumber(size)}"'
+        : '';
+    final content = '<defs>$_defs</defs>$_draws';
+    final prefix = 'oba-${avatarSeed(content).toRadixString(36)}-';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"$dims $semantics overflow="visible">'
+        '$title${content.replaceAll('@@', prefix)}</svg>';
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError(
+      'SVG export cannot record ${invocation.memberName}.');
+}
+
+String _svgPath(Path path) {
+  final data = StringBuffer();
+  for (final contour in path.computeMetrics()) {
+    if (contour.length <= 0) continue;
+    // Path exposes measured contours rather than its original verbs. Sample
+    // densely enough to preserve curved slices without rasterizing the frame.
+    final count = (contour.length / .25).ceil();
+    for (var i = 0; i <= count; i++) {
+      final p =
+          contour.getTangentForOffset(contour.length * i / count)!.position;
+      data.write(
+          '${i == 0 ? 'M' : 'L'}${_svgNumber(p.dx)} ${_svgNumber(p.dy)}');
+    }
+    if (contour.isClosed) data.write('Z');
+  }
+  return data.toString();
+}
+
+String _svgNumber(double value) {
+  if (value.abs() < .000005) return '0';
+  return value.toStringAsFixed(5).replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+String _svgColor(Color color) =>
+    '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -10,6 +11,8 @@ import 'motion.dart';
 import 'marks.dart';
 import 'ribbons.dart';
 import 'volume.dart';
+
+part 'render_svg.dart';
 
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }
@@ -331,12 +334,19 @@ class AvatarPainter extends CustomPainter {
       }
 
       final middle = colorAt((piece.from + piece.to) / 2);
-      final paint = Paint()..color = middle;
-      if ((piece.end - piece.start).distance > .01) {
-        paint.shader = ui.Gradient.linear(piece.start, piece.end,
-            [colorAt(piece.from), middle, colorAt(piece.to)], [0, .5, 1]);
+      final path = Path()..addPolygon(piece.points, true);
+      final colors = [colorAt(piece.from), middle, colorAt(piece.to)];
+      if ((piece.end - piece.start).distance <= .01) {
+        canvas.drawPath(path, Paint()..color = middle);
+      } else if (canvas is _SvgCanvas) {
+        canvas.drawGradient(path, piece.start, piece.end, colors);
+      } else {
+        canvas.drawPath(
+            path,
+            Paint()
+              ..shader = ui.Gradient.linear(
+                  piece.start, piece.end, colors, [0, .5, 1]));
       }
-      canvas.drawPath(Path()..addPolygon(piece.points, true), paint);
     }
   }
 
