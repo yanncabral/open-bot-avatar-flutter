@@ -224,8 +224,33 @@ class SurfaceRenderer {
     shader.setImageSampler(0, _image);
     final fibers = _fibers;
     if (fibers != null) shader.setImageSampler(1, fibers);
-    canvas.drawRect(Rect.fromCircle(center: center, radius: radius),
-        Paint()..shader = shader);
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final paint = Paint()..shader = shader;
+    if (_fibers == null) {
+      canvas.drawRect(bounds, paint);
+      return;
+    }
+
+    final pixels = (2 * radius / pixelSize).ceil().clamp(32, 1024);
+    final recorder = PictureRecorder();
+    final raster = Canvas(recorder)
+      ..scale(pixels / bounds.width)
+      ..translate(-bounds.left, -bounds.top);
+    raster.drawRect(bounds, paint);
+    final picture = recorder.endRecording();
+    try {
+      final image = picture.toImageSync(pixels, pixels);
+      try {
+        final source =
+            Rect.fromLTWH(0, 0, pixels.toDouble(), pixels.toDouble());
+        canvas.drawImageRect(
+            image, source, bounds, Paint()..filterQuality = FilterQuality.low);
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
   }
 
   static Iterable<double> _outline(Path? path, Offset center) sync* {

@@ -454,19 +454,5 @@ vec4 traceCoat(vec2 xy) {
 }
 
 void main() {
-  vec2 xy = FlutterFragCoord().xy - pivot.xy;
-  // Small coats are drawn on a 32-pixel bitmap in the reference renderer.
-  if (2. * radius < 32. * pixelSize) {
-    float rasterPixel = 2. * radius / 32.;
-    vec2 uv = xy / rasterPixel - .5;
-    vec2 base = (floor(uv) + .5) * rasterPixel;
-    vec2 amount = fract(uv);
-    vec2 dx = vec2(rasterPixel, 0.), dy = vec2(0., rasterPixel);
-    vec4 top = mix(traceCoat(base), traceCoat(base + dx), amount.x);
-    vec4 bottom = mix(traceCoat(base + dy), traceCoat(base + dx + dy), amount.x);
-    result = mix(top, bottom, amount.y);
-  } else {
-    result = traceCoat(xy);
-  }
-  result *= tintAlpha;
+  result = traceCoat(FlutterFragCoord().xy - pivot.xy) * tintAlpha;
 }
