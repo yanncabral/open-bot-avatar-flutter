@@ -92,14 +92,19 @@ class AvatarVolume {
   final ({Offset center, double scale})? markPlacement;
 
   AvatarVolume(Path outline, AvatarEyes eyes, double depth,
-      {this.markPlacement, List<List<Offset>>? polygons}) {
+      {this.markPlacement,
+      List<List<Offset>>? polygons,
+      List<Path>? reversedContours}) {
     final metrics = outline.computeMetrics().toList();
     final aligned = polygons != null && polygons.length == metrics.length;
+    final reverseAligned = reversedContours?.length == metrics.length;
     final contours = [
       for (final (i, metric) in metrics.indexed)
         if (metric.length > .01)
           _Contour(
-              metric, aligned && polygons[i].length >= 3 ? polygons[i] : null),
+              metric,
+              aligned && polygons[i].length >= 3 ? polygons[i] : null,
+              reverseAligned ? reversedContours![i] : null),
     ];
     bounds = contours.fold<Rect?>(
             null,
@@ -299,7 +304,7 @@ class AvatarVolume {
 }
 
 class _Contour {
-  _Contour(PathMetric metric, [List<Offset>? polygon])
+  _Contour(PathMetric metric, List<Offset>? polygon, this.reversedPath)
       : path = (metric.extractPath(0, metric.length)..close()),
         points = polygon ?? _samples(metric) {
     bounds = Rect.fromLTRB(
@@ -309,6 +314,8 @@ class _Contour {
       points.map((p) => p.dy).reduce(math.max),
     );
   }
+
+  final Path? reversedPath;
 
   static List<Offset> _samples(PathMetric metric) {
     final count = (metric.length / .7).ceil().clamp(3, 1400);
@@ -947,11 +954,12 @@ void _appendSliceLoop(Path path, List<Offset> loop,
 Path _orientedCore(_Contour solid, List<_Contour> holes) {
   final path = Path();
   void append(_Contour contour, bool positive) {
-    final points = _orientedLoop(contour.points, positive);
-    if (identical(points, contour.points)) {
+    if (_hasPositiveArea(contour.points) == positive) {
       path.addPath(contour.path, Offset.zero);
+    } else if (contour.reversedPath case final reversed?) {
+      path.addPath(reversed, Offset.zero);
     } else {
-      path.addPolygon(points, true);
+      path.addPolygon(contour.points.reversed.toList(), true);
     }
   }
 
@@ -962,14 +970,17 @@ Path _orientedCore(_Contour solid, List<_Contour> holes) {
   return path;
 }
 
-List<Offset> _orientedLoop(List<Offset> points, bool positive) {
+List<Offset> _orientedLoop(List<Offset> points, bool positive) =>
+    _hasPositiveArea(points) == positive ? points : points.reversed.toList();
+
+bool _hasPositiveArea(List<Offset> points) {
   var area = 0.0;
   var previous = points.last;
   for (final point in points) {
     area += _sliceCross(previous, point);
     previous = point;
   }
-  return (area >= 0) == positive ? points : points.reversed.toList();
+  return area >= 0;
 }
 
 List<Offset> _simplifySliceLoop(List<Offset> loop,

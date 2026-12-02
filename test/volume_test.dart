@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
@@ -9,6 +12,30 @@ AvatarVolume volume(String id, [double depth = 6]) {
 }
 
 void main() {
+  test('flat composition preserves curves on a counter-wound body', () {
+    final polygons = <List<Offset>>[];
+    final reversed = <Path>[];
+    final outline = parseAvatarPath(
+      'M20 50A30 30 0 1 0 80 50A30 30 0 1 0 20 50Z',
+      polygons: polygons,
+      reversedContours: reversed,
+    );
+    final volume = AvatarVolume(
+      outline,
+      const AvatarEyes(x: 50, y: 50, spacing: 10, scale: 1),
+      6,
+      polygons: polygons,
+      reversedContours: reversed,
+    );
+    final core = volume.depthSlices.singleWhere((slice) => slice.at == 0);
+    for (var index = 0; index < 180; index++) {
+      final angle = index * math.pi / 90;
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      final point = const Offset(50, 50) + direction * 29.99;
+      expect(core.windingOutline!.contains(point), outline.contains(point));
+    }
+  });
+
   test('sets the eye plane on the rounded slab', () {
     final controller = volume('controller');
     expect(controller.eyePlanes.map((plane) => plane.height), [15, 15]);

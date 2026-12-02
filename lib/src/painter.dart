@@ -75,7 +75,8 @@ class AvatarGeometry {
   AvatarGeometry._(AvatarDefinition definition)
       : eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
-    path = parseAvatarPath(definition.path, polygons: _polygons);
+    path = parseAvatarPath(definition.path,
+        polygons: _polygons, reversedContours: _reversedContours);
     var scale = eyes.scale;
     for (final boost in [1.45, 1.38, 1.3, 1.22, 1.15, 1.08]) {
       if (_fits(eyes.scale * boost, Offset.zero, 3)) {
@@ -87,6 +88,7 @@ class AvatarGeometry {
   }
 
   late final Path path;
+  final _reversedContours = <Path>[];
   final _polygons = <List<Offset>>[];
   final AvatarEyes eyes;
   final int seed;
@@ -130,7 +132,8 @@ class AvatarGeometry {
 
   AvatarVolume volume(double depth) {
     final volume = _volumes.remove(depth) ??
-        AvatarVolume(path, eyes, depth, polygons: _polygons);
+        AvatarVolume(path, eyes, depth,
+            polygons: _polygons, reversedContours: _reversedContours);
     _volumes[depth] = volume;
     if (_volumes.length > 4) _volumes.remove(_volumes.keys.first);
     return volume;

@@ -17,10 +17,13 @@ final _pathToken = RegExp(
 
 /// Reads the v1 SVG subset into a nonzero-fill Flutter path. Open contours are
 /// closed implicitly, as they are in the upstream definition renderer.
+/// When requested, [reversedContours] receives each contour with its original
+/// curves and the opposite winding.
 Path parseAvatarPath(String data,
     {bool centered = false,
     List<List<Offset>>? polygons,
-    StringBuffer? canonical}) {
+    StringBuffer? canonical,
+    List<Path>? reversedContours}) {
   if (data.length > 6000) {
     throw const FormatException(
         'An avatar path can have at most 6000 characters.');
@@ -52,6 +55,25 @@ Path parseAvatarPath(String data,
   var open = false;
   List<Offset>? polygon;
   var subpaths = 0, segments = 0;
+  final reverse = <void Function(Path)>[];
+
+  void recordLine(Offset previous) {
+    if (reversedContours != null) {
+      reverse.add((path) => path.lineTo(previous.dx, previous.dy));
+    }
+  }
+
+  void closeContour() {
+    path.close();
+    canonical?.write('Z');
+    if (reversedContours == null) return;
+    final reversed = Path()..moveTo(current.dx, current.dy);
+    for (final draw in reverse.reversed) {
+      draw(reversed);
+    }
+    reversedContours.add(reversed..close());
+    reverse.clear();
+  }
 
   void countSegment() {
     if (++segments > 400) {
@@ -84,8 +106,7 @@ Path parseAvatarPath(String data,
         throw const FormatException('Z must close an open contour.');
       }
       countSegment();
-      path.close();
-      canonical?.write('Z');
+      closeContour();
       current = start;
       cubicControl = quadraticControl = null;
       open = false;
@@ -114,8 +135,7 @@ Path parseAvatarPath(String data,
       case 'M':
         if (open) {
           countSegment();
-          path.close();
-          canonical?.write('Z');
+          closeContour();
         }
         if (++subpaths > 16) {
           throw const FormatException(
@@ -128,11 +148,13 @@ Path parseAvatarPath(String data,
         open = true;
         command = command == 'M' ? 'L' : 'l';
       case 'L':
+        recordLine(current);
         current = point(0);
         path.lineTo(current.dx, current.dy);
         canonical?.write('L${_pathPoint(current)}');
         polygon?.add(current);
       case 'H':
+        recordLine(current);
         final x = origin.dx + args[0];
         check(x);
         current = Offset(x, current.dy);
@@ -140,6 +162,7 @@ Path parseAvatarPath(String data,
         canonical?.write('L${_pathPoint(current)}');
         polygon?.add(current);
       case 'V':
+        recordLine(current);
         final y = origin.dy + args[0];
         check(y);
         current = Offset(current.dx, y);
@@ -169,6 +192,11 @@ Path parseAvatarPath(String data,
                 current * (t * t * t));
           }
         }
+        if (reversedContours != null) {
+          final secondControl = nextCubic;
+          reverse.add((path) => path.cubicTo(secondControl.dx, secondControl.dy,
+              control.dx, control.dy, previous.dx, previous.dy));
+        }
         path.cubicTo(control.dx, control.dy, nextCubic.dx, nextCubic.dy,
             current.dx, current.dy);
         canonical?.write(
@@ -192,6 +220,10 @@ Path parseAvatarPath(String data,
                 previous * (u * u) + control * (2 * u * t) + current * (t * t));
           }
         }
+        if (reversedContours != null) {
+          reverse.add((path) => path.quadraticBezierTo(
+              control.dx, control.dy, previous.dx, previous.dy));
+        }
         path.quadraticBezierTo(control.dx, control.dy, current.dx, current.dy);
         canonical?.write('Q${_pathPoint(control)} ${_pathPoint(current)}');
       case 'A':
@@ -207,7 +239,7 @@ Path parseAvatarPath(String data,
         check(ry);
         final end = point(5);
         _appendArc(path, polygon, current, end, rx, ry, rotation, large == 1,
-            sweep == 1);
+            sweep == 1, reversedContours == null ? null : reverse);
         current = end;
         canonical?.write(
             'A${_pathNumber(rx)} ${_pathNumber(ry)} ${_pathNumber(rotation)} '
@@ -217,8 +249,7 @@ Path parseAvatarPath(String data,
     quadraticControl = nextQuadratic;
   }
   if (open) {
-    path.close();
-    canonical?.write('Z');
+    closeContour();
   }
   return path;
 }
@@ -237,10 +268,22 @@ String _pathNumber(double value) {
   return rounded.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 }
 
-void _appendArc(Path path, List<Offset>? polygon, Offset a, Offset b, double rx,
-    double ry, double rotation, bool large, bool sweep) {
+void _appendArc(
+    Path path,
+    List<Offset>? polygon,
+    Offset a,
+    Offset b,
+    double rx,
+    double ry,
+    double rotation,
+    bool large,
+    bool sweep,
+    List<void Function(Path)>? reverse) {
   void line() {
-    if (a != b) path.lineTo(b.dx, b.dy);
+    if (a != b) {
+      path.lineTo(b.dx, b.dy);
+      reverse?.add((path) => path.lineTo(a.dx, a.dy));
+    }
     polygon?.add(b);
   }
 
@@ -291,11 +334,16 @@ void _appendArc(Path path, List<Offset>? polygon, Offset a, Offset b, double rx,
   final segments = (travel.abs() / (math.pi / 2)).ceil().clamp(1, 4);
   final span = travel / segments;
   final weight = math.cos(span / 2);
+  var previous = a;
   for (var i = 0; i < segments; i++) {
     final control = center + offsetAt(initial + span * (i + .5)) / weight;
     final end =
         i + 1 == segments ? b : center + offsetAt(initial + span * (i + 1));
     path.conicTo(control.dx, control.dy, end.dx, end.dy, weight);
+    final start = previous;
+    reverse?.add((path) =>
+        path.conicTo(control.dx, control.dy, start.dx, start.dy, weight));
+    previous = end;
   }
 
   if (polygon == null) return;

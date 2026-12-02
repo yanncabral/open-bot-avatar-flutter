@@ -1,8 +1,35 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
 
 void main() {
+  test('reversing SVG contours retains the exact curved outline', () {
+    final reversed = <Path>[];
+    final outline = parseAvatarPath(
+        'M10 55C10 18 48 18 48 55S10 92 10 55Z '
+        'M57 45Q65 25 73 45T89 45A16 20 0 0 1 57 45',
+        reversedContours: reversed);
+    expect(reversed, hasLength(2));
+    for (final (index, contour) in outline.computeMetrics().indexed) {
+      final backward = reversed[index].computeMetrics().single;
+      expect(backward.length, closeTo(contour.length, .02));
+      for (final fraction in [.12, .25, .53, .82]) {
+        final forward = contour.getTangentForOffset(contour.length * fraction)!;
+        // The backward path starts at the final explicit endpoint, before
+        // traversing the reversed curve segments and the implicit close.
+        final end = backward.getTangentForOffset(0)!.position;
+        final start = contour.getTangentForOffset(0)!.position;
+        final closingLength = (end - start).distance;
+        final offset = (backward.length * (1 - fraction) - closingLength) %
+            backward.length;
+        final reverse = backward.getTangentForOffset(offset)!;
+        expect((forward.position - reverse.position).distance, lessThan(.12));
+      }
+    }
+  });
+
   test('optional JSON normalization follows the reference path syntax', () {
     final input = {
       'version': 1,

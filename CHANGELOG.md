@@ -1,3 +1,7 @@
+## Unreleased
+
+- Preserve curved SVG edges when composing flat silhouettes with reversed contours.
+
 ## 0.2.0
 
 - Report independent JSON definition validation errors together.
