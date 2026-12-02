@@ -29,6 +29,7 @@ float rootTexel(vec3 cell, float side, float level) {
 }
 
 float sampleRootLevel(vec3 position, float level) {
+  if (level == 6.) return rootTexel(vec3(0.), 1., level);
   // Interpolate across the separate Z slices in the atlas explicitly.
   float side = 64. * exp2(-level);
   vec3 p = position * side - .5;
@@ -50,11 +51,8 @@ float rasterFootprint() {
   return 2. * radius / clamp(ceil(2. * radius / pixelSize), 32., 1024.);
 }
 
-float roots(vec3 position, float footprint) {
-  float level = clamp(log2(max(1., 64. * footprint / 15.)), 0., 6.);
-  // Blend the coarse levels so a small avatar can resize without jumping
-  // between markedly different, low-resolution root patterns.
-  if (level <= 2.) return sampleRootLevel(position, floor(level + .5));
+float roots(vec3 position, float level) {
+  // Blend neighboring levels as scale and surface inclination change.
   float lower = floor(level);
   float base = sampleRootLevel(position, lower);
   if (level == lower) return base;
@@ -68,20 +66,22 @@ float brushedHeight(vec3 root, vec3 lean, vec3 screenNormal) {
   float steepness = max(abs(screenNormal.x), abs(screenNormal.y))
     / max(.35, abs(screenNormal.z));
   float footprint = rasterFootprint() * sqrt(1. + steepness * steepness);
+  float lod = log2(64. * footprint / 15.);
+  float level = clamp(lod, 0., 6.);
   vec3 stepUV = lean * .019;
-  float locks = 4. * roots(p, footprint);
+  float locks = 4. * roots(p, level);
   // At small sizes the two inner taps on either side resolve into one.
   if (pixelSize >= 1. / 1.28) {
-    locks += 5. * (roots(p + 1.4 * stepUV, footprint) + roots(p - 1.4 * stepUV, footprint));
-    locks += roots(p + 3. * stepUV, footprint) + roots(p - 3. * stepUV, footprint);
+    locks += 5. * (roots(p + 1.4 * stepUV, level) + roots(p - 1.4 * stepUV, level));
+    locks += roots(p + 3. * stepUV, level) + roots(p - 3. * stepUV, level);
   } else {
     for (int i = 1; i <= 3; i++) {
       vec3 delta = float(i) * stepUV;
-      locks += (4. - float(i)) * (roots(p + delta, footprint) + roots(p - delta, footprint));
+      locks += (4. - float(i)) * (roots(p + delta, level) + roots(p - delta, level));
     }
   }
   // Scaling the texture coordinates also scales their pixel footprint.
-  float tuft = roots(.42 * p, .42 * footprint);
+  float tuft = roots(.42 * p, clamp(lod + log2(.42), 0., 6.));
   return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (tuft - .5), 0., 1.);
 }
 
