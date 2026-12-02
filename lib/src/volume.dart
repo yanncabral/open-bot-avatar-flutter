@@ -19,6 +19,7 @@ typedef VolumeSlice = ({
   double inset,
   Path outline,
   Path? windingOutline,
+  List<List<Offset>>? contours,
 });
 typedef _ThinBox = ({int left, int top, int right, int bottom, double peak});
 typedef EyePlane = ({Offset center, double height, Offset slope});
@@ -199,7 +200,8 @@ class AvatarVolume {
           at: 0.0,
           inset: 0.0,
           outline: outline,
-          windingOutline: null
+          windingOutline: null,
+          contours: null,
         )
       ],
     for (final part in _parts) _orderedDepthSlices(part),
@@ -549,7 +551,8 @@ class _VolumePart {
 
   /// Slice a lathe using a continuous field both inside and outside its rim.
   /// The height field alone has a steep discontinuity at the outline.
-  ({Path path, double inset}) _profileSlice(_Profile profile, double level) {
+  ({Path path, double inset, List<List<Offset>> contours}) _profileSlice(
+      _Profile profile, double level) {
     final distances = _outlineDistances;
     final values = Float64List(distances.length);
     final drop = level / math.max(scale, 1e-6);
@@ -644,7 +647,8 @@ class _VolumePart {
       at: 0,
       inset: 0,
       outline: outline,
-      windingOutline: _coreWinding
+      windingOutline: _coreWinding,
+      contours: null,
     );
     if (halfDepth <= .05) return;
     final wall = halfDepth - filletDepth;
@@ -666,7 +670,7 @@ class _VolumePart {
               (1 -
                   math.sqrt(math.max(
                       0, 1 - math.pow((level - wall) / filletDepth, 2))));
-      final (:path, inset: gap) = distances == null
+      final (:path, :contours, inset: gap) = distances == null
           ? _profileSlice(profile!, level)
           : _contour(distances, inset, box);
       if (path.getBounds().isEmpty) return;
@@ -675,14 +679,16 @@ class _VolumePart {
         at: -level,
         inset: gap,
         outline: path,
-        windingOutline: path
+        windingOutline: path,
+        contours: contours,
       );
       yield (
         axis: axis,
         at: level,
         inset: gap,
         outline: path,
-        windingOutline: path
+        windingOutline: path,
+        contours: contours,
       );
     }
 
@@ -837,6 +843,7 @@ class _VolumePart {
       }
 
       final path = Path();
+      final contours = <List<Offset>>[];
       var row = 0;
       while (row < rows) {
         if (rowDistances[row] <= 0) {
@@ -854,9 +861,14 @@ class _VolumePart {
           rim(end, end + 1),
         ];
         if (!run.any((p) => p.dx >= .05)) continue;
-        _appendSliceLoop(
-            path, [...run, for (final p in run.reversed) Offset(-p.dx, p.dy)],
-            preserveWidth: true);
+        final contour = _simplifySliceLoop(
+          [...run, for (final p in run.reversed) Offset(-p.dx, p.dy)],
+          preserveWidth: true,
+        );
+        if (contour.length < 3) continue;
+        final oriented = _orientedLoop(contour, true);
+        contours.add(oriented);
+        _drawSliceLoop(oriented, path: path);
       }
       if (path.getBounds().isEmpty) continue;
       yield (
@@ -865,13 +877,15 @@ class _VolumePart {
         inset: 0,
         outline: path,
         windingOutline: path,
+        contours: contours,
       );
     }
   }
 
   /// Trace a level set on the sampled grid. An edge keeps the same integer ID
   /// in both neighboring cells so paths join without floating-point lookups.
-  ({Path path, double inset}) _contour(Float64List values, double level,
+  ({Path path, double inset, List<List<Offset>> contours}) _contour(
+      Float64List values, double level,
       [_ThinBox? box]) {
     final neighbors = <int, List<int>>{};
     final points = <int, Offset>{};
@@ -959,6 +973,7 @@ class _VolumePart {
       }
       contours.add(contour);
     }
+    final oriented = <List<Offset>>[];
     for (final contour in contours) {
       var nested = 0;
       for (final other in contours) {
@@ -966,9 +981,11 @@ class _VolumePart {
           nested++;
         }
       }
-      _drawSliceLoop(path, _orientedLoop(contour, nested.isEven));
+      final loop = _orientedLoop(contour, nested.isEven);
+      _drawSliceLoop(loop, path: path);
+      oriented.add(loop);
     }
-    return (path: path, inset: inset.isFinite ? inset : 0);
+    return (path: path, inset: inset.isFinite ? inset : 0, contours: oriented);
   }
 }
 
@@ -983,14 +1000,6 @@ bool _insideLoop(List<Offset> loop, Offset point) {
     a = b;
   }
   return inside;
-}
-
-// Simplify the traced section, then round gentle bends between edge midpoints.
-// Keep sharp corners where rounding would move the silhouette too far.
-void _appendSliceLoop(Path path, List<Offset> loop,
-    {bool preserveWidth = false}) {
-  final contour = _simplifySliceLoop(loop, preserveWidth: preserveWidth);
-  if (contour.length >= 3) _drawSliceLoop(path, _orientedLoop(contour, true));
 }
 
 Path _orientedCore(_Contour solid, List<_Contour> holes) {
@@ -1077,14 +1086,26 @@ List<Offset> _simplifySliceLoop(List<Offset> loop,
   return loop;
 }
 
-void _drawSliceLoop(Path path, List<Offset> loop) {
+/// Serializes the same rounded contours used by the Canvas path.
+String svgSliceContours(List<List<Offset>> contours) {
+  final svg = StringBuffer();
+  for (final contour in contours) {
+    _drawSliceLoop(contour, svg: svg);
+  }
+  return svg.toString();
+}
+
+void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
+  String point(Offset p) =>
+      '${p.dx.toStringAsFixed(2)} ${p.dy.toStringAsFixed(2)}';
   final n = loop.length;
   final points = [
     for (final p in loop)
       Offset((p.dx * 50 + .5).floor() / 50, (p.dy * 50 + .5).floor() / 50),
   ];
   final first = (points.last + points.first) / 2;
-  path.moveTo(first.dx, first.dy);
+  path?.moveTo(first.dx, first.dy);
+  svg?.write('M${point(first)}');
   for (var i = 0; i < n; i++) {
     final a = loop[(i + n - 1) % n], p = loop[i], b = loop[(i + 1) % n];
     final before = p - a, after = b - p;
@@ -1094,13 +1115,16 @@ void _drawSliceLoop(Path path, List<Offset> loop) {
     final control = points[i];
     final end = (control + points[(i + 1) % n]) / 2;
     if (corner) {
-      path.lineTo(control.dx, control.dy);
-      path.lineTo(end.dx, end.dy);
+      path?.lineTo(control.dx, control.dy);
+      path?.lineTo(end.dx, end.dy);
+      svg?.write('L${point(control)}L${point(end)}');
     } else {
-      path.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+      path?.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+      svg?.write('Q${point(control)} ${point(end)}');
     }
   }
-  path.close();
+  path?.close();
+  svg?.write('Z');
 }
 
 double _sliceCross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;

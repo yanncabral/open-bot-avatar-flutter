@@ -312,6 +312,7 @@ class AvatarPainter extends CustomPainter {
       double depth,
       Path path,
       Path? winding,
+      List<List<Offset>>? contours,
       Float64List matrix,
       bool eye
     })>[
@@ -320,6 +321,7 @@ class AvatarPainter extends CustomPainter {
           depth: slice.at * order,
           path: slice.outline,
           winding: slice.windingOutline,
+          contours: slice.contours,
           matrix:
               side ? project.sideMatrix(slice.at) : project.matrix(slice.at),
           eye: false
@@ -348,6 +350,7 @@ class AvatarPainter extends CustomPainter {
         depth: front + 1e-6,
         path: shape,
         winding: null,
+        contours: null,
         matrix: project.eyeMatrix(plane),
         eye: true
       ));
@@ -393,6 +396,9 @@ class AvatarPainter extends CustomPainter {
       canvas.transform(object.matrix);
       if (canvas is _SvgCanvas && depth == 0 && !object.eye) {
         canvas.drawSourcePath(object.path, bodyPaint, geometry.sourcePath);
+      } else if (object.contours case final contours?
+          when canvas is _SvgCanvas) {
+        canvas.drawSlicePath(object.path, bodyPaint, contours);
       } else {
         canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
       }

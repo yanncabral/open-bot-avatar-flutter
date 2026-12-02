@@ -359,7 +359,17 @@ class _SvgCanvas implements Canvas {
     }
   }
 
-  void _drawPath(Path path, String fill, double opacity, {String? source}) {
+  void drawSlicePath(Path path, Paint paint, List<List<Offset>> contours) {
+    if (commands != null) {
+      drawPath(path, paint);
+    } else {
+      _drawPath(path, _svgColor(paint.color), paint.color.a,
+          contours: contours);
+    }
+  }
+
+  void _drawPath(Path path, String fill, double opacity,
+      {String? source, List<List<Offset>>? contours}) {
     if (opacity <= 0) return;
     final rule = path.fillType;
     String define(String id, String data) {
@@ -378,7 +388,9 @@ class _SvgCanvas implements Canvas {
       });
     } else {
       id = _paths.putIfAbsent(
-          path, () => define('@@p${_paths.length}', _svgPath(path)));
+          path,
+          () => define('@@p${_paths.length}',
+              contours == null ? _svgPath(path) : svgSliceContours(contours)));
     }
     final m = _matrix;
     final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');

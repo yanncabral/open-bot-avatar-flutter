@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Preserve the rounded contours of generated side and depth slices in SVG exports.
 - Keep authored curve commands in SVG exports of depth-zero bodies and custom marks.
 - Match upstream eye and socket placement when custom eyes sit on separate parts.
 - Match the reference slice selection at shallow depths and preserve the order of slices at equal depths.

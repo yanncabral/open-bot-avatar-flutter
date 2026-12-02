@@ -185,6 +185,23 @@ void main() {
     expect(marked, contains(RegExp(r'd="M-6\.1234 -4(?:\.0)?Q[^"]+A[^"]+Z"')));
   });
 
+  test('SVG preserves quadratic curves on depth and side slices', () {
+    final controller = getAvatarExample('controller')!;
+    for (final yaw in [.3, 1.57]) {
+      final svg = renderAvatarSvg(
+        definition: controller,
+        reducedMotion: true,
+        view: (yaw: yaw, pitch: 0),
+      );
+      final bodyCurves =
+          RegExp(r'<path id="([^"]+)"[^>]* d="[^"]*Q[^"]*"').allMatches(svg);
+      expect(bodyCurves, isNotEmpty, reason: 'yaw $yaw');
+      for (final curve in bodyCurves) {
+        expect(svg, contains('href="#${curve[1]}" fill="#ff6a1a"'));
+      }
+    }
+  });
+
   test('SVG clamps requested display dimensions like the reference', () {
     String render(double size) => renderAvatarSvg(
           definition: definition,
