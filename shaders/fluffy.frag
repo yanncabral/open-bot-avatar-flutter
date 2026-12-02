@@ -59,7 +59,8 @@ float brushedHeight(vec3 root, vec3 lean) {
 // Evaluate tapered cross-sections of individual strands at a given height.
 // Roots are jittered in model space, so the same fibers remain attached to the
 // coat as it turns. The grid orientations are blended near a planar seam.
-vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude) {
+vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
+                   vec3 normal, vec3 sweep) {
   const float density = 1.82;
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
@@ -78,9 +79,13 @@ vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude) {
     float progress = (sqrt(.09 + .72 * rise / fiberLength) - .30) / .36;
     if (progress >= 1.) continue;
     vec2 root = id + .5 + vec2(variation - .5, lengthSeed - .5) * .62;
-    vec2 bend = vec2(-lean.y, lean.x) * (variation - .5) * .45;
-    vec2 center = root + density * fiberLength * progress *
-        (lean * (.93 - .12 * progress) + bend * progress);
+    float angle = flow + (variation - .5) * 2.6;
+    vec3 comb = sweep + .24 * (tangent * cos(angle) + bitangent * sin(angle));
+    vec3 bend = cross(normal, comb) * (variation - .5) * .45;
+    vec3 direction = comb * (.93 - .12 * progress) + bend * progress;
+    vec2 along = surface == 11. ? direction.zy :
+                 surface == 21. ? direction.xz : direction.xy;
+    vec2 center = root + density * fiberLength * progress * along;
     float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress);
     float aa = min(.19, pixelSize * .28);
     float strand = 1. - smoothstep(max(0., width - aa), width + aa,
@@ -95,9 +100,14 @@ vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude) {
 vec2 strands(vec3 point, vec3 normal, vec3 lean, float altitude) {
   vec3 weights = pow(abs(normal), vec3(5.));
   weights /= max(.001, dot(weights, vec3(1.)));
-  return weights.x * strandSection(point.zy, lean.zy, 11., altitude) +
-         weights.y * strandSection(point.xz, lean.xz, 21., altitude) +
-         weights.z * strandSection(point.xy, lean.xy, 31., altitude);
+  vec3 tangent = normalize(cross(normal,
+    abs(normal.y) < .93 ? vec3(0., 1., 0.) : vec3(1., 0., 0.)));
+  vec3 bitangent = cross(normal, tangent);
+  float flow = 2.3 * sin(.24 * point.x + .13 * point.z + sin(.22 * point.y))
+    + 1.3 * sin(.32 * point.y - .15 * point.x);
+  return weights.x * strandSection(point.zy, lean.zy, 11., altitude, flow, tangent, bitangent, normal, lean) +
+         weights.y * strandSection(point.xz, lean.xz, 21., altitude, flow, tangent, bitangent, normal, lean) +
+         weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean);
 }
 
 vec3 toLab(vec3 rgb) {
