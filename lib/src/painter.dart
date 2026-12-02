@@ -199,7 +199,8 @@ class AvatarPainter extends CustomPainter {
             cp: project.cp,
             sp: project.sp);
       } else {
-        _flatVolume(canvas, project, volume, pose);
+        _flatVolume(
+            canvas, project, volume, pose, canvas is _SvgCanvas ? null : side);
       }
       canvas.restore();
     }
@@ -210,10 +211,15 @@ class AvatarPainter extends CustomPainter {
   }
 
   void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
-      AvatarPose pose) {
+      AvatarPose pose, double? logicalSize) {
     final side = project.cy.abs() < project.sy.abs() &&
         volume.horizontalSlices.isNotEmpty;
-    final slices = side ? volume.horizontalSlices : volume.depthSlices;
+    final slices = volume.projectedSlices(
+      axis: side ? VolumeAxis.horizontal : VolumeAxis.depth,
+      sweep: Offset(project.sy, project.cy * project.sp).distance,
+      insetScale: math.min(project.cy.abs(), project.cp.abs()),
+      logicalSize: logicalSize,
+    );
     final order = side ? -project.sy * project.cp : project.cy * project.cp;
     final objects = <({double depth, Path path, Float64List matrix, bool eye})>[
       for (final slice in slices)

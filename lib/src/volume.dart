@@ -8,7 +8,12 @@ part 'surface_field.dart';
 
 enum VolumeAxis { depth, horizontal }
 
-typedef VolumeSlice = ({VolumeAxis axis, double at, Path outline});
+typedef VolumeSlice = ({
+  VolumeAxis axis,
+  double at,
+  double inset,
+  Path outline
+});
 typedef EyePlane = ({Offset center, double height, Offset slope});
 
 /// The implied volume is symmetric in depth. Its front is a height field
@@ -99,14 +104,79 @@ class AvatarVolume {
   late final List<EyePlane> eyePlanes;
   final _parts = <_VolumePart>[];
   Path? _flatOutline;
-  late final List<VolumeSlice> depthSlices = [
+  late final _depthStacks = <List<VolumeSlice>>[
     if (_flatOutline case final outline?)
-      (axis: VolumeAxis.depth, at: 0.0, outline: outline),
-    for (final part in _parts) ...part.depthSlices(),
+      [(axis: VolumeAxis.depth, at: 0.0, inset: 0.0, outline: outline)],
+    for (final part in _parts)
+      part.depthSlices().toList()..sort((a, b) => a.at.compareTo(b.at)),
   ];
-  late final List<VolumeSlice> horizontalSlices = [
-    for (final part in _parts) ...part.horizontalSlices(),
+  late final _horizontalStacks = <List<VolumeSlice>>[
+    for (final part in _parts) part.horizontalSlices().toList(),
   ];
+  late final List<VolumeSlice> depthSlices =
+      _depthStacks.expand((stack) => stack).toList();
+  late final List<VolumeSlice> horizontalSlices =
+      _horizontalStacks.expand((stack) => stack).toList();
+
+  final _detail = <(VolumeAxis, int), List<List<VolumeSlice>>>{};
+
+  /// Selects the cuts that can contribute at this angle and logical size.
+  Iterable<VolumeSlice> projectedSlices({
+    required VolumeAxis axis,
+    required double sweep,
+    required double insetScale,
+    double? logicalSize,
+  }) sync* {
+    final size =
+        logicalSize == null || !logicalSize.isFinite ? 0 : logicalSize.round();
+    final key = (axis, size);
+    if (_detail.length >= 32 && !_detail.containsKey(key)) _detail.clear();
+    final stacks = _detail.putIfAbsent(key, () {
+      final paths = axis == VolumeAxis.depth ? _depthStacks : _horizontalStacks;
+      final gap = size > 0 ? 75 / size : 0.0;
+      return [for (final stack in paths) _trimStack(stack, gap)];
+    });
+    final screenShift =
+        axis == VolumeAxis.depth && logicalSize != null && logicalSize > 0
+            ? sweep > 1e-4
+                ? 55 / (logicalSize * sweep)
+                : double.infinity
+            : 0.0;
+    for (final stack in stacks) {
+      var last = double.negativeInfinity;
+      for (var i = 0; i < stack.length; i++) {
+        final slice = stack[i];
+        if (axis == VolumeAxis.depth &&
+            slice.inset > 0 &&
+            slice.at.abs() * sweep <= slice.inset * insetScale) continue;
+        if (screenShift > 0 &&
+            !_essential(slice, i, stack.length) &&
+            slice.at - last < screenShift) continue;
+        yield slice;
+        last = slice.at;
+      }
+    }
+  }
+
+  static bool _essential(VolumeSlice slice, int index, int length) =>
+      index == 0 ||
+      index == length - 1 ||
+      (slice.axis == VolumeAxis.depth && slice.at == 0 && slice.inset == 0);
+
+  static List<VolumeSlice> _trimStack(List<VolumeSlice> stack, double gap) {
+    if (gap <= 0) return stack;
+    final result = <VolumeSlice>[];
+    var last = double.negativeInfinity;
+    for (var i = 0; i < stack.length; i++) {
+      final slice = stack[i];
+      if (_essential(slice, i, stack.length) || slice.at - last >= gap) {
+        result.add(slice);
+        last = slice.at;
+      }
+    }
+    return result;
+  }
+
   _VolumePart? _eyeHost;
   double socketDepth(Offset center, double scale) {
     final host = _eyeHost;
@@ -331,7 +401,7 @@ class _VolumePart {
 
   Iterable<VolumeSlice> depthSlices() sync* {
     const axis = VolumeAxis.depth;
-    yield (axis: axis, at: 0, outline: outline);
+    yield (axis: axis, at: 0, inset: 0, outline: outline);
     if (halfDepth <= .05) return;
     final wall = halfDepth - filletDepth;
     final distances = signedDistances;
@@ -371,9 +441,23 @@ class _VolumePart {
           : inset <= .0001
               ? outline
               : _contour(distances, inset);
-      yield (axis: axis, at: -level, outline: path);
-      yield (axis: axis, at: level, outline: path);
+      final edgeGap = distances == null ? _sliceInset(path) : inset;
+      yield (axis: axis, at: -level, inset: edgeGap, outline: path);
+      yield (axis: axis, at: level, inset: edgeGap, outline: path);
     }
+  }
+
+  double _sliceInset(Path slice) {
+    var inset = double.infinity;
+    for (final contour in slice.computeMetrics()) {
+      final points = (contour.length / 3).ceil();
+      for (var i = 0; i < points; i++) {
+        final point =
+            contour.getTangentForOffset(contour.length * i / points)!.position;
+        inset = math.min(inset, _distance(point));
+      }
+    }
+    return inset.isFinite ? inset : 0;
   }
 
   Iterable<VolumeSlice> horizontalSlices() sync* {
@@ -406,6 +490,7 @@ class _VolumePart {
       yield (
         axis: VolumeAxis.horizontal,
         at: origin.dx + col * step,
+        inset: 0,
         outline: path
       );
     }

@@ -41,4 +41,38 @@ void main() {
     expect(flat.depthSlices.single.at, 0);
     expect(flat.eyePlanes.every((plane) => plane.height == 0), isTrue);
   });
+
+  test(
+      'small frames retain the core and outer slices while dropping subpixel cuts',
+      () {
+    final controller = volume('controller');
+    final slices = controller
+        .projectedSlices(
+          axis: VolumeAxis.depth,
+          sweep: .5,
+          insetScale: .85,
+          logicalSize: 24,
+        )
+        .toList();
+    expect(slices.length, lessThan(controller.depthSlices.length / 2));
+    expect(slices.any((slice) => slice.at == 0), isTrue);
+    expect(
+        slices.every((slice) =>
+            slice.inset == 0 || slice.at.abs() * .5 > slice.inset * .85),
+        isTrue);
+    final front = controller.projectedSlices(
+      axis: VolumeAxis.depth,
+      sweep: 0,
+      insetScale: 1,
+      logicalSize: 100,
+    );
+    expect(front.every((slice) => slice.inset == 0), isTrue);
+    final noDepth = volume('controller', 0).projectedSlices(
+      axis: VolumeAxis.depth,
+      sweep: 1,
+      insetScale: 0,
+      logicalSize: 24,
+    );
+    expect(noDepth.single.at, 0);
+  });
 }
