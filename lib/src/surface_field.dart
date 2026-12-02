@@ -1,11 +1,12 @@
 part of 'volume.dart';
 
 /// A mirror-symmetric distance volume packed into an opaque RGBA atlas.
-class GlassField {
-  GlassField._(this.bytes, this.textureSide, this.gridXY, this.gridZ,
+class SurfaceField {
+  SurfaceField._(this.bytes, this.textureSide, this.gridXY, this.gridZ,
       this.origin, this.stepXY, this.stepZ, this.halfDepth, this.radius);
 
-  static GlassField bake(AvatarVolume volume, {required bool highQuality}) {
+  static SurfaceField bake(AvatarVolume volume,
+      {required bool highQuality, bool fluffy = false}) {
     final xy = highQuality ? 104 : 48;
     final nz = highQuality ? 36 : 18;
     final tiles = math.sqrt(nz).ceil();
@@ -30,7 +31,9 @@ class GlassField {
         }
       }
       final profile = part.profile;
-      if (profile != null) {
+      if (fluffy) {
+        _pileField(field, distances, part, origin, stepXY, stepZ, xy, nz);
+      } else if (profile != null) {
         _revolvedField(field, distances, profile, part.scale, origin, stepXY,
             stepZ, xy, nz);
       } else {
@@ -40,7 +43,7 @@ class GlassField {
 
     // Separable smoothing with a reflected ghost slice across the equator.
     var temp = Float32List(field.length);
-    for (var pass = 0; pass < 3; pass++) {
+    for (var pass = 0; pass < (fluffy ? 0 : 3); pass++) {
       for (var z = 0; z < nz; z++) {
         for (var y = 0; y < xy; y++) {
           final row = z * plane + y * xy;
@@ -96,7 +99,7 @@ class GlassField {
     final h = bounds.height / 2;
     final radius =
         (math.sqrt(r * r + h * h + halfDepth * halfDepth) + 4).ceilToDouble();
-    return GlassField._(
+    return SurfaceField._(
         bytes, side, xy, nz, origin, stepXY, stepZ, halfDepth, radius);
   }
 
@@ -111,6 +114,41 @@ class GlassField {
   static double _smoothMax(double a, double b, double k) {
     final overlap = math.max(0.0, k - (a - b).abs()) / k;
     return math.max(a, b) + overlap * overlap * k * .25;
+  }
+
+  static void _pileField(
+      Float32List field,
+      Float32List distances,
+      _VolumePart part,
+      Offset origin,
+      double stepXY,
+      double stepZ,
+      int xy,
+      int nz) {
+    final plane = xy * xy;
+    for (var y = 0; y < xy; y++) {
+      for (var x = 0; x < xy; x++) {
+        final at = y * xy + x;
+        final sd = distances[at];
+        final p = origin + Offset(x * stepXY, y * stepXY);
+        final height =
+            sd > 0 ? part.profile?.height(p, part.scale) ?? 0.0 : 0.0;
+        final rounded = part.filletWidth > 0 && part.filletDepth > 0;
+        final side = rounded ? math.max(0.0, 1 - sd / part.filletWidth) : 0.0;
+        for (var z = 0; z < nz; z++) {
+          final depth = (z - 1).abs() * stepZ;
+          final top = rounded
+              ? math.max(0.0, 1 + (depth - part.halfDepth) / part.filletDepth)
+              : 0.0;
+          final d = rounded
+              ? (1 - math.sqrt(side * side + top * top)) *
+                  math.min(part.filletWidth, part.filletDepth)
+              : math.min(sd, math.max(.55, height) - depth);
+          final i = z * plane + at;
+          field[i] = math.max(field[i], d);
+        }
+      }
+    }
   }
 
   static void _revolvedField(

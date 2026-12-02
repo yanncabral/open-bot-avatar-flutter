@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'definition.dart';
 
-part 'glass_field.dart';
+part 'surface_field.dart';
 
 enum VolumeAxis { depth, horizontal }
 

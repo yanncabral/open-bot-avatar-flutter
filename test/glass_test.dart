@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
-import 'package:open_bot_avatar/src/glass.dart';
+import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/volume.dart';
 
 void main() {
@@ -12,7 +12,7 @@ void main() {
   test('glass atlas keeps the reflected ghost plane and a hollow handle', () {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
-    final field = GlassField.bake(volume, highQuality: false);
+    final field = SurfaceField.bake(volume, highQuality: false);
     double sample(double x, double y, int z) {
       final n = field.gridXY;
       final columns = field.textureSide ~/ n;
@@ -34,7 +34,7 @@ void main() {
       () async {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
-    final renderer = await GlassRenderer.load(volume, highQuality: false);
+    final renderer = await SurfaceRenderer.load(volume, highQuality: false);
     addTearDown(renderer.dispose);
     final eyes = [
       for (final plane in volume.eyePlanes)
@@ -72,7 +72,7 @@ void main() {
   test('glass state marks keep separate centers in a recorded frame', () async {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
-    final renderer = await GlassRenderer.load(volume, highQuality: false);
+    final renderer = await SurfaceRenderer.load(volume, highQuality: false);
     addTearDown(renderer.dispose);
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(.5);

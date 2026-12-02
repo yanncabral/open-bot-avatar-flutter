@@ -4,37 +4,39 @@ import 'dart:ui';
 
 import 'volume.dart';
 
-/// Owns the GPU resources for one avatar's ray-marched glass material.
-class GlassRenderer {
-  GlassRenderer._(
+/// Owns the distance texture and shaders for one avatar material.
+class SurfaceRenderer {
+  SurfaceRenderer._(
       FragmentProgram program, this._image, this._field, this._volume)
       : _body = program.fragmentShader(),
         _capsule = program.fragmentShader();
 
   final Image _image;
-  final GlassField _field;
+  final SurfaceField _field;
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
 
-  static Future<FragmentProgram>? _program;
+  static final _programs = <bool, Future<FragmentProgram>>{};
 
-  static Future<FragmentProgram> _loadProgram() async {
+  static Future<FragmentProgram> _loadProgram(bool fluffy) async {
+    final asset = fluffy ? 'shaders/fluffy.frag' : 'shaders/glass.frag';
     try {
-      return await FragmentProgram.fromAsset(
-          'packages/open_bot_avatar/shaders/glass.frag');
+      return await FragmentProgram.fromAsset('packages/open_bot_avatar/$asset');
     } on Exception {
-      return FragmentProgram.fromAsset('shaders/glass.frag');
+      return FragmentProgram.fromAsset(asset);
     }
   }
 
-  static Future<GlassRenderer> load(AvatarVolume volume,
-      {required bool highQuality}) async {
-    final program = await (_program ??= _loadProgram());
-    final field = GlassField.bake(volume, highQuality: highQuality);
+  static Future<SurfaceRenderer> load(AvatarVolume volume,
+      {required bool highQuality, bool fluffy = false}) async {
+    final program =
+        await _programs.putIfAbsent(fluffy, () => _loadProgram(fluffy));
+    final field =
+        SurfaceField.bake(volume, highQuality: highQuality, fluffy: fluffy);
     final decoded = Completer<Image>();
     decodeImageFromPixels(field.bytes, field.textureSide, field.textureSide,
         PixelFormat.rgba8888, decoded.complete);
-    return GlassRenderer._(program, await decoded.future, field, volume);
+    return SurfaceRenderer._(program, await decoded.future, field, volume);
   }
 
   void body(Canvas canvas,

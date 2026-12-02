@@ -35,7 +35,7 @@ Create the controller in your owning widget's state and call `controller.dispose
 | `blocked` | Gives way to a bouncing exclamation mark. |
 | `done` | Spins with ribbons, rests, and repeats in the other direction. |
 
-`AvatarMaterial.flat` draws cross-sections of the inferred volume and places the eyes on the face surface. `fluffy` paints procedural strands and shaded eye sockets. `glass` uses a Flutter fragment shader over a 3D distance field for tinted refraction, internal reflection and studio lighting. Glass falls back to the flat material at zero depth or when the rendering backend cannot load the shader. Fur and glass can differ visually from the upstream WebGL renderer.
+`AvatarMaterial.flat` draws cross-sections of the inferred volume and places the eyes on the face surface. `fluffy` renders layered 3D pile with directional lighting, hue-preserving dyes, and shaded eye sockets. `glass` uses a Flutter fragment shader over a 3D distance field for tinted refraction, internal reflection and studio lighting. Both shader materials fall back to the flat material at zero depth or when the rendering backend cannot load the shader. Fur and glass can differ visually from the upstream WebGL renderer.
 
 ## Importing definitions
 
