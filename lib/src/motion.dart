@@ -8,6 +8,26 @@ enum AvatarMood { neutral, happy }
 /// Yaw and pitch offsets in radians, applied over the animated pose.
 typedef AvatarView = ({double yaw, double pitch});
 
+/// The outgoing state of a transition, with its age frozen at the change.
+/// [progress] is the eased blend weight in the range 0 to 1.
+class AvatarMotionBlend {
+  const AvatarMotionBlend({
+    required this.state,
+    required this.progress,
+    this.mood = AvatarMood.neutral,
+    this.stateAge,
+    this.previous,
+  });
+
+  final AvatarBehavior state;
+  final AvatarMood mood;
+  final double? stateAge;
+  final double progress;
+
+  /// A transition that was already in progress when this one started.
+  final AvatarMotionBlend? previous;
+}
+
 /// Evaluates an avatar pose at a fixed time. Time and state age are in seconds.
 /// A working pose with no explicit age uses [time]. A completed pose without
 /// an age starts after the first celebration.
@@ -17,6 +37,7 @@ AvatarPose computeAvatarPose({
   AvatarMood mood = AvatarMood.neutral,
   double time = 0,
   double? stateAge,
+  AvatarMotionBlend? motionBlend,
   Offset? lookAt,
   double gazeWeight = 1,
   bool reducedMotion = false,
@@ -56,7 +77,24 @@ AvatarPose computeAvatarPose({
     pose.yaw += view.yaw;
     pose.pitch += view.pitch;
   }
-  return pose;
+  if (reducedMotion ||
+      motionBlend == null ||
+      !motionBlend.progress.isFinite ||
+      motionBlend.progress >= 1) {
+    return pose;
+  }
+  final previous = computeAvatarPose(
+    avatarId: avatarId,
+    state: motionBlend.state,
+    mood: motionBlend.mood,
+    time: clock,
+    stateAge: motionBlend.state.id == state.id ? age : motionBlend.stateAge,
+    motionBlend: motionBlend.previous,
+    lookAt: lookAt,
+    gazeWeight: gazeWeight,
+    view: view,
+  );
+  return AvatarPose.blend(previous, pose, motionBlend.progress);
 }
 
 AvatarPose _finitePose(AvatarPose pose, AvatarPose base) {

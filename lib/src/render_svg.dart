@@ -14,6 +14,7 @@ String renderAvatarSvg({
   AvatarMood mood = AvatarMood.neutral,
   AvatarView? view,
   double? stateAge,
+  AvatarMotionBlend? motionBlend,
   Offset? lookAt,
   double gazeWeight = 1,
   Color color = const Color(0xffff6a1a),
@@ -30,8 +31,22 @@ String renderAvatarSvg({
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final sink = _SvgCanvas();
-  _paintFlatFrame(sink, definition, pose, state, mood, view, stateAge, lookAt,
-      gazeWeight, color, eyeColor, depth, time, reducedMotion);
+  _paintFlatFrame(
+      sink,
+      definition,
+      pose,
+      state,
+      mood,
+      view,
+      stateAge,
+      motionBlend,
+      lookAt,
+      gazeWeight,
+      color,
+      eyeColor,
+      depth,
+      time,
+      reducedMotion);
   return sink.finish(label ?? definition.name, size, box);
 }
 
@@ -44,6 +59,7 @@ AvatarVectorFrame buildAvatarFrame({
   AvatarMood mood = AvatarMood.neutral,
   AvatarView? view,
   double? stateAge,
+  AvatarMotionBlend? motionBlend,
   Offset? lookAt,
   double gazeWeight = 1,
   Color color = const Color(0xffff6a1a),
@@ -61,6 +77,7 @@ AvatarVectorFrame buildAvatarFrame({
       mood,
       view,
       stateAge,
+      motionBlend,
       lookAt,
       gazeWeight,
       color,
@@ -79,6 +96,7 @@ void _paintFlatFrame(
     AvatarMood mood,
     AvatarView? view,
     double? stateAge,
+    AvatarMotionBlend? motionBlend,
     Offset? lookAt,
     double gazeWeight,
     Color color,
@@ -98,6 +116,7 @@ void _paintFlatFrame(
             mood: mood,
             view: view,
             stateAge: stateAge,
+            motionBlend: motionBlend,
             lookAt: lookAt,
             gazeWeight: gazeWeight,
             time: clock,

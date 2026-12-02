@@ -17,6 +17,7 @@ export 'src/marks.dart'
 export 'src/motion.dart'
     show
         AvatarMood,
+        AvatarMotionBlend,
         AvatarState,
         AvatarBehavior,
         AvatarStateDefinition,

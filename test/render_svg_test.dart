@@ -4,6 +4,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 
 void main() {
+  test('exports a deterministic frame of a state transition', () {
+    final definition = getAvatarExample('mug')!;
+    const blend = AvatarMotionBlend(
+      state: AvatarState.done,
+      stateAge: .8,
+      mood: AvatarMood.happy,
+      progress: .4,
+    );
+    final outgoing = computeAvatarPose(
+      avatarId: definition.id,
+      state: AvatarState.done,
+      stateAge: .8,
+      mood: AvatarMood.happy,
+      time: 2,
+    );
+    final incoming = computeAvatarPose(
+      avatarId: definition.id,
+      state: AvatarState.waiting,
+      stateAge: .2,
+      time: 2,
+    );
+    final expected = renderAvatarSvg(
+      definition: definition,
+      time: 2,
+      pose: AvatarPose.blend(outgoing, incoming, .4),
+    );
+    expect(
+      renderAvatarSvg(
+        definition: definition,
+        state: AvatarState.waiting,
+        stateAge: .2,
+        motionBlend: blend,
+        time: 2,
+      ),
+      expected,
+    );
+    expect(
+        expected,
+        isNot(
+            renderAvatarSvg(definition: definition, time: 2, pose: incoming)));
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   final definition = getAvatarExample('mug')!;
 
