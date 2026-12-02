@@ -15,6 +15,10 @@ float hash(vec3 p) {
 float rootTexel(vec3 cell, float side, float level) {
   vec3 ijk = mod(cell, side);
   vec2 tile = vec2(mod(ijk.z, 8.), floor(ijk.z / 8.)) * side;
+  if (level > 2.) {
+    tile += vec2(256., (level - 3.) * 8.);
+    return texture(rootVolume, (tile + ijk.xy + .5) / 512.).g;
+  }
   vec3 channels = texture(rootVolume, (tile + ijk.xy + .5) / 512.).rgb;
   return level < .5 ? channels.r : level < 1.5 ? channels.g : channels.b;
 }
@@ -22,7 +26,7 @@ float rootTexel(vec3 cell, float side, float level) {
 float roots(vec3 position) {
   // The WebGL renderer uses a repeating 3D mipmapped texture. The atlas
   // keeps each Z slice separate, so interpolate explicitly across its edges.
-  float level = clamp(floor(log2(max(1., 64. * pixelSize / 15.)) + .5), 0., 2.);
+  float level = clamp(floor(log2(max(1., 64. * pixelSize / 15.)) + .5), 0., 6.);
   float side = 64. * exp2(-level);
   vec3 p = position * side - .5;
   vec3 cell = floor(p);

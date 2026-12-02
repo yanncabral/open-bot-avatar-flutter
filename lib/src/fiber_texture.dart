@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-/// Packs the reference repeating root volume and its first two mip levels in
-/// an opaque texture. Each level occupies its own color channel.
+/// Packs the repeating root volume and its mip levels in an opaque texture.
 class FiberTexture {
   FiberTexture._();
 
@@ -101,18 +100,19 @@ class FiberTexture {
       seed = (seed * 1664525 + 1013904223).toUnsigned(32);
       volume[i] = seed >>> 24;
     }
-    for (var level = 0, n = 64; level < 3; level++, n ~/= 2) {
+    for (var level = 0, n = 64; level <= 6; level++, n ~/= 2) {
       for (var z = 0; z < n; z++) {
-        final left = z % 8 * n;
-        final top = z ~/ 8 * n;
+        final left = z % 8 * n + (level > 2 ? 256 : 0);
+        final top = z ~/ 8 * n + (level > 2 ? (level - 3) * 8 : 0);
+        final channel = level > 2 ? 1 : level;
         for (var y = 0; y < n; y++) {
           for (var x = 0; x < n; x++) {
-            rgba[((top + y) * side + left + x) * 4 + level] =
+            rgba[((top + y) * side + left + x) * 4 + channel] =
                 volume[(z * n + y) * n + x];
           }
         }
       }
-      if (level == 2) break;
+      if (n == 1) break;
       final half = n ~/ 2;
       final next = Uint8List(half * half * half);
       for (var z = 0; z < half; z++) {
