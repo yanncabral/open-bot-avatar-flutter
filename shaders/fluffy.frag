@@ -567,7 +567,9 @@ vec4 traceCoat(vec2 xy) {
   for (int i = 0; i < 6; i++) {
     acc += (1. - acc.a) * samples[i];
   }
-  return acc;
+  // The discrete shells miss some subpixel strand coverage at the fringe.
+  // Compensate on partial pixels and preserve their premultiplied color.
+  return acc * (1. + .28 * (1. - acc.a));
 }
 
 void main() {
