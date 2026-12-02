@@ -162,15 +162,17 @@ void main() {
       (tester) async {
     final controller = AvatarController();
     await tester.runAsync(() async {
-      await tester.pumpWidget(Center(
-        child: OpenBotAvatar(
-          definition: getAvatarExample('mug')!,
-          material: AvatarMaterial.fluffy,
-          controller: controller,
-          size: 64,
-          still: true,
-        ),
-      ));
+      Widget avatar(Color color) => Center(
+            child: OpenBotAvatar(
+              definition: getAvatarExample('mug')!,
+              material: AvatarMaterial.fluffy,
+              controller: controller,
+              size: 64,
+              still: true,
+              color: color,
+            ),
+          );
+      await tester.pumpWidget(avatar(const Color(0xffff6a1a)));
       AvatarPainter painter() =>
           tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
               as AvatarPainter;
@@ -201,6 +203,9 @@ void main() {
       if (painter().surface == attachedPainter.surface) {
         expect(painter(), same(attachedPainter));
       }
+      await tester.pumpWidget(avatar(const Color(0x80ff6a1a)));
+      expect(coat(), same(turned));
+      expect(painter().color, const Color(0x80ff6a1a));
       await tester.pumpWidget(const SizedBox());
     });
     controller.dispose();

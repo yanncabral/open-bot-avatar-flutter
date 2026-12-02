@@ -195,7 +195,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 depth: widget.depth,
                 eyes: _coatEyes(pose, reuse: reuse),
                 approximateEyes: reuse && widget.eyeColor.a > 0,
-                color: widget.color,
+                color: widget.color.withValues(alpha: 1),
                 ink: widget.eyeColor,
                 pixelsPerUnit: _surfacePixelsPerUnit
               ),
@@ -356,7 +356,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   final _markImages = <Object, FluffyBodyImage>{};
   final _markImageDensity = <Object, double>{};
   final _markImageJobs = <Object, Object>{};
-  Color? _markImageColor;
+  Color? _markImagePigment;
   int _markImageGeneration = 0;
 
   final _markSurfaces = <String, SurfaceRenderer?>{};
@@ -596,11 +596,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _prepareFluffyMarks(List<PlacedMarkPart> marks) {
-    final color = widget.color;
-    if (_markImageColor != color) {
+    // AvatarPainter applies opacity when it composites each cached image.
+    final color = widget.color.withValues(alpha: 1);
+    if (_markImagePigment != color) {
       _clearMarkImages();
       _markModels.clear();
-      _markImageColor = color;
+      _markImagePigment = color;
     }
     final active = <Object>{
       for (final entry in marks)
