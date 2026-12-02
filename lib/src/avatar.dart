@@ -251,13 +251,17 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           _withinCoatTolerance(cached.view, target.view, target.style));
 
   // Native workers can sample motion immediately. On the web, sample only
-  // after the pose has stayed reusable for several animation frames.
-  bool get _canRenderCoat =>
-      _still ||
-      _time - _coatChangedAt >= .15 ||
-      (!_liveCoatRunning &&
-          (!kIsWeb || _time - _coatChangedAt >= .075) &&
-          _time - _lastCoatStart >= _liveCoatInterval);
+  // after the pose has stayed reusable for several animation frames and
+  // avoid overlapping animated jobs on the browser's main isolate.
+  bool get _canRenderCoat {
+    if (_still) return true;
+    if (kIsWeb && _liveCoatRunning) return false;
+    final age = _time - _coatChangedAt;
+    return age >= .15 ||
+        (!_liveCoatRunning &&
+            (!kIsWeb || age >= .075) &&
+            _time - _lastCoatStart >= _liveCoatInterval);
+  }
 
   bool _withinCoatTolerance(AvatarView a, AvatarView b, _CoatStyle style) {
     final volume = style.geometry.volume(style.depth);
@@ -291,8 +295,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       }
       _coatAttempted = true;
       _lastCoatStart = _time;
-      final live = !_still && _time - _coatChangedAt < .15;
-      if (live) _liveCoatRunning = true;
+      final holdsSlot = !_still && (kIsWeb || _time - _coatChangedAt < .15);
+      if (holdsSlot) _liveCoatRunning = true;
       final style = request.style;
       final geometry = style.geometry;
       final rasterTime = Stopwatch()..start();
@@ -309,7 +313,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 style.pixelsPerUnit,
                 isObsolete: () => !mounted || _coatKey?.style != style);
           } finally {
-            if (live) _liveCoatRunning = false;
+            if (holdsSlot) _liveCoatRunning = false;
           }
         });
       } on Exception {
