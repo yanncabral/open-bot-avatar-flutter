@@ -78,6 +78,30 @@ void main() {
     ]);
   });
 
+  test(
+      'JSON import validates the rounded geometry and reports the missed eye point',
+      () {
+    const path = 'M5.999 20H80V80H5.999Z';
+    final input = {
+      'version': 1,
+      'id': 'boundary',
+      'name': 'Boundary',
+      'body': {'path': path},
+      'eyes': {'x': 40, 'y': 50, 'spacing': 15, 'scale': 1},
+    };
+    expect(validateAvatar(input).value?.path, path);
+    expect(validateAvatar(input, normalizePath: true).value?.path,
+        'M6 20L80 20L80 80L6 80Z');
+    for (final (x, point) in [(5.0, '0.7, 50'), (16.7, '6, 53.5')]) {
+      final outside = validateAvatar({
+        ...input,
+        'eyes': {'x': x, 'y': 50, 'spacing': 15, 'scale': 1},
+      });
+      expect(outside.errors.single,
+          contains('Point ($point) is outside or in a hole'));
+    }
+  });
+
   test('JSON import closes contours and preserves nonzero holes', () {
     final definition = AvatarDefinition.fromJson({
       'version': 1,

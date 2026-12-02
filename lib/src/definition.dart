@@ -127,12 +127,11 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
   if (data != null) {
     try {
       final polygons = <List<Offset>>[];
-      if (normalizePath) {
-        final canonical = StringBuffer();
-        parseAvatarPath(data, canonical: canonical);
-        data = canonical.toString();
-      }
-      parseAvatarPath(data, polygons: polygons);
+      final canonical = StringBuffer();
+      parseAvatarPath(data, canonical: canonical);
+      final normalized = canonical.toString();
+      parseAvatarPath(normalized, polygons: polygons);
+      if (normalizePath) data = normalized;
       _validateOutline(
           polygons.where((polygon) => polygon.length >= 3).toList(),
           eyes,
@@ -192,13 +191,23 @@ void _validateOutline(
   bool contains(Offset point) {
     var winding = 0;
     for (final edge in _crossingsAt(polygons, point.dy)) {
-      if (edge.x > point.dx) winding += edge.direction;
+      if (edge.x < point.dx) winding += edge.direction;
     }
     return winding != 0;
   }
 
-  if (eyes != null && !_eyesFit(contains, eyes, eyes.scale, Offset.zero, 1.2)) {
-    errors.add('Both eyes need 1.2 units of margin inside the silhouette.');
+  if (eyes != null) {
+    final miss = _firstEyeOutside(contains, eyes, eyes.scale, Offset.zero, 1.2);
+    if (miss != null) {
+      String coordinate(double value) =>
+          ((value * 10 + .5).floorToDouble() / 10)
+              .toString()
+              .replaceFirst(RegExp(r'\.0$'), '');
+      errors.add('eyes must sit inside the body with 1.2 units margin. '
+          'Point (${coordinate(miss.dx)}, ${coordinate(miss.dy)}) is outside '
+          'or in a hole. Move eyes.x/y toward the widest solid area, reduce '
+          'spacing or scale.');
+    }
   }
 }
 
@@ -223,42 +232,47 @@ Iterable<({double x, int direction})> _crossingsAt(
 bool eyeOutlinesFit(
         Path path, AvatarEyes eyes, double scale, Offset gaze, double margin,
         {bool includeArc = false}) =>
-    _eyesFit(path.contains, eyes, scale, gaze, margin, includeArc: includeArc);
+    _firstEyeOutside(path.contains, eyes, scale, gaze, margin,
+        includeArc: includeArc) ==
+    null;
 
-bool _eyesFit(bool Function(Offset) contains, AvatarEyes eyes, double scale,
-    Offset gaze, double margin,
+Offset? _firstEyeOutside(bool Function(Offset) contains, AvatarEyes eyes,
+    double scale, Offset gaze, double margin,
     {bool includeArc = false}) {
   final radius = 2 * scale + margin;
   final flank = 3.5 * scale;
   final arcRadius = 1.2 * scale + margin;
   for (final side in [-1, 1]) {
     final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
-    bool outside(Offset point) => !contains(center + point);
-    if (outside(Offset.zero)) return false;
     for (var i = 0; i < 16; i++) {
       final angle = i * math.pi / 8;
       final sine = math.sin(angle);
-      if (outside(
-          Offset(math.cos(angle) * radius, sine * radius + sine.sign * flank)))
-        return false;
+      final point = center +
+          Offset(math.cos(angle) * radius,
+              sine * radius + sine.sign * math.max(0, flank));
+      if (!contains(point)) return point;
     }
     for (final y in [-flank / 2, 0.0, flank / 2]) {
-      if (outside(Offset(-radius, y)) || outside(Offset(radius, y)))
-        return false;
+      final left = center + Offset(-radius, y);
+      final right = center + Offset(radius, y);
+      if (!contains(left)) return left;
+      if (!contains(right)) return right;
     }
+    if (!contains(center)) return center;
     if (includeArc) {
       for (var i = 0; i <= 8; i++) {
         final t = i / 8, m = 1 - t;
         final point = Offset(2.88 * scale * (2 * t - 1),
             11 * scale * (.1 * (m * m + t * t) - .84 * m * t));
         for (var k = 0; k < 8; k++) {
-          if (outside(point + Offset.fromDirection(k * math.pi / 4, arcRadius)))
-            return false;
+          final sample =
+              center + point + Offset.fromDirection(k * math.pi / 4, arcRadius);
+          if (!contains(sample)) return sample;
         }
       }
     }
   }
-  return true;
+  return null;
 }
 
 Rect _outlineBounds(List<List<Offset>> polygons) {
