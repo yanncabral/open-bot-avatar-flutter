@@ -29,8 +29,9 @@ class _SurfaceAtlas {
 
   Future<_AtlasData> _upload() async {
     final (volume, highQuality, fluffy) = key;
-    final field =
-        SurfaceField.bake(volume, highQuality: highQuality, fluffy: fluffy);
+    final field = fluffy
+        ? await SurfaceField.bakeFluffyOffThread(volume)
+        : SurfaceField.bake(volume, highQuality: highQuality);
     final decoded = Completer<Image>();
     decodeImageFromPixels(field.takeBytes(), field.textureWidth,
         field.textureHeight, PixelFormat.rgba8888, decoded.complete);

@@ -534,7 +534,7 @@ class _VolumePart {
     return _contour(values, 0);
   }
 
-  bool _polygonContains(Offset point) {
+  static bool _polygonContains(List<_Edge> segments, Offset point) {
     var winding = 0;
     for (final edge in segments) {
       final y = point.dy - edge.start.dy;
@@ -553,7 +553,9 @@ class _VolumePart {
     return winding != 0;
   }
 
-  double _distance(Offset p) {
+  double _distance(Offset p) => _distanceToSegments(segments, p);
+
+  static double _distanceToSegments(List<_Edge> segments, Offset p) {
     var nearest = double.infinity;
     for (final edge in segments) {
       nearest = math.min(nearest, edge.distanceSquared(p));

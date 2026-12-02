@@ -11,6 +11,17 @@ typedef _FluffyGrid = ({
   double half,
 });
 
+typedef _FluffyPart = ({
+  List<_Edge> segments,
+  _Profile? profile,
+  double scale,
+  double halfDepth,
+  double filletWidth,
+  double filletDepth,
+});
+
+typedef _FluffyShape = ({Rect bounds, List<_FluffyPart> parts});
+
 /// A distance volume packed into an opaque RGBA atlas.
 class SurfaceField {
   SurfaceField._(
@@ -30,7 +41,7 @@ class SurfaceField {
 
   static SurfaceField bake(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) {
-    if (fluffy) return _bakeFluffy(volume);
+    if (fluffy) return _bakeFluffy(_fluffyShape(volume));
     final xy = highQuality ? 104 : 48;
     final nz = highQuality ? 36 : 18;
     final bounds = volume.bounds;
@@ -44,7 +55,8 @@ class SurfaceField {
     var field = Float32List(plane * nz)..fillRange(0, plane * nz, -32.0);
 
     for (final part in volume._parts) {
-      final distances = _distances(part, origin, stepXY, xy, xy);
+      final distances = _distances(
+          part.segments, part.outline.contains, origin, stepXY, xy, xy);
       final profile = part.profile;
       if (profile != null) {
         _revolvedField(field, distances, profile, part.scale, origin, stepXY,
@@ -103,10 +115,28 @@ class SurfaceField {
         halfDepth: halfDepth);
   }
 
-  static SurfaceField _bakeFluffy(AvatarVolume volume) {
+  static Future<SurfaceField> bakeFluffyOffThread(AvatarVolume volume) =>
+      compute(_bakeFluffy, _fluffyShape(volume));
+
+  static _FluffyShape _fluffyShape(AvatarVolume volume) => (
+        bounds: volume.bounds,
+        parts: [
+          for (final part in volume._parts)
+            (
+              segments: part.segments,
+              profile: part.profile,
+              scale: part.scale,
+              halfDepth: part.halfDepth,
+              filletWidth: part.filletWidth,
+              filletDepth: part.filletDepth,
+            ),
+        ],
+      );
+
+  static SurfaceField _bakeFluffy(_FluffyShape shape) {
     final (:field, :origin, :z0, :step, :nx, :ny, :nz, :half) =
-        _fluffyGrid(volume);
-    return _pack(field, volume.bounds,
+        _fluffyGrid(shape);
+    return _pack(field, shape.bounds,
         origin: origin,
         z0: z0,
         stepXY: step,
@@ -117,13 +147,13 @@ class SurfaceField {
         halfDepth: half);
   }
 
-  static _FluffyGrid _fluffyGrid(AvatarVolume volume) {
+  static _FluffyGrid _fluffyGrid(_FluffyShape shape) {
     // Surface-net lattice of the reference coat, before its mesh is generated.
     const step = 1.05;
     const pad = 3 * step;
-    final bounds = volume.bounds;
+    final bounds = shape.bounds;
     final half =
-        volume._parts.fold(.55, (z, part) => math.max(z, part.halfDepth));
+        shape.parts.fold(.55, (z, part) => math.max(z, part.halfDepth));
     final origin = bounds.topLeft - const Offset(pad, pad);
     final z0 = -half - pad;
     final nx = ((bounds.width + 2 * pad) / step).ceil() + 1;
@@ -131,8 +161,14 @@ class SurfaceField {
     final nz = ((2 * half + 2 * pad) / step).ceil() + 1;
     final length = nx * ny * nz;
     final field = Float32List(length)..fillRange(0, length, -32.0);
-    for (final part in volume._parts) {
-      final distances = _distances(part, origin, step, nx, ny, polygon: true);
+    for (final part in shape.parts) {
+      final distances = _distances(
+          part.segments,
+          (p) => _VolumePart._polygonContains(part.segments, p),
+          origin,
+          step,
+          nx,
+          ny);
       _pileField(field, distances, part, origin, z0, step, nx, ny, nz);
     }
     return (
@@ -148,17 +184,18 @@ class SurfaceField {
   }
 
   static Float32List _distances(
-      _VolumePart part, Offset origin, double step, int nx, int ny,
-      {bool polygon = false}) {
+      List<_Edge> segments,
+      bool Function(Offset) contains,
+      Offset origin,
+      double step,
+      int nx,
+      int ny) {
     final distances = Float32List(nx * ny);
     for (var y = 0; y < ny; y++) {
       for (var x = 0; x < nx; x++) {
         final point = origin + Offset(x * step, y * step);
-        final d = part._distance(point);
-        final inside = polygon
-            ? part._polygonContains(point)
-            : part.outline.contains(point);
-        distances[y * nx + x] = inside ? d : -d;
+        final d = _VolumePart._distanceToSegments(segments, point);
+        distances[y * nx + x] = contains(point) ? d : -d;
       }
     }
     return distances;
@@ -228,7 +265,7 @@ class SurfaceField {
   static void _pileField(
       Float32List field,
       Float32List distances,
-      _VolumePart part,
+      _FluffyPart part,
       Offset origin,
       double z0,
       double step,

@@ -191,7 +191,8 @@ void main() {
     expect(edges.values.where((winding) => winding != 0), isEmpty);
   });
 
-  test('curved coat meshes match upstream surface and root counts', () {
+  test('worker-built curved meshes match upstream surface and root counts',
+      () async {
     const counts = {
       'controller': (15362, 30720, 42090),
       'mug': (18884, 37768, 52637),
@@ -200,7 +201,8 @@ void main() {
     for (final MapEntry(key: id, value: (vertices, triangles, roots))
         in counts.entries) {
       final geometry = AvatarGeometry(getAvatarExample(id)!);
-      final mesh = FluffyMesh.bake(geometry.volume(6));
+      final mesh =
+          await FluffyMesh.bakeOffThread(geometry.volume(6), cell: 1.05);
       expect(mesh.vertices.length, vertices * 6, reason: id);
       expect(mesh.indices.length, triangles * 3, reason: id);
       expect(mesh.roots.length, roots * 8, reason: id);
