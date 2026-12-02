@@ -211,14 +211,14 @@ class SurfaceField {
     );
   }
 
-  static Float32List _distances(
+  static Float64List _distances(
       List<_Edge> segments,
       bool Function(Offset) contains,
       Offset origin,
       double step,
       int nx,
       int ny) {
-    final distances = Float32List(nx * ny);
+    final distances = Float64List(nx * ny);
     for (var y = 0; y < ny; y++) {
       for (var x = 0; x < nx; x++) {
         final point = origin + Offset(x * step, y * step);
@@ -292,7 +292,7 @@ class SurfaceField {
 
   static void _pileField(
       Float32List field,
-      Float32List distances,
+      Float64List distances,
       _FluffyPart part,
       Offset origin,
       double z0,
@@ -301,24 +301,33 @@ class SurfaceField {
       int ny,
       int nz) {
     final plane = nx * ny;
+    final rounded = part.filletWidth > 0 && part.filletDepth > 0;
+    final filletScale = math.min(part.filletWidth, part.filletDepth);
+    final depths = Float64List(nz);
+    final tops = Float64List(nz);
+    for (var z = 0; z < nz; z++) {
+      final depth = (z0 + z * step).abs();
+      depths[z] = depth;
+      if (rounded) {
+        tops[z] = math.max(0.0,
+            (depth - part.halfDepth + part.filletDepth) / part.filletDepth);
+      }
+    }
     for (var y = 0; y < ny; y++) {
       for (var x = 0; x < nx; x++) {
         final at = y * nx + x;
         final sd = distances[at];
         final p = origin + Offset(x * step, y * step);
-        final height =
-            sd > 0 ? part.profile?.height(p, part.scale) ?? 0.0 : 0.0;
-        final rounded = part.filletWidth > 0 && part.filletDepth > 0;
-        final side = rounded ? math.max(0.0, 1 - sd / part.filletWidth) : 0.0;
+        final height = math.max(
+            .55, sd > 0 ? part.profile?.height(p, part.scale) ?? 0.0 : 0.0);
+        final side = rounded
+            ? math.max(0.0, (part.filletWidth - sd) / part.filletWidth)
+            : 0.0;
         for (var z = 0; z < nz; z++) {
-          final depth = (z0 + z * step).abs();
-          final top = rounded
-              ? math.max(0.0, 1 + (depth - part.halfDepth) / part.filletDepth)
-              : 0.0;
+          final top = tops[z];
           final d = rounded
-              ? (1 - math.sqrt(side * side + top * top)) *
-                  math.min(part.filletWidth, part.filletDepth)
-              : math.min(sd, math.max(.55, height) - depth);
+              ? (1 - _filletDistance(side, top)) * filletScale
+              : math.min(sd, height - depths[z]);
           final i = z * plane + at;
           field[i] = math.max(field[i], d);
         }
@@ -326,9 +335,15 @@ class SurfaceField {
     }
   }
 
+  static double _filletDistance(double side, double top) {
+    if (side == 0) return top;
+    if (top == 0) return side;
+    return math.sqrt(side * side + top * top);
+  }
+
   static void _revolvedField(
       Float32List field,
-      Float32List distances,
+      Float64List distances,
       _Profile profile,
       double scale,
       Offset origin,
@@ -380,7 +395,7 @@ class SurfaceField {
     }
   }
 
-  static void _inflatedField(Float32List field, Float32List distances,
+  static void _inflatedField(Float32List field, Float64List distances,
       _VolumePart part, double stepXY, double stepZ, int xy, int nz) {
     final plane = xy * xy;
     final rxy = math.max(1.2, part.filletWidth);
