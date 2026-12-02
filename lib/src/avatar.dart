@@ -327,9 +327,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         }
       }
       if (!mounted || _coatKey != request) {
-        // Keep displaying the current shader frame if the mesh missed its
-        // pose window, even when the worker has finished successfully.
-        coat?.image.dispose();
+        // A looping animation can revisit this view after the mesh has
+        // missed its first paint window.
+        if (mounted &&
+            coat != null &&
+            _previousCoat == null &&
+            _coatKey?.style == request.style) {
+          _previousCoat = (key: request, coat: coat);
+        } else {
+          coat?.image.dispose();
+        }
         if (mounted) {
           _liveCoatInterval = .15;
           _prepareCoat();
