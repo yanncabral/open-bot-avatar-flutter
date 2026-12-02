@@ -20,6 +20,47 @@ float roots(vec3 p) {
         mix(hash(i + vec3(0.,1.,1.)), hash(i + vec3(1.,1.,1.)), f.x), f.y), f.z);
 }
 
+// Evaluate tapered cross-sections of individual strands at a given height.
+// Roots are jittered in model space, so the same fibers remain attached to the
+// coat as it turns. The grid orientations are blended near a planar seam.
+vec2 strandSection(vec2 xy, vec2 lean, float surface, float tip) {
+  const float density = 1.82;
+  vec2 position = xy * density;
+  vec2 footprint = position - density * tip * 2.8 * lean * .86;
+  vec2 cell = floor(footprint);
+  vec2 adjacent = step(vec2(.5), fract(footprint)) * 2. - 1.;
+  float coverage = 0., light = 0.;
+  for (int i = 0; i < 4; i++) {
+    vec2 id = cell + vec2(i == 1 || i == 3 ? adjacent.x : 0.,
+                          i >= 2 ? adjacent.y : 0.);
+    float variation = hash(vec3(id, surface));
+    float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
+    float fiberLength = mix(1.6, 3.8, lengthSeed);
+    float progress = tip * 2.8 / fiberLength;
+    if (progress >= 1.) continue;
+    vec2 root = id + .5 + vec2(variation - .5, lengthSeed - .5) * .62;
+    vec2 bend = vec2(-lean.y, lean.x) * (variation - .5) * .45;
+    vec2 center = root + density * fiberLength * progress *
+        (lean * (.93 - .12 * progress) + bend * progress);
+    float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress);
+    float aa = min(.19, pixelSize * .28);
+    float strand = 1. - smoothstep(max(0., width - aa), width + aa,
+                                    length(position - center) / density);
+    strand *= 1. - smoothstep(.89, 1., progress);
+    coverage = 1. - (1. - coverage) * (1. - strand);
+    light += strand * (variation - .5);
+  }
+  return vec2(coverage, light);
+}
+
+vec2 strands(vec3 point, vec3 normal, vec3 lean, float tip) {
+  vec3 weights = pow(abs(normal), vec3(5.));
+  weights /= max(.001, dot(weights, vec3(1.)));
+  return weights.x * strandSection(point.zy, lean.zy, 11., tip) +
+         weights.y * strandSection(point.xz, lean.xz, 21., tip) +
+         weights.z * strandSection(point.xy, lean.xy, 31., tip);
+}
+
 vec3 toLab(vec3 rgb) {
   vec3 linear = mix(rgb / 12.92, pow((rgb + .055) / 1.055, vec3(2.4)), step(vec3(.04045), rgb));
   vec3 lms = mat3(.41222147,.21190350,.08830246, .53633254,.68069955,.28171884, .05144599,.10739696,.62997870) * linear;
@@ -134,8 +175,9 @@ void main() {
   vec3 rd = inv * vec3(0.,0.,-1.);
   float start = radius - span, stop = radius + span;
   vec4 acc = vec4(0.);
-  for (int pass = 0; pass < 4; pass++) {
-    float layer = (3. - float(pass)) / 3.;
+  for (int pass = 0; pass < 5; pass++) {
+    // Only individually sampled fibers can extend past the outer pile shell.
+    float layer = pass == 0 ? 1.18 : (4. - float(pass)) / 3.;
     float t = surfaceHit(ro, rd, start, stop, 3.05 * layer);
     if (t < 0.) continue;
     start = max(start, t - .14);
@@ -147,7 +189,8 @@ void main() {
     float angle = .22 + .94 * (view * n).x + wave;
     vec3 sweep = inv * vec3(sin(angle),cos(angle),.18);
     vec3 lean = sweep - n * dot(n,sweep);
-    vec3 root = p - layer * (3.05 * n + 1.05 * lean);
+    vec3 foot = p - 3.05 * layer * n;
+    vec3 root = foot - 1.05 * layer * lean;
     vec3 comb = normalize(lean + vec3(.0001, .0002, .0003));
     // Stretch the fine grain along the comb direction while keeping the
     // underlying locks attached to the solid as it turns.
@@ -156,12 +199,15 @@ void main() {
       + .14 * roots(grain + .45 * comb);
     float height = clamp(.5 + 1.65 * (locks - .5) + .16 * (roots(root * .62) - .5), 0., 1.);
     float alpha = 1.;
-    if (pass < 3) {
-      alpha = smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
-        * smoothstep(.1, 1.2, socket) * (.54 + .27 * layer);
+    vec2 fibers = socket > .1 ? strands(foot, n, lean, layer) : vec2(0.);
+    // Farther strands occupy less area than the shorter backing fibers.
+    if (pass < 4) {
+      float pile = pass == 0 ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
+        * (.54 + .27 * layer);
+      alpha = (pile + (1. - pile) * fibers.x * .72) * smoothstep(.1, 1.2, socket);
     }
     if (alpha < .001) continue;
-    vec3 shade = coat(p,n,view,layer,height,socket,local);
+    vec3 shade = coat(p,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.),socket,local);
     acc += (1. - acc.a) * vec4(shade * alpha, alpha);
   }
   result = acc * tintAlpha;

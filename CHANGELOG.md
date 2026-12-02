@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Sample tapered, individually rooted fibers along the fluffy fringe.
 - Improve fluffy outline coverage and directional fiber shading using upstream frame comparisons.
 - Evaluate poses and rasterize individual frames without mounting a widget.
 - Match reference pose interpolation and celebration yaw.
