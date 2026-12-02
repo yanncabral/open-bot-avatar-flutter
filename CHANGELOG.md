@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.4
 
 - Keep CSS ribbon gradient identifiers stable when unrelated state marks change.
 - Inline CSS scene ribbon and mark paths, keeping IDs only for gradients.
