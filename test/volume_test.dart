@@ -12,6 +12,27 @@ AvatarVolume volume(String id, [double depth = 6]) {
 }
 
 void main() {
+  test('volume boundaries follow the sampled outline used for distances', () {
+    const center = Offset(50, 50);
+    final polygons = <List<Offset>>[];
+    final outline = parseAvatarPath(
+      'M20 50A30 30 0 1 1 80 50A30 30 0 1 1 20 50Z',
+      polygons: polygons,
+    );
+    final points = polygons.single;
+    final edge = (points[3] + points[4]) / 2;
+    final betweenCurveAndChord = center + (edge - center) * 1.0003;
+    expect(outline.contains(betweenCurveAndChord), isTrue);
+    final volume = AvatarVolume(
+      outline,
+      const AvatarEyes(x: 50, y: 50, spacing: 10, scale: 1),
+      6,
+      polygons: polygons,
+    );
+    expect(volume.socketDepth(center, 0), greaterThan(0));
+    expect(volume.socketDepth(betweenCurveAndChord, 0), 0);
+  });
+
   test('flat composition preserves curves on a counter-wound body', () {
     final polygons = <List<Offset>>[];
     final reversed = <Path>[];

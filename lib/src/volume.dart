@@ -457,10 +457,13 @@ class _VolumePart {
     final distances = Float64List(rows * columns);
     heights = Float64List(distances.length);
     final turned = profile;
+    final insideRow = Uint8List(columns);
     for (var row = 0; row < rows; row++) {
+      final y = origin.dy + row * step;
+      _insideRow(y, step, insideRow);
       for (var col = 0; col < columns; col++) {
-        final point = origin + Offset(col * step, row * step);
-        final inside = outline.contains(point);
+        final point = Offset(origin.dx + col * step, y);
+        final inside = insideRow[col] != 0;
         final index = row * columns + col;
         if (turned != null) {
           heights[index] = inside ? turned.height(point, scale) : -.001;
@@ -480,11 +483,13 @@ class _VolumePart {
       final thicknessColumns = ((bounds.width + 2) / thicknessStep).ceil() + 1;
       final thicknessRows = ((bounds.height + 2) / thicknessStep).ceil() + 1;
       var maxDistance = 0.0;
+      final insideThicknessRow = Uint8List(thicknessColumns);
       for (var row = 0; row < thicknessRows; row++) {
+        final y = origin.dy + row * thicknessStep;
+        _insideRow(y, thicknessStep, insideThicknessRow);
         for (var col = 0; col < thicknessColumns; col++) {
-          final point =
-              origin + Offset(col * thicknessStep, row * thicknessStep);
-          if (outline.contains(point)) {
+          if (insideThicknessRow[col] != 0) {
+            final point = Offset(origin.dx + col * thicknessStep, y);
             maxDistance = math.max(maxDistance, _distance(point));
           }
         }
@@ -522,12 +527,14 @@ class _VolumePart {
 
   Float64List _sampleOutlineDistances() {
     final result = Float64List(rows * columns);
-    for (var y = 0; y < rows; y++) {
-      for (var x = 0; x < columns; x++) {
-        final point = origin + Offset(x * step, y * step);
-        final distance = _distance(point);
-        result[y * columns + x] =
-            outline.contains(point) ? distance : -distance;
+    final insideRow = Uint8List(columns);
+    for (var row = 0; row < rows; row++) {
+      final y = origin.dy + row * step;
+      _insideRow(y, step, insideRow);
+      for (var col = 0; col < columns; col++) {
+        final distance = _distance(Offset(origin.dx + col * step, y));
+        result[row * columns + col] =
+            insideRow[col] != 0 ? distance : -distance;
       }
     }
     return result;
@@ -552,6 +559,33 @@ class _VolumePart {
       }
     }
     return _contour(values, 0);
+  }
+
+  // Use the tessellated outline for both the distance and its sign.
+  void _insideRow(double y, double spacing, Uint8List inside) {
+    final crossings = <(double, int)>[];
+    for (final edge in segments) {
+      final from = edge.start;
+      final to = edge.end;
+      if (from.dy <= y && y < to.dy || to.dy <= y && y < from.dy) {
+        final direction = to.dy > from.dy ? 1 : -1;
+        final lower = direction > 0 ? from : to;
+        final upper = direction > 0 ? to : from;
+        final x = lower.dx +
+            (y - lower.dy) * (upper.dx - lower.dx) / (upper.dy - lower.dy);
+        crossings.add((x, direction));
+      }
+    }
+    crossings.sort((a, b) => a.$1.compareTo(b.$1));
+    var winding = 0;
+    var next = 0;
+    for (var col = 0; col < inside.length; col++) {
+      final x = origin.dx + col * spacing;
+      while (next < crossings.length && crossings[next].$1 < x) {
+        winding += crossings[next++].$2;
+      }
+      inside[col] = winding == 0 ? 0 : 1;
+    }
   }
 
   static bool _polygonContains(List<_Edge> segments, Offset point) {
@@ -592,7 +626,7 @@ class _VolumePart {
   }
 
   double surfaceAt(Offset point) {
-    if (!outline.contains(point)) return 0;
+    if (!_polygonContains(segments, point)) return 0;
     return profile?.height(point, scale) ?? _inflatedHeight(_distance(point));
   }
 
@@ -1064,8 +1098,8 @@ void _drawSliceLoop(Path path, List<Offset> loop) {
 double _sliceCross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;
 
 class _Edge {
-  _Edge(this.start, Offset end) : delta = end - start;
-  final Offset start, delta;
+  _Edge(this.start, this.end) : delta = end - start;
+  final Offset start, end, delta;
   late final double _length = delta.distanceSquared;
 
   double distanceSquared(Offset p) {
