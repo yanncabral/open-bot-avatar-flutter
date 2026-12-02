@@ -175,8 +175,22 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
   final pixels = job.frame.pixels;
   final Uint8List bytes;
   final mips = FiberTexture.rootMips;
-  final bands = kIsWeb || pixels < 160 ? 1 : 4;
-  if (!kIsWeb && reuseWorker && bands == 1) {
+  final bands = pixels < 160 ? 1 : 4;
+  if (kIsWeb) {
+    // Flutter compute runs on the browser's main isolate. Yield to its event
+    // loop between stages while retaining the same visibility buffers.
+    final steps = _renderSteps(
+        job.geometry, job.sockets, job.fibers, job.frame, mips, 0, pixels);
+    late Uint8List rendered;
+    for (final step in steps) {
+      if (step == null) {
+        await Future<void>.delayed(Duration.zero);
+      } else {
+        rendered = step;
+      }
+    }
+    bytes = rendered;
+  } else if (reuseWorker && bands == 1) {
     bytes = await _CoatWorker.render(job, mips);
   } else if (bands == 1) {
     bytes = await compute(_renderBand, (job, mips, 0, pixels));
@@ -213,7 +227,19 @@ Uint8List _renderPixels(
     List<Uint8List> mips,
     int startRow,
     int endRow) {
-  return FluffyFrame(geometry, rootMips: mips).render(
+  return _renderSteps(geometry, sockets, fibers, frame, mips, startRow, endRow)
+      .last!;
+}
+
+Iterable<Uint8List?> _renderSteps(
+    FluffyStrands geometry,
+    List<FluffySocket> sockets,
+    SocketFibers? fibers,
+    _CoatFrame frame,
+    List<Uint8List> mips,
+    int startRow,
+    int endRow) {
+  return FluffyFrame(geometry, rootMips: mips).renderSteps(
     frame.view,
     frame.color,
     pixels: frame.pixels,

@@ -28,6 +28,30 @@ class FluffyFrame {
       StrandSocketSampler? socket,
       SocketFibers? socketFibers,
       Color ink = const Color(0xff151515)}) {
+    return renderSteps(view, color,
+            pixels: pixels,
+            radius: radius,
+            scale: scale,
+            fineSockets: fineSockets,
+            startRow: startRow,
+            endRow: endRow,
+            socket: socket,
+            socketFibers: socketFibers,
+            ink: ink)
+        .last!;
+  }
+
+  /// Yields between raster stages and shading bands, then yields the image.
+  Iterable<Uint8List?> renderSteps(AvatarView view, Color color,
+      {required int pixels,
+      required double radius,
+      required double scale,
+      bool fineSockets = true,
+      int startRow = 0,
+      int? endRow,
+      StrandSocketSampler? socket,
+      SocketFibers? socketFibers,
+      Color ink = const Color(0xff151515)}) sync* {
     final raster =
         FluffyRaster(pixels, radius, startRow: startRow, endRow: endRow);
     final lighting = FluffyLighting(color, DyeRamp(color));
@@ -149,6 +173,7 @@ class FluffyFrame {
         return true;
       });
     }
+    yield null;
     // Both vertices in a cross-section share the lighting attributes.
     final strands = geometry.strandCount(scale);
     final hair = Float64List(strands * 4 * 9);
@@ -160,12 +185,16 @@ class FluffyFrame {
       hidden[root] = 1;
       return true;
     }, shadeSection: capture(hair));
+    yield null;
     raster.addStrands(hairMesh,
         accepts: keepCoat(strand: true), hidden: hidden);
+    yield null;
     final strandLods = Float64List(hairMesh.length ~/ 3)
       ..fillRange(0, hairMesh.length ~/ 3, double.nan);
     final pixelsRgba = Uint8List(pixels * raster.rows * 4);
+    final band = pixels * 4 * 8;
     for (var pixel = 0; pixel < pixelsRgba.length; pixel += 4) {
+      if (pixel > 0 && pixel % band == 0) yield null;
       var red = 0.0, green = 0.0, blue = 0.0, coverage = 0;
       if (raster.triangle[pixel] == -1 &&
           raster.triangle[pixel + 1] == -1 &&
@@ -338,7 +367,7 @@ class FluffyFrame {
       pixelsRgba[pixel + 2] = (255 * blue / 4).round();
       pixelsRgba[pixel + 3] = (255 * coverage / 4).round();
     }
-    return pixelsRgba;
+    yield pixelsRgba;
   }
 
   // The shader's texture footprint follows gradients in model-space pile
