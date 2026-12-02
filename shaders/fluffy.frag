@@ -23,10 +23,8 @@ float rootTexel(vec3 cell, float side, float level) {
   return level < .5 ? channels.r : level < 1.5 ? channels.g : channels.b;
 }
 
-float roots(vec3 position) {
-  // The WebGL renderer uses a repeating 3D mipmapped texture. The atlas
-  // keeps each Z slice separate, so interpolate explicitly across its edges.
-  float level = clamp(floor(log2(max(1., 64. * pixelSize / 15.)) + .5), 0., 6.);
+float sampleRootLevel(vec3 position, float level) {
+  // Interpolate across the separate Z slices in the atlas explicitly.
   float side = 64. * exp2(-level);
   vec3 p = position * side - .5;
   vec3 cell = floor(p);
@@ -41,6 +39,17 @@ float roots(vec3 position) {
     mix(rootTexel(cell + vec3(0.,1.,0.),side,level),
     rootTexel(cell + vec3(1.,1.,0.),side,level), f.x), f.y);
   return mix(lo, hi, f.z);
+}
+
+float roots(vec3 position) {
+  float level = clamp(log2(max(1., 64. * pixelSize / 15.)), 0., 6.);
+  // Blend the coarse levels so a small avatar can resize without jumping
+  // between markedly different, low-resolution root patterns.
+  if (level <= 2.) return sampleRootLevel(position, floor(level + .5));
+  float lower = floor(level);
+  float base = sampleRootLevel(position, lower);
+  if (level == lower) return base;
+  return mix(base, sampleRootLevel(position, lower + 1.), fract(level));
 }
 
 float brushedHeight(vec3 root, vec3 lean) {
