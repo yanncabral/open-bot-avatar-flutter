@@ -94,7 +94,8 @@ vec3 calcNormal(vec3 p) {
 
 // The animated eye contour is passed as a polygon. Inverting the seated
 // bead's cant and taper keeps its shape stable during blinks and morphs.
-float socketDistance(vec3 p, vec3 normal, out vec3 local) {
+float socketDistance(vec3 p, vec3 normal, out vec3 local, out vec2 outward) {
+  outward = vec2(0.);
   local = vec3(0.);
   if (normal.z < 0.05 || p.z < 0.) return FAR;
   for (int i = 0; i < 2; i++) {
@@ -113,6 +114,7 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local) {
     vec2 q = vec2((delta.x - 0.04 * (1. - cap) * delta.y) / max(taper, 0.01),
                   delta.y / exposure);
     float near2 = 1.e8;
+    vec2 nearestDelta = vec2(0.);
     bool inside = false;
     vec2 a = eyeOutline[24 * i + 23] * vec2(1., exposure);
     q.y *= exposure;
@@ -121,7 +123,11 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local) {
       vec2 edge = b - a;
       vec2 d = q - a;
       vec2 nearest = d - edge * clamp(dot(d, edge) / max(dot(edge, edge), 0.00001), 0., 1.);
-      near2 = min(near2, dot(nearest, nearest));
+      float squared = dot(nearest, nearest);
+      if (squared < near2) {
+        near2 = squared;
+        nearestDelta = nearest;
+      }
       if ((a.y > q.y) != (b.y > q.y)) {
         if (q.x < a.x + (b.x - a.x) * (q.y - a.y) / (b.y - a.y)) inside = !inside;
       }
@@ -130,8 +136,15 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local) {
     float distance = (inside ? -1. : 1.) * sqrt(near2);
     if (distance >= 3.6) continue;
     local.xy = 2. * delta / max(size * vec2(1., exposure), vec2(0.01));
+    outward = (inside ? -1. : 1.) * nearestDelta / max(sqrt(near2), .001);
     local.z = smoothstep(.35, 1.5, size.y * exposure / size.x);
     return distance;
   }
   return FAR;
+}
+
+
+float socketDistance(vec3 p, vec3 normal, out vec3 local) {
+  vec2 outward;
+  return socketDistance(p, normal, local, outward);
 }

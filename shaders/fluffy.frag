@@ -256,7 +256,7 @@ vec3 roundedNormal(vec3 p, vec3 n) {
   return normalize(n + .78 * (p - pivot) / extent);
 }
 
-vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local,
+vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local, vec2 outward,
           bool fiberOnly, vec2 fiberLightData) {
   vec3 normal = view * roundedNormal(p, n);
   float diffuse = dot(normal, normalize(vec3(-.52, -.83, .62)));
@@ -272,12 +272,14 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   }
   float grazing = 1. - smoothstep(.09, .83, abs(normal.z));
   float backlit = smoothstep(-.20, .79, dot(normal.xy, vec2(.66, -.75)));
-  float crease = (1. - smoothstep(-.12, 2.55, socket));
+  float upper = dot(outward, normalize(vec2(.96, -.28)));
+  float crease = 1. - smoothstep(-.12, 1.65 + 1.30 * upper, socket);
   float contact = 1. - smoothstep(-.04, .38, socket);
   float lip = smoothstep(.03,.49,socket) * (1. - smoothstep(1.10,3.65,socket));
+  float gathered = clamp(.22 - .52 * outward.x + 1.14 * outward.y, 0., 1.22);
   float fiberLight = (sheen + .46 * grazing * backlit * rimExposure) * (1. - crease)
-    + lip * (.12 + .19 * height) * clamp(.25 + local.y, 0., 1.);
-  diffuseLevel *= (1. - .39 * crease) * (1. - .36 * contact);
+    + lip * (.14 + .22 * height) * gathered * mix(.40, 1., local.z);
+  diffuseLevel *= (1. - .48 * crease * (.76 + .18 * upper)) * (1. - (.36 + .04 * upper) * contact);
   float fill = .925 + .075 * smoothstep(.22, .81, height);
   float backing = diffuseLevel * fill;
   float exposure = backing * backing * (.72 + .39 * wrap) + 1.45 * fiberLight * fill;
@@ -342,13 +344,14 @@ void main() {
       }
       n = calcNormal(foot);
     }
-    float socket = socketDistance(foot, n, local);
+    vec2 outward;
+    float socket = socketDistance(foot, n, local, outward);
     if (layer <= 0. && socket < 3.6) {
       t = seatedHit(ro, rd, n, t, stop);
       if (t < 0.) continue;
       p = ro + rd * t;
       foot = p;
-      socket = socketDistance(p, n, local);
+      socket = socketDistance(p, n, local, outward);
     }
     float wave = .21 * sin(dot(foot, vec3(.11,.045,.08)))
       + .14 * sin(.13 * foot.y - .07 * foot.z);
@@ -371,7 +374,7 @@ void main() {
       alpha = pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
     }
     if (alpha < .001) continue;
-    vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local,
+    vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local, outward,
                       fiberOnly, fibers.zw / max(.001, fibers.x));
     acc += (1. - acc.a) * vec4(shade * alpha, alpha);
   }
