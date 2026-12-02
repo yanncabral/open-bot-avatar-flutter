@@ -3,7 +3,6 @@ import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show MatrixUtils;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
