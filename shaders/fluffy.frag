@@ -5,6 +5,8 @@
 
 out vec4 result;
 uniform sampler2D rootVolume;
+uniform sampler2D dyeRamp;
+uniform float yellow;
 
 float hash(vec3 p) {
   p = fract(p * 0.1031);
@@ -162,50 +164,16 @@ vec4 strands(vec3 point, vec3 foot, vec3 normal, vec3 lean, float altitude, floa
          weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket);
 }
 
-vec3 toLab(vec3 rgb) {
-  vec3 linear = mix(rgb / 12.92, pow((rgb + .055) / 1.055, vec3(2.4)), step(vec3(.04045), rgb));
-  vec3 lms = mat3(.41222147,.21190350,.08830246, .53633254,.68069955,.28171884, .05144599,.10739696,.62997870) * linear;
-  return mat3(.21045426,1.97799850,.02590404, .79361779,-2.42859221,.78277177, -.00407205,.45059371,-.80867577) * pow(lms, vec3(1./3.));
-}
-
-vec3 fromLab(vec3 lab) {
-  vec3 lms = mat3(1.,1.,1., .39633778,-.10556135,-.08948418, .21580376,-.06385417,-1.29148555) * lab;
-  return mat3(4.07674166,-1.26843800,-.00419609, -3.30771159,2.60975740,-.70341861, .23096993,-.34131940,1.70761470) * (lms*lms*lms);
-}
-
-float shoulder(float distance, float room) {
-  float knee = room * .5;
-  return distance <= knee ? distance : room - knee * exp((knee - distance) / max(knee, 0.001));
-}
-
 vec3 dye(float exposure, float diffuse, float fiberLight, float fill) {
-  vec3 lab = toLab(color);
+  float samplePoint = clamp(exposure * 40. - .5, 0., 95.);
+  float lo = floor(samplePoint);
+  vec3 rgb = mix(texture(dyeRamp, vec2((lo + .5) / 96., .5)).rgb,
+                 texture(dyeRamp, vec2((min(lo + 1., 95.) + .5) / 96., .5)).rgb,
+                 fract(samplePoint));
+  if (yellow <= 0.) return rgb;
   float value = max(color.r, max(color.g, color.b));
-  vec3 hue = value > .001 ? color / value : vec3(1.);
+  vec3 hue = color / max(value, .001);
   float weakest = min(hue.r, min(hue.g, hue.b));
-  vec3 peak = hue + (1. - hue) * (.16 + .84 * (hue - weakest));
-  float top = toLab(peak).x;
-  float mid = clamp(lab.x, .16, max(.16, top - .025));
-  float change = .82 * (pow(max(0., exposure), 1./3.) - 1.);
-  float lightness = change < 0. ? mid - shoulder(-change, mid) : mid + shoulder(change, top - mid);
-  vec2 chroma = lab.yz * min(1., mid / max(.001, lab.x)) * min(1., lightness / mid);
-  vec3 rgb = fromLab(vec3(lightness, chroma));
-  // Fit the dye into gamut by reducing chroma while retaining its hue.
-  float low = 0., high = 1.;
-  if (min(rgb.r,min(rgb.g,rgb.b)) < 0. || max(rgb.r,max(rgb.g,rgb.b)) > 1.) {
-    for (int i = 0; i < 7; i++) {
-      float k = .5 * (low + high);
-      vec3 trial = fromLab(vec3(lightness, chroma * k));
-      if (min(trial.r,min(trial.g,trial.b)) >= 0. && max(trial.r,max(trial.g,trial.b)) <= 1.) low = k;
-      else high = k;
-    }
-    rgb = fromLab(vec3(lightness, chroma * low));
-  }
-  rgb = clamp(rgb, 0., 1.);
-  rgb = mix(rgb * 12.92, 1.055 * pow(rgb, vec3(1./2.4)) - .055, step(vec3(.0031308), rgb));
-  float hueAngle = atan(lab.z, lab.y) * 57.29578;
-  float yellow = (1. - smoothstep(22., 32., abs(hueAngle - 90.))) *
-      smoothstep(.025, .085, length(lab.yz)) * smoothstep(.54, .75, lab.x);
   vec3 scatter = (1. - hue) * (.09 + .91 * (hue - weakest)) * clamp(1.85 * fiberLight, 0., 1.);
   float brightness = clamp(value * diffuse + (.35 + .65 * value) * fiberLight, 0., 1.);
   return mix(rgb, (hue + scatter) * brightness * fill, yellow);

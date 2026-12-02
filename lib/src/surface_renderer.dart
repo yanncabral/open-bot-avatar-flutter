@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import 'volume.dart';
 import 'fiber_texture.dart';
+import 'dye_ramp.dart';
 
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
 typedef _SurfaceRaster = ({Image image, List<double> uniforms});
@@ -61,6 +62,8 @@ class SurfaceRenderer {
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
   _SurfaceRaster? _bodyRaster, _capsuleRaster;
+  DyeRamp? _dye;
+  Color? _dyeColor;
 
   static final _programs = <bool, Future<FragmentProgram>>{};
 
@@ -202,6 +205,12 @@ class SurfaceRenderer {
       for (var i = 0; i < boxes.length; i++)
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
     ];
+    if (_fibers != null && _dyeColor != color) {
+      final dye = DyeRamp(color);
+      _dye?.image.dispose();
+      _dye = dye;
+      _dyeColor = color;
+    }
     final values = <double>[
       field.gridX.toDouble(),
       field.gridY.toDouble(),
@@ -259,6 +268,7 @@ class SurfaceRenderer {
             i < boxes.length ? boxes[i].center : Offset.zero),
       color.a,
       ink.a,
+      if (_dye case final dye?) dye.yellow,
     ];
 
     final bounds = Rect.fromCircle(center: center, radius: radius);
@@ -288,7 +298,10 @@ class SurfaceRenderer {
     }
     shader.setImageSampler(0, _image);
     final fibers = _fibers;
-    if (fibers != null) shader.setImageSampler(1, fibers);
+    if (fibers != null) {
+      shader.setImageSampler(1, fibers);
+      shader.setImageSampler(2, _dye!.image);
+    }
     final pixels = (bounds.width / pixelSize).ceil().clamp(32, 1024);
     final recorder = PictureRecorder();
     final raster = Canvas(recorder)
@@ -315,6 +328,7 @@ class SurfaceRenderer {
   }
 
   void dispose() {
+    _dye?.image.dispose();
     _bodyRaster?.image.dispose();
     _capsuleRaster?.image.dispose();
     _body.dispose();
