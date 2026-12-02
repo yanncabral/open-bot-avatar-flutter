@@ -65,6 +65,22 @@ void main() {
     expect(thinking.back, isEmpty);
   });
 
+  test('scene CSS uses reference rounding for depth and transforms', () {
+    final mug = getAvatarExample('mug')!;
+    final markup = renderAvatarScene(definition: mug, depth: 6);
+    expect(renderAvatarScene(definition: mug, depth: 6.24), markup);
+    final frame = buildAvatarSceneFrame(
+      definition: mug,
+      depth: 6.24,
+      pose: AvatarPose(yaw: .123456, roll: -1.23456),
+    );
+    expect(markup, contains('data-avatar-scene="${frame.scene}"'));
+    expect(frame.motion, contains('rotate(-1.23deg)'));
+    expect(frame.view, contains('rotateY(0.1235rad)'));
+    expect(frame.eyes.first.transform, contains('translateZ(28.33cqw)'));
+    expect(frame.eyes.first.transform, contains('matrix3d(1,0,0.2983,0'));
+  });
+
   test('a zero-depth scene has only its authored front plane', () {
     final definition = getAvatarExample('mug')!;
     final scene = renderAvatarScene(definition: definition, depth: 0);

@@ -2,13 +2,17 @@ part of 'painter.dart';
 
 const _sceneFill = 'position:absolute;left:0;top:0;width:100%;height:100%;';
 
-String _sceneUnit(double value) => '${_svgNumber(value)}cqw';
+String _sceneRounded(double value, [int scale = 100]) =>
+    _svgNumber((value * scale + .5).floorToDouble() / scale);
+
+String _sceneUnit(double value) => '${_sceneRounded(value)}cqw';
 
 /// Creates the HTML layer structure for a flat CSS 3D avatar scene.
 ///
 /// The host supplies a square container and controls the body tint with CSS
 /// `color` and the eye tint with `--avatar-ink`. The markup contains both slice
 /// stacks, independent eye layers, and empty SVG overlays for animation.
+/// Depth is rounded to the nearest half unit as in the reference scene.
 String renderAvatarScene({
   required AvatarDefinition definition,
   double depth = 6,
@@ -16,6 +20,7 @@ String renderAvatarScene({
   if (!depth.isFinite || depth < 0 || depth > 14) {
     throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
   }
+  depth = (depth * 2).round() / 2;
   final geometry = AvatarGeometry(definition);
   final volume = geometry.volume(depth);
   final bounds = volume.bounds;
@@ -32,8 +37,9 @@ String renderAvatarScene({
               ? _canonicalSvgPath(geometry.sourcePath)
               : volume.coreSvgOutline(path, geometry._svgContours) ??
                   _svgPath(path);
-      final viewBox =
-          [box.left, box.top, box.width, box.height].map(_svgNumber).join(' ');
+      final viewBox = [box.left, box.top, box.width, box.height]
+          .map(_sceneRounded)
+          .join(' ');
       final place = slice.axis == VolumeAxis.depth
           ? 'left:${_sceneUnit(box.left)};top:${_sceneUnit(box.top)};'
               'transform:translateZ(${_sceneUnit(slice.at)})'
@@ -53,12 +59,12 @@ String renderAvatarScene({
     final center = plane.center;
     final width = 4 * geometry.eyeScale, height = 11 * geometry.eyeScale;
     final x = center.dx - width / 2, y = center.dy - height / 2;
-    final viewBox = [x, y, width, height].map(_svgNumber).join(' ');
+    final viewBox = [x, y, width, height].map(_sceneRounded).join(' ');
     const ink = 'var(--avatar-ink,#151515)';
     final half = width * .72, base = center.dy + height * .10;
-    final arc = 'M${_svgNumber(center.dx - half)} ${_svgNumber(base)}'
-        'Q${_svgNumber(center.dx)} ${_svgNumber(center.dy - height * .42)} '
-        '${_svgNumber(center.dx + half)} ${_svgNumber(base)}';
+    final arc = 'M${_sceneRounded(center.dx - half)} ${_sceneRounded(base)}'
+        'Q${_sceneRounded(center.dx)} ${_sceneRounded(center.dy - height * .42)} '
+        '${_sceneRounded(center.dx + half)} ${_sceneRounded(base)}';
     final svgStyle = '${_sceneFill}overflow:visible;display:none';
     return '<div data-eye="$index" style="position:absolute;'
         'left:${_sceneUnit(x)};top:${_sceneUnit(y)};width:${_sceneUnit(width)};'
@@ -66,7 +72,7 @@ String renderAvatarScene({
         '<i style="position:absolute;inset:0;border-radius:999px;background:$ink"></i>'
         '<svg viewBox="$viewBox" style="$svgStyle" aria-hidden="true">'
         '<path d="$arc" fill="none" stroke="$ink" '
-        'stroke-width="${_svgNumber(width * .6)}" stroke-linecap="round"/></svg>'
+        'stroke-width="${_sceneRounded(width * .6)}" stroke-linecap="round"/></svg>'
         '<svg data-morph viewBox="$viewBox" style="$svgStyle" aria-hidden="true">'
         '<path fill="$ink"/></svg></div>';
   }
@@ -95,8 +101,8 @@ String _sceneKey(AvatarDefinition definition, double depth) =>
 
 String _sceneEyeTransform(EyePlane plane) =>
     'translateZ(${_sceneUnit(plane.height + 1.5)}) '
-    'matrix3d(1,0,${_svgNumber(plane.slope.dx)},0,'
-    '0,1,${_svgNumber(plane.slope.dy)},0,0,0,1,0,0,0,0,1)';
+    'matrix3d(1,0,${_sceneRounded(plane.slope.dx, 10000)},0,'
+    '0,1,${_sceneRounded(plane.slope.dy, 10000)},0,0,0,1,0,0,0,0,1)';
 
 /// Per-frame data for the matching [renderAvatarScene] layer structure.
 typedef AvatarSceneFrame = ({
@@ -142,6 +148,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
   if (!depth.isFinite || depth < 0 || depth > 14) {
     throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
   }
+  depth = (depth * 2).round() / 2;
   final clock = time.isFinite ? time : 0.0;
   final resolved = pose ??
       computeAvatarPose(
@@ -190,7 +197,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
       transform: '${_sceneEyeTransform(plane)} '
           'translate(${_sceneUnit(inputs.gaze.dx)},${_sceneUnit(inputs.gaze.dy)})',
       pill: 'translateY(${_sceneUnit((height - open) * .18)}) '
-          'scaleY(${_svgNumber(open / height)})',
+          'scaleY(${_sceneRounded(open / height, 10000)})',
       d: data.toString(),
     );
   }
@@ -221,11 +228,11 @@ AvatarSceneFrame buildAvatarSceneFrame({
   return (
     scene: _sceneKey(definition, depth),
     motion: 'translate(0,${_sceneUnit(resolved.lift)}) '
-        'rotate(${_svgNumber(resolved.roll)}deg) '
-        'scale(${_svgNumber(resolved.sx)},${_svgNumber(resolved.sy)})',
-    view: '${body < 1 ? 'scale(${_svgNumber(body)}) ' : ''}'
-        'rotateX(${_svgNumber(resolved.pitch)}rad) '
-        'rotateY(${_svgNumber(resolved.yaw)}rad)',
+        'rotate(${_sceneRounded(resolved.roll)}deg) '
+        'scale(${_sceneRounded(resolved.sx, 10000)},${_sceneRounded(resolved.sy, 10000)})',
+    view: '${body < 1 ? 'scale(${_sceneRounded(body, 10000)}) ' : ''}'
+        'rotateX(${_sceneRounded(resolved.pitch, 10000)}rad) '
+        'rotateY(${_sceneRounded(resolved.yaw, 10000)}rad)',
     body: body,
     back: back.finishContent(),
     front: front.finishContent(),
