@@ -18,7 +18,9 @@ import 'volume.dart';
 /// [time] is in seconds and controls the mark layout. The caller
 /// owns the resulting image and should dispose it after use. Pass a [viewBox]
 /// from [avatarExtent] to fit the full animation envelope inside the image.
-/// The view box is clipped and centered in the square output.
+/// The view box is clipped and centered in the square output. [size] is the
+/// logical side length. [pixelRatio] scales the output pixels and material
+/// density while preserving the logical slice selection.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -35,18 +37,27 @@ Future<Image> renderAvatarImage({
   Color color = avatarDefaultColor,
   Color eyeColor = avatarDefaultEyeColor,
   int size = 100,
+  double pixelRatio = 1,
   double depth = avatarDefaultDepth,
   double time = 0,
   bool reducedMotion = false,
   Rect? viewBox,
 }) async {
   if (size < 1) throw ArgumentError.value(size, 'size', 'Must be positive.');
+  final scaledSize = size * pixelRatio;
+  if (!scaledSize.isFinite || scaledSize < .5) {
+    throw ArgumentError.value(pixelRatio, 'pixelRatio',
+        'Must produce a finite, positive image size.');
+  }
+  final pixelSize = scaledSize.round();
+  final ratio = pixelSize / size;
   final box = viewBox ?? const Rect.fromLTWH(0, 0, 100, 100);
   if (box.isEmpty || !box.isFinite)
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final scale = size / box.longestSide;
   final logicalSize = 100 * scale;
+  final density = scale * ratio;
   depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
@@ -80,7 +91,7 @@ Future<Image> renderAvatarImage({
         material != AvatarMaterial.flat &&
         (depth > 0 || marks.isNotEmpty)) {
       final fluffy = material == AvatarMaterial.fluffy;
-      final highQuality = logicalSize >= 140;
+      final highQuality = logicalSize * ratio >= 140;
       Future<SurfaceRenderer?> prepare(
           AvatarVolume volume, bool highQuality) async {
         try {
@@ -99,7 +110,7 @@ Future<Image> renderAvatarImage({
           AvatarPainter.scaleForBody(current.pose) > .001) {
         try {
           bodyImage = await renderFluffyBody(
-              geometry, volume, current.pose, color, eyeColor, scale);
+              geometry, volume, current.pose, color, eyeColor, density);
         } on Exception {
           // The same shader can back both image export and the live widget.
           surface = await prepare(volume, highQuality);
@@ -131,7 +142,7 @@ Future<Image> renderAvatarImage({
         for (final capsule in capsules) {
           try {
             markImages[capsule] =
-                await renderFluffyCapsule(capsule, color, scale);
+                await renderFluffyCapsule(capsule, color, density);
           } on Exception {
             surface ??= await prepare(volume, depth > 0 && highQuality);
           }
@@ -141,14 +152,14 @@ Future<Image> renderAvatarImage({
           if (model == null) continue;
           if (fluffy) {
             try {
-              markImages[svg] = await renderFluffyMark(model, color, scale);
+              markImages[svg] = await renderFluffyMark(model, color, density);
               continue;
             } on Exception {
               // Render the outline with the shader when the mesh fails.
             }
           }
           final renderer = await prepare(
-              model, SurfaceRenderer.markHighQuality(model, scale));
+              model, SurfaceRenderer.markHighQuality(model, density));
           if (renderer != null) markSurfaces[svg] = renderer;
         }
       }
@@ -156,6 +167,7 @@ Future<Image> renderAvatarImage({
     final recorder = PictureRecorder();
     final outputCenter = Offset(size / 2, size / 2);
     final canvas = Canvas(recorder)
+      ..scale(ratio)
       ..clipRect(Rect.fromCenter(
         center: outputCenter,
         width: box.width * scale,
@@ -178,10 +190,11 @@ Future<Image> renderAvatarImage({
           bodyImage: bodyImage,
           markSurfaces: markSurfaces,
           markImages: markImages,
+          devicePixelRatio: ratio,
         ),
         logicalSize);
     try {
-      return await picture.toImage(size, size);
+      return await picture.toImage(pixelSize, pixelSize);
     } finally {
       picture.dispose();
     }

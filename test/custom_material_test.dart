@@ -45,6 +45,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  test('high-density exports keep the logical size and scale material density',
+      () async {
+    final requests = <AvatarMaterialRequest>[];
+    final finish = AvatarCustomMaterial(
+        id: 'density',
+        render: (request) {
+          requests.add(request);
+          return null;
+        });
+    final image = await renderAvatarImage(
+        definition: definition,
+        size: 60,
+        pixelRatio: 2,
+        reducedMotion: true,
+        customMaterial: finish);
+    addTearDown(image.dispose);
+
+    expect(image.width, 120);
+    expect(image.height, 120);
+    expect(requests.single.pixelsPerUnit, closeTo(1.2, 1e-10));
+    await expectLater(
+        renderAvatarImage(definition: definition, pixelRatio: double.nan),
+        throwsArgumentError);
+  });
+
   test('image export composites custom bodies and both kinds of mark',
       () async {
     final stamp = await _solidImage();
