@@ -337,7 +337,6 @@ class _VolumePart {
     final distances = Float64List(rows * columns);
     heights = Float64List(distances.length);
     final turned = profile;
-    var maxDistance = 0.0;
     for (var row = 0; row < rows; row++) {
       for (var col = 0; col < columns; col++) {
         final point = origin + Offset(col * step, row * step);
@@ -348,7 +347,6 @@ class _VolumePart {
         } else {
           final distance = _distance(point);
           distances[index] = inside ? distance : -distance;
-          if (inside) maxDistance = math.max(maxDistance, distance);
         }
       }
     }
@@ -357,6 +355,20 @@ class _VolumePart {
       halfDepth = turned.maxRadius * scale;
       filletWidth = filletDepth = 0;
     } else {
+      // Match the reference thickness scan independently of the height grid.
+      const thicknessStep = .6;
+      final thicknessColumns = ((bounds.width + 2) / thicknessStep).ceil() + 1;
+      final thicknessRows = ((bounds.height + 2) / thicknessStep).ceil() + 1;
+      var maxDistance = 0.0;
+      for (var row = 0; row < thicknessRows; row++) {
+        for (var col = 0; col < thicknessColumns; col++) {
+          final point =
+              origin + Offset(col * thicknessStep, row * thicknessStep);
+          if (outline.contains(point)) {
+            maxDistance = math.max(maxDistance, _distance(point));
+          }
+        }
+      }
       final thickness = 2 * maxDistance;
       final raw = .8 *
           math.max(
