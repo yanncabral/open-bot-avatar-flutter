@@ -17,33 +17,36 @@ float hash(vec3 p) {
   return fract((p.x + p.y) * p.z);
 }
 
-float rootTexel(vec3 cell, float side, float level) {
-  vec3 ijk = mod(cell, side);
-  vec2 tile = vec2(mod(ijk.z, 8.), floor(ijk.z / 8.)) * side;
-  if (level > 2.) {
-    tile += vec2(256., (level - 3.) * 8.);
-    return texture(rootVolume, (tile + ijk.xy + .5) / 512.).g;
-  }
-  vec3 channels = texture(rootVolume, (tile + ijk.xy + .5) / 512.).rgb;
-  return level < .5 ? channels.r : level < 1.5 ? channels.g : channels.b;
+float rootTexel(vec2 cell, float level) {
+  vec3 channels = texture(rootVolume, (cell + .5) / 512.).rgb;
+  return level == 0. ? channels.r : level == 2. ? channels.b : channels.g;
+}
+
+vec2 rootSlice(float slice, float side) {
+  return vec2(mod(slice, 8.), floor(slice / 8.)) * side;
+}
+
+float sampleRootSlice(vec2 tile, vec4 corners, vec2 f, float level) {
+  float top = mix(rootTexel(tile + corners.xy, level),
+                  rootTexel(tile + corners.zy, level), f.x);
+  float bottom = mix(rootTexel(tile + corners.xw, level),
+                     rootTexel(tile + corners.zw, level), f.x);
+  return mix(top, bottom, f.y);
 }
 
 float sampleRootLevel(vec3 position, float level) {
-  if (level == 6.) return rootTexel(vec3(0.), 1., level);
-  // Interpolate across the separate Z slices in the atlas explicitly.
+  vec2 origin = level > 2. ? vec2(256., (level - 3.) * 8.) : vec2(0.);
+  if (level == 6.) return rootTexel(origin, level);
+  // Adjacent Z slices share their wrapped XY addresses.
   float side = 64. * exp2(-level);
   vec3 p = position * side - .5;
   vec3 cell = floor(p);
   vec3 f = fract(p);
-  float lo = mix(mix(rootTexel(cell,side,level),
-    rootTexel(cell + vec3(1.,0.,0.),side,level), f.x),
-    mix(rootTexel(cell + vec3(0.,1.,0.),side,level),
-    rootTexel(cell + vec3(1.,1.,0.),side,level), f.x), f.y);
-  cell.z += 1.;
-  float hi = mix(mix(rootTexel(cell,side,level),
-    rootTexel(cell + vec3(1.,0.,0.),side,level), f.x),
-    mix(rootTexel(cell + vec3(0.,1.,0.),side,level),
-    rootTexel(cell + vec3(1.,1.,0.),side,level), f.x), f.y);
+  vec4 corners = mod(vec4(cell.xy, cell.xy + 1.), side);
+  float lo = sampleRootSlice(origin + rootSlice(mod(cell.z, side), side),
+                             corners, f.xy, level);
+  float hi = sampleRootSlice(origin + rootSlice(mod(cell.z + 1., side), side),
+                             corners, f.xy, level);
   return mix(lo, hi, f.z);
 }
 
