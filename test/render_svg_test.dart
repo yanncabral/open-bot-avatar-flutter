@@ -255,6 +255,22 @@ void main() {
     expect(captured, orderedEquals(raster));
   });
 
+  test('invisible eyes do not split translucent body layers', () {
+    final frame = buildAvatarFrame(
+      definition: definition,
+      color: const Color(0x80ff6a1a),
+      eyeColor: const Color(0x00151515),
+      pose: AvatarPose(yaw: .8, pitch: .2),
+    );
+    expect(frame.commands.whereType<AvatarOpacityLayer>(), hasLength(1));
+    expect(frame.commands.whereType<AvatarEndLayer>(), hasLength(1));
+    expect(
+        frame.commands
+            .whereType<AvatarPathCommand>()
+            .every((command) => command.color?.toARGB32() == 0xffff6a1a),
+        isTrue);
+  });
+
   test('standalone SVG preserves material color, opacity, size, and label', () {
     final svg = renderAvatarSvg(
       definition: definition,

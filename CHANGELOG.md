@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Keep translucent flat bodies in one compositing run when their eyes are invisible.
 - Match flat raster colors to the SVG export for Display P3 and extended sRGB inputs.
 - Convert pigments and eye colors to sRGB before shading glass and fluffy materials.
 - Convert Display P3 and clip extended sRGB colors when exporting SVG fills.

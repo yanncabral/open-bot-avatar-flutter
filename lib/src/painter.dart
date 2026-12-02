@@ -408,7 +408,11 @@ class AvatarPainter extends CustomPainter {
     ];
     final eyePaths =
         canvas is _SvgCanvas && canvas.commands == null ? <String>[] : null;
-    final shapes = geometry.eyeShapes(pose, svgPaths: eyePaths).toList();
+    // An invisible eye must not split the body into separately composited
+    // runs, which would darken overlapping translucent slices.
+    final shapes = eyeColor.a == 0
+        ? const <Path>[]
+        : geometry.eyeShapes(pose, svgPaths: eyePaths).toList();
     for (var i = 0; i < shapes.length; i++) {
       final plane = volume.eyePlanes[i];
       if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
