@@ -243,8 +243,24 @@ class SurfaceField {
       int nz) {
     final plane = xy * xy;
     double radius(double delta, double z) => math.sqrt(delta * delta + z * z);
+    final columns = Int32List(xy);
+    final weights = Float64List(xy);
+    final inverseScale = scale > .01 ? 1 / scale : 1.0;
     for (var z = 0; z < nz; z++) {
-      final depth = (z - 1).abs() * stepZ / scale;
+      final depth = (z - 1).abs() * stepZ * inverseScale;
+      if (!profile.horizontal || z == 0) {
+        for (var x = 0; x < xy; x++) {
+          final fx = profile.horizontal
+              ? x.toDouble()
+              : (profile.axis +
+                      radius(origin.dx + x * stepXY - profile.axis, depth) -
+                      origin.dx) /
+                  stepXY;
+          final ix = fx.floor().clamp(0, xy - 2);
+          columns[x] = ix;
+          weights[x] = (fx - ix).clamp(0.0, 1.0);
+        }
+      }
       for (var y = 0; y < xy; y++) {
         final fy = profile.horizontal
             ? (profile.axis +
@@ -255,14 +271,8 @@ class SurfaceField {
         final iy = fy.floor().clamp(0, xy - 2);
         final ty = (fy - iy).clamp(0.0, 1.0);
         for (var x = 0; x < xy; x++) {
-          final fx = profile.horizontal
-              ? x.toDouble()
-              : (profile.axis +
-                      radius(origin.dx + x * stepXY - profile.axis, depth) -
-                      origin.dx) /
-                  stepXY;
-          final ix = fx.floor().clamp(0, xy - 2);
-          final tx = (fx - ix).clamp(0.0, 1.0);
+          final ix = columns[x];
+          final tx = weights[x];
           final offset = iy * xy + ix;
           final a = distances[offset] * (1 - tx) + distances[offset + 1] * tx;
           final b = distances[offset + xy] * (1 - tx) +
