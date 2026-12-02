@@ -226,9 +226,10 @@ Uint8List _renderPixels(
     socketFibers: fibers,
     socket: sockets.isEmpty
         ? null
-        : (point, z, normalZ) {
+        : (point, z, normalZ, {withGradient = true}) {
             for (final socket in sockets) {
-              final sample = socket.sample(point, z, normalZ);
+              final sample =
+                  socket.sample(point, z, normalZ, withGradient: withGradient);
               if (sample != null) return sample;
             }
             return null;

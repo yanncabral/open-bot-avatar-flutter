@@ -74,7 +74,7 @@ class FluffyFrame {
           Offset(cy * point.dx + sy * (sp * point.dy - cp * z),
               cp * point.dy + sp * z);
       final rootDepth = modelAttribute(2);
-      final eye = socket(model, rootDepth, normalZ);
+      final eye = socket(model, rootDepth, normalZ, withGradient: relief);
       if (eye == null) return null;
       if (!relief) return (eye: eye, pocket: 0, fibers: null);
       final modelZ = sy * point.dx - cy * sp * point.dy + cy * cp * z;

@@ -125,7 +125,8 @@ class FluffySocket {
   double openness = 0;
   Uint8List? _tile;
 
-  StrandSocket? sample(Offset point, double depth, double normalZ) {
+  StrandSocket? sample(Offset point, double depth, double normalZ,
+      {bool withGradient = true}) {
     final tile = _tile;
     if (tile == null || depth < -.05 || depth > hostDepth || normalZ < .03) {
       return null;
@@ -147,13 +148,17 @@ class FluffySocket {
 
     final distance = (read(x, y) / 255 - .5) * 2 * _pad;
     if (distance >= 3.77) return null;
-    final gradient = Offset(
-        read(x + 1, y) - read(x - 1, y), read(x, y + 1) - read(x, y - 1));
+    var outward = Offset.zero;
+    if (withGradient) {
+      final gradient = Offset(
+          read(x + 1, y) - read(x - 1, y), read(x, y + 1) - read(x, y - 1));
+      outward = gradient / math.max(.001, gradient.distance);
+    }
     return (
       distance: distance * (1.5 - .5 * openness),
       local: Offset(2 * q.dx / width, 2 * q.dy / math.max(.01, height)),
       openness: openness,
-      outward: gradient / math.max(.001, gradient.distance),
+      outward: outward,
     );
   }
 }

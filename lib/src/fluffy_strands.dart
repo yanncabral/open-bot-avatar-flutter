@@ -15,8 +15,8 @@ typedef StrandSocket = ({
 typedef CoatVertex = void Function(int index, double nx, double ny, double nz,
     double x, double y, double z, double lx, double ly, double lz);
 
-typedef StrandSocketSampler = StrandSocket? Function(
-    Offset point, double depth, double normalZ);
+typedef StrandSocketSampler = StrandSocket?
+    Function(Offset point, double depth, double normalZ, {bool withGradient});
 
 class _ViewBasis {
   factory _ViewBasis(AvatarView view) {
@@ -309,7 +309,7 @@ class FluffyStrands {
 
     var p = position, body = position;
     var loft = 1.0;
-    final eye = socket?.call(Offset(p.x, p.y), p.z, n.z);
+    final eye = socket?.call(Offset(p.x, p.y), p.z, n.z, withGradient: false);
     if (eye != null) {
       final (:distance, :local, :openness, outward: _) = eye;
       final seat = math.min(1.55, math.max(0.0, position.z) * .40);
