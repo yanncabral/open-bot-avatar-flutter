@@ -59,7 +59,7 @@ float brushedHeight(vec3 root, vec3 lean) {
 // Evaluate tapered cross-sections of individual strands at a given height.
 // Roots are jittered in model space, so the same fibers remain attached to the
 // coat as it turns. The grid orientations are blended near a planar seam.
-vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
+vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
                    vec3 normal, vec3 sweep, vec2 edge, float edgePull) {
   const float density = 1.82;
   vec2 position = xy * density;
@@ -69,7 +69,8 @@ vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   vec2 footprint = position - density * middleProgress * 2.7 * lean * .86;
   vec2 cell = floor(footprint);
   vec2 adjacent = step(vec2(.5), fract(footprint)) * 2. - 1.;
-  float coverage = 0., light = 0.;
+  float coverage = 0.;
+  vec3 samples = vec3(0.);
   for (int i = 0; i < 4; i++) {
     vec2 id = cell + vec2(i == 1 || i == 3 ? adjacent.x : 0.,
                           i >= 2 ? adjacent.y : 0.);
@@ -89,16 +90,20 @@ vec2 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     vec2 center = root + density * fiberLength * progress * along;
     float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress);
     float aa = min(.19, pixelSize * .28);
-    float strand = 1. - smoothstep(max(0., width - aa), width + aa,
-                                    length(position - center) / density);
+    float crossDistance = length(position - center) / density;
+    float strand = 1. - smoothstep(max(0., width - aa), width + aa, crossDistance);
     strand *= 1. - smoothstep(.89, 1., progress);
-    coverage = 1. - (1. - coverage) * (1. - strand);
-    light += strand * (variation - .5);
+    float contribution = (1. - coverage) * strand;
+    coverage += contribution;
+    float edge = min(1., crossDistance / width);
+    float glint = smoothstep(.08, .82, progress) * (1. - .32 * edge * edge);
+    samples += contribution * vec3(variation - .5, .11 * variation + .035 * progress,
+                             (.012 + .20 * glint) * (.44 + .56 * variation));
   }
-  return vec2(coverage, light);
+  return vec4(coverage, samples);
 }
 
-vec2 strands(vec3 point, vec3 normal, vec3 lean, float altitude, float socket, vec2 local) {
+vec4 strands(vec3 point, vec3 normal, vec3 lean, float altitude, float socket, vec2 local) {
   vec3 weights = pow(abs(normal), vec3(5.));
   weights /= max(.001, dot(weights, vec3(1.)));
   vec3 tangent = normalize(cross(normal,
@@ -209,19 +214,26 @@ vec3 roundedNormal(vec3 p, vec3 n) {
   return normalize(n + .78 * (p - pivot) / extent);
 }
 
-vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local) {
+vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local,
+          bool fiberOnly, vec2 fiberLightData) {
   vec3 normal = view * roundedNormal(p, n);
   float diffuse = dot(normal, normalize(vec3(-.52, -.83, .62)));
   float wrap = clamp((diffuse + .65) / 1.65, 0., 1.);
   float facingLight = clamp(.66 + .34 * diffuse, 0., 1.);
   float diffuseLevel = (.87 + .13 * wrap) * (.895 + .16 * height + .035 * layer);
   float sheen = .014 * wrap * wrap + (.012 + .13 * smoothstep(.41,.86,height) + .022 * layer) * facingLight;
+  float rimExposure = .80 + .34 * layer;
+  if (fiberOnly) {
+    diffuseLevel = (.87 + .13 * wrap) * (.935 + fiberLightData.x);
+    sheen = .014 * wrap * wrap + fiberLightData.y * facingLight;
+    rimExposure = 1.;
+  }
   float grazing = 1. - smoothstep(.09, .83, abs(normal.z));
   float backlit = smoothstep(-.20, .79, dot(normal.xy, vec2(.66, -.75)));
   float crease = (1. - smoothstep(-.12, 2.55, socket));
   float contact = 1. - smoothstep(-.04, .38, socket);
   float lip = smoothstep(.03,.49,socket) * (1. - smoothstep(1.10,3.65,socket));
-  float fiberLight = (sheen + .46 * grazing * backlit * (.80 + .34 * layer)) * (1. - crease)
+  float fiberLight = (sheen + .46 * grazing * backlit * rimExposure) * (1. - crease)
     + lip * (.12 + .19 * height) * clamp(.25 + local.y, 0., 1.);
   diffuseLevel *= (1. - .39 * crease) * (1. - .36 * contact);
   float fill = .925 + .075 * smoothstep(.22, .81, height);
@@ -287,7 +299,7 @@ void main() {
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
     float alpha = 1.;
-    vec2 fibers = socket > .1 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec2(0.);
+    vec4 fibers = socket > .1 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec4(0.);
     // Farther strands occupy less area than the shorter backing fibers.
     if (pass < 4) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
@@ -295,7 +307,8 @@ void main() {
       alpha = (pile + (1. - pile) * fibers.x * .72) * smoothstep(.1, 1.2, socket);
     }
     if (alpha < .001) continue;
-    vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.),socket,local);
+    vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local,
+                      fiberOnly, fibers.zw / max(.001, fibers.x));
     acc += (1. - acc.a) * vec4(shade * alpha, alpha);
   }
   result = acc * tintAlpha;
