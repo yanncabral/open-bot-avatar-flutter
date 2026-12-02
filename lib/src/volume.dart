@@ -101,6 +101,8 @@ class AvatarVolume {
     eyePlanes = _planes(eyes, host);
   }
 
+  double get maxDepth =>
+      _parts.fold(0.0, (value, part) => math.max(value, 2 * part.halfDepth));
   late final Rect bounds;
   late final List<EyePlane> eyePlanes;
   final _parts = <_VolumePart>[];

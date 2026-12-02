@@ -12,7 +12,8 @@ import 'volume.dart';
 ///
 /// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
 /// animation. [time] is in seconds and controls the mark layout. The caller
-/// owns the resulting image and should dispose it after use.
+/// owns the resulting image and should dispose it after use. Pass a [viewBox]
+/// from [avatarExtent] to fit the full animation envelope inside the image.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -23,8 +24,15 @@ Future<Image> renderAvatarImage({
   double depth = 6,
   double time = 0,
   bool reducedMotion = false,
+  Rect? viewBox,
 }) async {
   if (size < 1) throw ArgumentError.value(size, 'size', 'Must be positive.');
+  final box = viewBox ?? const Rect.fromLTWH(0, 0, 100, 100);
+  if (box.isEmpty || !box.isFinite)
+    throw ArgumentError.value(
+        viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
+  final scale = size / box.longestSide;
+  final logicalSize = 100 * scale;
   if (!depth.isFinite || depth < 0 || depth > 14) {
     throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
   }
@@ -46,7 +54,7 @@ Future<Image> renderAvatarImage({
   try {
     if (material != AvatarMaterial.flat && depth > 0) {
       final fluffy = material == AvatarMaterial.fluffy;
-      final highQuality = size >= 140;
+      final highQuality = logicalSize >= 140;
       Future<SurfaceRenderer?> prepare(AvatarVolume volume) async {
         try {
           return await SurfaceRenderer.load(volume,
@@ -71,7 +79,9 @@ Future<Image> renderAvatarImage({
       }
     }
     final recorder = PictureRecorder();
-    final canvas = Canvas(recorder);
+    final canvas = Canvas(recorder)
+      ..translate(
+          size / 2 - box.center.dx * scale, size / 2 - box.center.dy * scale);
     final picture = _paintFrame(
         canvas,
         recorder,
@@ -85,7 +95,7 @@ Future<Image> renderAvatarImage({
           surface: surface,
           markSurfaces: markSurfaces,
         ),
-        size);
+        logicalSize);
     try {
       return await picture.toImage(size, size);
     } finally {
@@ -100,10 +110,10 @@ Future<Image> renderAvatarImage({
   }
 }
 
-Picture _paintFrame(
-    Canvas canvas, PictureRecorder recorder, AvatarPainter painter, int size) {
+Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
+    AvatarPainter painter, double size) {
   try {
-    painter.paint(canvas, Size.square(size.toDouble()));
+    painter.paint(canvas, Size.square(size));
   } catch (_) {
     recorder.endRecording().dispose();
     rethrow;

@@ -23,4 +23,4 @@ export 'src/motion.dart'
         AvatarView,
         computeAvatarPose;
 export 'src/render_image.dart' show renderAvatarImage;
-export 'src/painter.dart' show renderAvatarSvg;
+export 'src/painter.dart' show renderAvatarSvg, avatarExtent;

@@ -4,7 +4,8 @@ part of 'painter.dart';
 ///
 /// Pass a [pose] from [computeAvatarPose] to freeze a particular moment.
 /// [time] is in seconds and controls animated marks. A null [label] uses the
-/// avatar's name. Pass an empty label for decorative output.
+/// avatar's name. Pass an empty label for decorative output. Use [avatarExtent]
+/// as [viewBox] to include the full built-in animation envelope.
 String renderAvatarSvg({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -15,10 +16,15 @@ String renderAvatarSvg({
   bool reducedMotion = false,
   String? label,
   double? size,
+  Rect? viewBox,
 }) {
   if (!depth.isFinite || depth < 0 || depth > 14) {
     throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
   }
+  final box = viewBox ?? const Rect.fromLTWH(0, 0, 100, 100);
+  if (box.isEmpty || !box.isFinite)
+    throw ArgumentError.value(
+        viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final clock = time.isFinite ? time : 0.0;
   final sink = _SvgCanvas();
   final frame = ValueNotifier(AvatarFrame(
@@ -37,7 +43,7 @@ String renderAvatarSvg({
       depth: depth,
       material: AvatarMaterial.flat,
     ).paint(sink, const Size.square(100));
-    return sink.finish(label ?? definition.name, size);
+    return sink.finish(label ?? definition.name, size, box);
   } finally {
     frame.dispose();
   }
@@ -147,7 +153,7 @@ class _SvgCanvas implements Canvas {
         '<use href="#$id" fill="$fill"$alpha transform="matrix($matrix)"/>');
   }
 
-  String finish(String label, double? size) {
+  String finish(String label, double? size, Rect box) {
     final semantics = label.isEmpty
         ? 'aria-hidden="true"'
         : 'role="img" aria-label="${const HtmlEscape(HtmlEscapeMode.attribute).convert(label)}"';
@@ -159,7 +165,9 @@ class _SvgCanvas implements Canvas {
         : '';
     final content = '<defs>$_defs</defs>$_draws';
     final prefix = 'oba-${avatarSeed(content).toRadixString(36)}-';
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"$dims $semantics overflow="visible">'
+    final viewBox =
+        [box.left, box.top, box.width, box.height].map(_svgNumber).join(' ');
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$viewBox"$dims $semantics overflow="visible">'
         '$title${content.replaceAll('@@', prefix)}</svg>';
   }
 

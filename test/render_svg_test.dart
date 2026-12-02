@@ -52,4 +52,12 @@ void main() {
     expect(thinking, isNot(contains('fill="#151515"')));
     expect(RegExp('<use ').allMatches(thinking), hasLength(3));
   });
+
+  test('SVG exposes the requested viewBox for a padded export', () {
+    final svg = renderAvatarSvg(
+      definition: definition,
+      viewBox: const Rect.fromLTWH(-20, -30, 160, 140),
+    );
+    expect(svg, contains('viewBox="-20 -30 160 140"'));
+  });
 }

@@ -18,6 +18,15 @@ part 'render_svg.dart';
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }
 
+/// A square in viewBox units that contains the built-in poses and ribbons
+/// across rotations. Add room for custom marks drawn outside this box.
+Rect avatarExtent(AvatarDefinition definition, {double depth = 6}) {
+  if (!depth.isFinite || depth < 0 || depth > 14) {
+    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
+  }
+  return AvatarGeometry(definition).extent(depth);
+}
+
 typedef _GeometryKey = (
   String id,
   String path,
@@ -73,8 +82,25 @@ class AvatarGeometry {
   Color? _ribbonColor;
   List<List<Color>>? _ribbonPalette;
 
+  RibbonRim _rims(Rect bounds) => _rim ??= RibbonRim(path, bounds, seed);
+
+  Rect extent(double depth) {
+    final model = volume(depth);
+    final bounds = model.bounds;
+    final z = model.maxDepth + 3;
+    final radius = math.sqrt(bounds.width * bounds.width +
+            bounds.height * bounds.height +
+            z * z) /
+        2;
+    final below = bounds.bottom - bounds.center.dy;
+    final body = radius + 4 + .2 * (radius + below);
+    final ribbons = _rims(bounds).maxReach + 4 + .2 * below + 1.2;
+    return Rect.fromCircle(
+        center: bounds.center, radius: math.max(body, ribbons));
+  }
+
   List<RibbonPiece> ribbons(AvatarPose pose, Rect bounds) =>
-      (_rim ??= RibbonRim(path, bounds, seed)).pieces(pose);
+      _rims(bounds).pieces(pose);
 
   List<List<Color>> colorsForRibbons(Color color) {
     if (_ribbonColor != color) {

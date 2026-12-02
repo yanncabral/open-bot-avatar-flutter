@@ -17,7 +17,7 @@ double _mix(double a, double b, double t) => a + (b - a) * t;
 
 class RibbonRim {
   RibbonRim(Path silhouette, this.bounds, this.seed) {
-    final contours = [
+    _contours = [
       for (final metric in silhouette.computeMetrics())
         [
           for (var i = 0, count = (metric.length * 2).ceil().clamp(3, 1600);
@@ -30,9 +30,28 @@ class RibbonRim {
       for (var i = 0; i < 3; i++)
         .157 + i * math.pi / 3 + (noise(seed, 450 + i) - .5) * .24,
     ];
-    work =
-        _radius(contours, rolls.take(1), const [2.4, 4.5, 6.6], const [.98, 1]);
-    cage = _radius(contours, rolls, const [-1.7, 0, 1.7], const [.99, 1.055]);
+    work = _radius(_contours, rolls.take(1), _workLean, _workScale) + 2;
+    cage = _radius(_contours, rolls, _cageLean, _cageScale) + 2;
+  }
+
+  static const _workLean = [2.4, 4.5, 6.6], _workScale = [.98, 1.0];
+  static const _cageLean = [-1.7, 0.0, 1.7], _cageScale = [.99, 1.055];
+  late final List<List<Offset>> _contours;
+
+  /// The largest ring plus its lane spacing and brush width over poses.
+  late final double maxReach = _maxReach();
+
+  double _maxReach() {
+    final angles = [for (var i = 0; i < 180; i++) i * math.pi / 180];
+    final rim = math.max(
+          _radius(_contours, angles, _workLean, _workScale),
+          _radius(_contours, angles, _cageLean, _cageScale),
+        ) *
+        1.02;
+    const unit = 80 / 228.541;
+    const lanesAndWidening = (38 + 2.5 * 4) * unit;
+    const brush = 10.5 * 1.7 * 1.98 * unit / 2;
+    return rim + 2 + lanesAndWidening + brush;
   }
 
   final Rect bounds;
@@ -44,6 +63,7 @@ class RibbonRim {
       List<double> lean, List<double> scales) {
     final base = Offset(bounds.center.dx, bounds.bottom);
     final center = bounds.center;
+    final directions = angles.map(Offset.fromDirection).toList();
     var maxReach = 0.0;
     for (final degrees in lean) {
       final turn = degrees * math.pi / 180;
@@ -65,8 +85,7 @@ class RibbonRim {
           for (final point in contour) {
             final b = adjust(point);
             final delta = b - a;
-            for (final angle in angles) {
-              final u = Offset.fromDirection(angle);
+            for (final u in directions) {
               final den = _cross(u, delta);
               if (den.abs() < 1e-12) continue;
               final s = _cross(a, u) / den;
@@ -79,7 +98,7 @@ class RibbonRim {
         }
       }
     }
-    return maxReach + 2;
+    return maxReach;
   }
 
   static double _cross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;

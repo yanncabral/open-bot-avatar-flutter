@@ -47,4 +47,44 @@ void main() {
     expect(alpha(32, 25), inInclusiveRange(30, 245));
     expect(alpha(32, 46), inInclusiveRange(30, 245));
   });
+
+  test('extent matches the reference size and leaves room for a deep side view',
+      () async {
+    final barbell = getAvatarExample('barbell')!;
+    final box = avatarExtent(barbell, depth: 14);
+    // Reference upstream e10afe4, depth 14.
+    expect(box.width, closeTo(249.0768, .15));
+    expect(box.center.dx, closeTo(50, .1));
+    expect(box.center.dy, closeTo(50, .1));
+    final mug = avatarExtent(getAvatarExample('mug')!);
+    expect(mug.width, closeTo(172.01669, .25));
+    final pose = computeAvatarPose(
+      avatarId: barbell.id,
+      reducedMotion: true,
+      view: (yaw: 1.87, pitch: -.2),
+    );
+    Future<int> borderOpacity(Rect? viewBox) async {
+      final image = await renderAvatarImage(
+        definition: barbell,
+        pose: pose,
+        depth: 14,
+        size: 96,
+        viewBox: viewBox,
+      );
+      try {
+        final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+        var alpha = 0;
+        for (var row = 0; row < 96; row++) {
+          alpha += data.getUint8((row * 96) * 4 + 3);
+          alpha += data.getUint8((row * 96 + 95) * 4 + 3);
+        }
+        return alpha;
+      } finally {
+        image.dispose();
+      }
+    }
+
+    expect(await borderOpacity(null), greaterThan(0));
+    expect(await borderOpacity(box), 0);
+  });
 }
