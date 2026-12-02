@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.7
 
 - Match Flutter widget captures at fractional image pixel ratios.
 - Match the reference arc precision for built-in flat mark outlines.
