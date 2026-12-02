@@ -282,9 +282,13 @@ float socketFibers(vec3 p, vec3 normal) {
                           socketFiberTile(p.xz), socketFiberTile(p.xy)));
 }
 
-vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local, vec2 outward,
-          bool fiberOnly, vec3 fiberLightData, float pocketDepth) {
-  vec3 normal = view * roundedNormal(p, n);
+vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local,
+          vec2 outward, vec3 lean, bool fiberOnly, vec3 fiberLightData, float pocketDepth) {
+  vec3 shadingNormal = roundedNormal(p, n);
+  // Free fibers catch light along the sweep of the coat, like the ribbons
+  // in the mesh renderer.
+  if (fiberOnly) shadingNormal = normalize(shadingNormal + .19 * lean);
+  vec3 normal = view * shadingNormal;
   float diffuse = dot(normal, normalize(vec3(-.52, -.83, .62)));
   float wrap = clamp((diffuse + .65) / 1.65, 0., 1.);
   float facingLight = clamp(.66 + .34 * diffuse, 0., 1.);
@@ -481,7 +485,7 @@ vec4 traceCoat(vec2 xy) {
     float pocketDepth = dot(unseated - p, n) / max(.01, seat);
     // Root variation lights individual fibers; the brush height comes
     // from the mipmapped root volume for both fibers and shells.
-    vec3 shade = coat(foot,n,view,layer,height, socket, local, outward,
+    vec3 shade = coat(foot, n, view, layer, height, socket, local, outward, lean,
                       fiberOnly, fibers.yzw / max(.001, fibers.x), pocketDepth);
     samples[pass] = vec4(shade * alpha, alpha);
     depths[pass] = t;
