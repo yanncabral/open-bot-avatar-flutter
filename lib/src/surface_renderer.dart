@@ -222,6 +222,7 @@ class SurfaceRenderer {
       _drawRaster(canvas, sprite, bounds, color.a);
       return;
     }
+    final pixels = (bounds.width / pixelSize).ceil().clamp(32, 1024);
     final field = _field;
     final boxes = ink.a == 0
         ? const <Rect>[]
@@ -258,7 +259,9 @@ class SurfaceRenderer {
       radius,
       halfDepth,
       bottom,
-      pixelSize,
+      // The glass edge filter uses the spacing of the allocated bitmap.
+      // Its dimensions are rounded and clamped on the CPU.
+      _fibers == null ? bounds.width / pixels : pixelSize,
       capsuleRadius > 0 ? 1 : 0,
       capsuleRadius,
       capsuleStem,
@@ -298,7 +301,7 @@ class SurfaceRenderer {
 
     final Image image;
     if (capsuleKey != null) {
-      image = _rasterize(shader, values, bounds, pixelSize);
+      image = _rasterize(shader, values, bounds, pixels);
       if (_capsuleImages.length == 8) {
         _capsuleImages.remove(_capsuleImages.keys.first)!.dispose();
       }
@@ -308,7 +311,7 @@ class SurfaceRenderer {
       if (cached != null && listEquals(cached.uniforms, values)) {
         image = cached.image;
       } else {
-        image = _rasterize(shader, values, bounds, pixelSize);
+        image = _rasterize(shader, values, bounds, pixels);
         cached?.image.dispose();
         _bodyRaster = (image: image, uniforms: values);
       }
@@ -329,8 +332,8 @@ class SurfaceRenderer {
           ..color = Color.from(alpha: alpha, red: 1, green: 1, blue: 1));
   }
 
-  Image _rasterize(FragmentShader shader, List<double> values, Rect bounds,
-      double pixelSize) {
+  Image _rasterize(
+      FragmentShader shader, List<double> values, Rect bounds, int pixels) {
     for (var i = 0; i < values.length; i++) {
       shader.setFloat(i, values[i]);
     }
@@ -340,7 +343,6 @@ class SurfaceRenderer {
       shader.setImageSampler(1, fibers);
       shader.setImageSampler(2, _dye!.image);
     }
-    final pixels = (bounds.width / pixelSize).ceil().clamp(32, 1024);
     final recorder = PictureRecorder();
     final raster = Canvas(recorder)
       ..scale(pixels / bounds.width)

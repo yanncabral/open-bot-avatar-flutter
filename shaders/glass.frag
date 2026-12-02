@@ -85,7 +85,7 @@ vec3 sampleInternalStudio(vec3 posS, vec3 dirS, vec3 jewelTint, float isTIR) {
 }
 
 // Trace one ray through the exact 3D Volume SDF (front hit -> up to 3 internal bounces + Beer-Lambert!)
-vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma, float rasterPixel) {
+vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
   mat3 view = mat3(viewX, viewY, viewZ);
   vec3 rdS = vec3(0.0, 0.0, -1.0);
   vec3 roS = vec3(screenXY, radius * 1.25);
@@ -161,7 +161,7 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma, flo
         vec3 beadRefl = reflect(rdS, beadN);
         float beadSpec = softbox(beadRefl, vec3(-0.52, -0.68, 0.52), vec2(0.22, 0.28), 0.10, -0.35);
         eyeColor = ink * 0.12 + vec3(1.0) * (beadSpec * 1.45);
-        float aa = max(0.10, rasterPixel * 1.2);
+        float aa = max(0.10, pixelSize * 1.2);
         eyeMask = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, dEye);
       }
     }
@@ -312,21 +312,19 @@ void main() {
   vec3 transColor = mix(vec3(0.97), jewelTint, clamp(sat * 0.88, 0.0, 1.0));
   vec3 absorbSigma = -log(max(transColor, vec3(0.12))) * 0.62 + vec3(0.08);
 
-  float rasterSize = clamp(ceil(2.0 * radius / pixelSize), 32.0, 1024.0);
-  float rasterPixel = 2.0 * radius / rasterSize;
   vec3 probe = pivot + invView * vec3(screenXY, 0.0);
   float edgeDist = abs(mapSDF(probe));
   vec4 rgba = vec4(0.0);
-  if (rasterPixel < .85 && edgeDist < max(2.2, rasterPixel * 3.0)) {
+  if (pixelSize < .85 && edgeDist < max(2.2, pixelSize * 3.0)) {
     for (int j = 0; j < 4; j++) {
       vec2 offset = j == 0 ? vec2(.375, .125) :
                     j == 1 ? vec2(-.125, .375) :
                     j == 2 ? vec2(-.375, -.125) : vec2(.125, -.375);
-      rgba += .25 * traceRay(screenXY + offset * rasterPixel, invView,
-                            jewelTint, absorbSigma, rasterPixel);
+      rgba += .25 * traceRay(screenXY + offset * pixelSize, invView,
+                            jewelTint, absorbSigma);
     }
   } else {
-    rgba = traceRay(screenXY, invView, jewelTint, absorbSigma, rasterPixel);
+    rgba = traceRay(screenXY, invView, jewelTint, absorbSigma);
   }
   result = rgba;
 }
