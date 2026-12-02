@@ -120,21 +120,29 @@ class SurfaceRenderer {
   }
 
   void capsule(Canvas canvas, Rect bounds, Color color, double pixelSize) {
-    final r = bounds.width / 2;
-    final h = math.max(0.0, bounds.height / 2 - r);
+    // Use the same model-space capsule for marks at every display size.
+    const r = 12.0;
+    final aspect = (1000 * bounds.height / bounds.width).round() / 1000;
+    final halfHeight = r * aspect;
+    final h = math.max(0.0, halfHeight - r);
+    final unit = bounds.width / (2 * r);
+    final density = math
+        .pow(2, (math.log(1.12 * unit / pixelSize) / math.ln2).ceil())
+        .clamp(.5, 8.0);
     final radius =
-        (math.sqrt(2 * r * r + (r + h) * (r + h)) + 4).ceilToDouble();
+        (math.sqrt(2 * r * r + halfHeight * halfHeight) + 4).ceilToDouble();
     canvas.save();
     canvas.translate(bounds.center.dx, bounds.center.dy);
+    canvas.scale(unit);
     try {
       _paint(canvas, _capsule,
           center: Offset.zero,
           radius: radius,
-          bottom: bounds.height / 2,
+          bottom: halfHeight,
           halfDepth: r,
           capsuleRadius: r,
           capsuleStem: h,
-          pixelSize: pixelSize,
+          pixelSize: 1 / density,
           view: const [1, 0, 0, 0, 1, 0, 0, 0, 1],
           color: color,
           ink: const Color(0),
