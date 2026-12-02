@@ -14,6 +14,7 @@ typedef VolumeSlice = ({
   double inset,
   Path outline
 });
+typedef _ThinBox = ({int left, int top, int right, int bottom, double peak});
 typedef EyePlane = ({Offset center, double height, Offset slope});
 
 /// The implied volume is symmetric in depth. Its front is a height field
@@ -414,22 +415,8 @@ class _VolumePart {
           (distances != null ? filletDepth : halfDepth) *
               math.sin(i * math.pi / (2 * steps)));
     }
-    if (distances != null) {
-      // Closely spaced slices keep thin appendages continuous when tilted.
-      final fine = <double>[];
-      for (var i = 1; i < levels.length; i++) {
-        final lo = levels[i - 1];
-        final hi = levels[i];
-        final pieces = ((hi - lo) / .6).ceil();
-        for (var j = 1; j < pieces; j++) {
-          fine.add(lo + (hi - lo) * j / pieces);
-        }
-      }
-      levels.addAll(fine);
-    }
-
-    for (final level in levels.skip(1)) {
-      if (level < .02) continue;
+    Iterable<VolumeSlice> cut(double level, [_ThinBox? box]) sync* {
+      if (level < .02) return;
       final inset = level <= wall
           ? 0.0
           : filletWidth *
@@ -438,13 +425,126 @@ class _VolumePart {
                       0, 1 - math.pow((level - wall) / filletDepth, 2))));
       final path = distances == null
           ? _contour(heights, level)
-          : inset <= .0001
+          : box == null && inset <= .0001
               ? outline
-              : _contour(distances, inset);
-      final edgeGap = distances == null ? _sliceInset(path) : inset;
-      yield (axis: axis, at: -level, inset: edgeGap, outline: path);
-      yield (axis: axis, at: level, inset: edgeGap, outline: path);
+              : _contour(distances, inset, box);
+      if (path.getBounds().isEmpty) return;
+      final gap = distances == null || box != null ? _sliceInset(path) : inset;
+      yield (axis: axis, at: -level, inset: gap, outline: path);
+      yield (axis: axis, at: level, inset: gap, outline: path);
     }
+
+    final used = [0.0];
+    for (final level in levels.skip(1)) {
+      final slices = cut(level).toList();
+      if (slices.isEmpty) continue;
+      used.add(level);
+      yield* slices;
+    }
+    if (distances == null) return;
+    for (final box in _thinBoxes(distances)) {
+      for (var i = 1; i < used.length && used[i - 1] < box.peak; i++) {
+        final lo = used[i - 1];
+        final gap = used[i] - lo;
+        final pieces = (gap / .6 - 1e-9).ceil();
+        for (var j = 1; j < pieces; j++) {
+          final level = lo + gap * j / pieces;
+          if (level >= box.peak) break;
+          yield* cut(level, box);
+        }
+      }
+    }
+  }
+
+  /// Find appendages with no inscribed circle of radius 4 within 5 units.
+  /// Refine their depth alone so broad faces keep their normal slice spacing.
+  List<_ThinBox> _thinBoxes(Float64List distances) {
+    final reach = (5 / step).ceil();
+    final padding = (2 / step).ceil();
+    final wide = Uint8List(distances.length);
+    final near = Uint8List(distances.length);
+    final prefix = Int32List(math.max(columns, rows) + 1);
+    for (var y = 0; y < rows; y++) {
+      final at = y * columns;
+      for (var x = 0; x < columns; x++) {
+        prefix[x + 1] = prefix[x] + (distances[at + x] >= 4 ? 1 : 0);
+      }
+      for (var x = 0; x < columns; x++) {
+        wide[at + x] = prefix[math.min(columns, x + reach + 1)] >
+                prefix[math.max(0, x - reach)]
+            ? 1
+            : 0;
+      }
+    }
+    for (var x = 0; x < columns; x++) {
+      for (var y = 0; y < rows; y++) {
+        prefix[y + 1] = prefix[y] + wide[y * columns + x];
+      }
+      for (var y = 0; y < rows; y++) {
+        near[y * columns + x] = prefix[math.min(rows, y + reach + 1)] >
+                prefix[math.max(0, y - reach)]
+            ? 1
+            : 0;
+      }
+    }
+    bool thin(int i) => near[i] == 0 && distances[i] > 0;
+    final boxes = <_ThinBox>[];
+    final seen = Uint8List(distances.length);
+    for (var start = 0; start < distances.length; start++) {
+      if (seen[start] != 0 || !thin(start)) continue;
+      final pending = [start];
+      seen[start] = 1;
+      var count = 0, left = columns, right = 0, top = rows, bottom = 0;
+      var peak = 0.0;
+      void enqueue(int at) {
+        if (seen[at] != 0 || !thin(at)) return;
+        seen[at] = 1;
+        pending.add(at);
+      }
+
+      while (pending.isNotEmpty) {
+        final at = pending.removeLast();
+        final x = at % columns, y = at ~/ columns;
+        count++;
+        left = math.min(left, x);
+        right = math.max(right, x);
+        top = math.min(top, y);
+        bottom = math.max(bottom, y);
+        peak = math.max(peak, heights[at]);
+        if (x > 0) enqueue(at - 1);
+        if (x < columns - 1) enqueue(at + 1);
+        if (y > 0) enqueue(at - columns);
+        if (y < rows - 1) enqueue(at + columns);
+      }
+      if (count * step * step >= 2) {
+        boxes.add((
+          left: math.max(0, left - padding),
+          right: math.min(columns - 1, right + padding),
+          top: math.max(0, top - padding),
+          bottom: math.min(rows - 1, bottom + padding),
+          peak: peak
+        ));
+      }
+    }
+    for (var i = 0; i < boxes.length; i++) {
+      for (var j = i + 1; j < boxes.length; j++) {
+        final a = boxes[i], b = boxes[j];
+        if (a.left > b.right ||
+            a.right < b.left ||
+            a.top > b.bottom ||
+            a.bottom < b.top) continue;
+        boxes[i] = (
+          left: math.min(a.left, b.left),
+          right: math.max(a.right, b.right),
+          top: math.min(a.top, b.top),
+          bottom: math.max(a.bottom, b.bottom),
+          peak: math.max(a.peak, b.peak)
+        );
+        boxes.removeAt(j);
+        j = i;
+      }
+    }
+    return boxes;
   }
 
   double _sliceInset(Path slice) {
@@ -498,7 +598,7 @@ class _VolumePart {
 
   /// Trace a level set on the sampled grid. An edge keeps the same integer ID
   /// in both neighboring cells so paths join without floating-point lookups.
-  Path _contour(Float64List values, double level) {
+  Path _contour(Float64List values, double level, [_ThinBox? box]) {
     final neighbors = <int, List<int>>{};
     final points = <int, Offset>{};
     void connect(int a, int b) {
@@ -506,13 +606,26 @@ class _VolumePart {
       (neighbors[b] ??= []).add(a);
     }
 
-    for (var row = 0; row < rows - 1; row++) {
-      for (var col = 0; col < columns - 1; col++) {
+    final left = box == null ? 0 : math.max(0, box.left - 1);
+    final right =
+        box == null ? columns - 1 : math.min(columns - 1, box.right + 1);
+    final top = box == null ? 0 : math.max(0, box.top - 1);
+    final bottom = box == null ? rows - 1 : math.min(rows - 1, box.bottom + 1);
+    double sample(int x, int y) {
+      final data = values[y * columns + x] - level;
+      if (box == null) return data;
+      final clip = math.min(math.min(x - box.left, box.right - x),
+          math.min(y - box.top, box.bottom - y));
+      return math.min(data, step * clip);
+    }
+
+    for (var row = top; row < bottom; row++) {
+      for (var col = left; col < right; col++) {
         final i = row * columns + col;
-        final a = values[i] - level;
-        final b = values[i + 1] - level;
-        final c = values[i + columns + 1] - level;
-        final d = values[i + columns] - level;
+        final a = sample(col, row);
+        final b = sample(col + 1, row);
+        final c = sample(col + 1, row + 1);
+        final d = sample(col, row + 1);
         final mask = (a >= 0 ? 1 : 0) |
             (b >= 0 ? 2 : 0) |
             (c >= 0 ? 4 : 0) |

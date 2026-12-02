@@ -75,4 +75,17 @@ void main() {
     );
     expect(noDepth.single.at, 0);
   });
+
+  test('thin chat tail receives local depth slices', () {
+    final chat = volume('chat');
+    final refined = chat.depthSlices.where((slice) {
+      final box = slice.outline.getBounds();
+      return slice.at > 0 && box.width < 30 && box.bottom > 80;
+    }).toList();
+    expect(refined, isNotEmpty);
+    expect(
+        refined.every((slice) => slice.outline.getBounds().left < 35), isTrue);
+    expect(chat.depthSlices.first.at, lessThan(-10));
+    expect(chat.depthSlices.last.at, greaterThan(10));
+  });
 }

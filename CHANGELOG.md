@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Refine volume cross-sections locally around thin appendages and their edges.
 - Cull hidden cross-sections and match the reference size-dependent slice selection.
 - Parse JSON v1 SVG paths directly in Dart, including implicit closes and strict arc flags, with no external runtime dependencies.
 - Make the gallery and controller example runnable as a Flutter web app.
