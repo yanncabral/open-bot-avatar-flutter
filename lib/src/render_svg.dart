@@ -291,10 +291,16 @@ typedef AvatarAffineTransform = ({
 /// Records the affine transforms and filled geometry emitted by the flat
 /// painter. The other Canvas operations are outside this vector export path.
 class _SvgCanvas implements Canvas {
-  _SvgCanvas([this.commands, this.sliceSize]);
+  _SvgCanvas([this.commands, this.sliceSize]) : _themeFills = false;
+
+  _SvgCanvas.sceneOverlay()
+      : commands = null,
+        sliceSize = null,
+        _themeFills = true;
 
   final List<AvatarDrawCommand>? commands;
   final double? sliceSize;
+  final bool _themeFills;
   static const _identity = (a: 1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0);
   final _defs = StringBuffer();
   final _draws = StringBuffer();
@@ -370,8 +376,7 @@ class _SvgCanvas implements Canvas {
                 : null));
       }
     } else {
-      _drawPath(path, _svgColor(paint.color), paint.color.a,
-          pathData: pathData);
+      _drawSolidPath(path, paint.color, pathData: pathData);
     }
   }
 
@@ -423,13 +428,19 @@ class _SvgCanvas implements Canvas {
     if (commands != null) {
       drawPath(path, paint);
     } else {
-      _drawPath(path, _svgColor(paint.color), paint.color.a, source: source);
+      _drawSolidPath(path, paint.color, source: source);
     }
   }
 
   void drawSlicePath(Path path, Paint paint, List<List<Offset>> contours) {
     drawPath(path, paint, pathData: () => svgSliceContours(contours));
   }
+
+  void _drawSolidPath(Path path, Color color,
+          {String? source, String? Function()? pathData}) =>
+      _drawPath(path, _themeFills ? 'currentColor' : _svgColor(color),
+          _themeFills ? 1 : color.a,
+          source: source, pathData: pathData);
 
   void _drawPath(Path path, String fill, double opacity,
       {String? source, String? Function()? pathData}) {

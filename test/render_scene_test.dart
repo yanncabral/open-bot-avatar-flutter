@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 
@@ -71,6 +73,14 @@ void main() {
     expect(thinking.body, 0);
     expect('<use '.allMatches(thinking.front), hasLength(3));
     expect(thinking.back, isEmpty);
+    expect('fill="currentColor"'.allMatches(thinking.front), hasLength(3));
+    final themed = buildAvatarSceneFrame(
+      definition: definition,
+      state: AvatarState.thinking,
+      color: const Color(0x80123456),
+      reducedMotion: true,
+    );
+    expect(themed.front, thinking.front);
   });
 
   test('scene CSS uses reference rounding for depth and transforms', () {

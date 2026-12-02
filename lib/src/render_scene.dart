@@ -139,6 +139,7 @@ typedef AvatarSceneEye = ({
 
 /// Samples the CSS scene at a given time. Apply [AvatarSceneFrame] fields to
 /// the corresponding data attributes from [renderAvatarScene].
+/// [color] supplies the ribbon palette. State marks inherit CSS currentColor.
 AvatarSceneFrame buildAvatarSceneFrame({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -212,7 +213,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
 
   final current = AvatarFrame(resolved, clock, reducedMotion);
   final notifier = ValueNotifier(current);
-  final back = _SvgCanvas(), front = _SvgCanvas();
+  final back = _SvgCanvas.sceneOverlay(), front = _SvgCanvas.sceneOverlay();
   try {
     final painter = AvatarPainter(
       geometry: geometry,

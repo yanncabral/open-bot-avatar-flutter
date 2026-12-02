@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Let CSS scene state marks inherit the host theme color.
 - Skip custom mark parts with empty or non-finite bounds across all renderers.
 - Replace or clear state marks by ID when custom and built-in definitions share it.
 - Apply legacy motion presets through controller updates with explicit state and mood overrides.
