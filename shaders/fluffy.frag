@@ -61,9 +61,13 @@ float roots(vec3 position, float footprint) {
   return mix(base, sampleRootLevel(position, lower + 1.), fract(level));
 }
 
-float brushedHeight(vec3 root, vec3 lean) {
+float brushedHeight(vec3 root, vec3 lean, vec3 screenNormal) {
   vec3 p = root / 15.;
-  float footprint = rasterFootprint();
+  // Project the pixel onto the local tangent plane. Cap the estimate
+  // near a silhouette, where a single tangent plane is unreliable.
+  float steepness = max(abs(screenNormal.x), abs(screenNormal.y))
+    / max(.35, abs(screenNormal.z));
+  float footprint = rasterFootprint() * sqrt(1. + steepness * steepness);
   vec3 stepUV = lean * .019;
   float locks = 4. * roots(p, footprint);
   // At small sizes the two inner taps on either side resolve into one.
@@ -477,7 +481,7 @@ vec4 traceCoat(vec2 xy) {
       float reach = rise / (.30 + .18 * tip);
       root = foot + .7 * reach * lean;
     }
-    float height = brushedHeight(root, lean);
+    float height = brushedHeight(root, lean, view * n);
     // Farther strands occupy less area than the shorter backing fibers.
     if (layer > 0.) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
