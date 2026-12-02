@@ -380,6 +380,17 @@ class _SvgCanvas implements Canvas {
       drawPath(Path()..addRRect(rect), paint,
           pathData: () => roundedRectSvgPath(rect));
 
+  void drawEyePill(Rect rect, Color color) {
+    final m = _matrix;
+    final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    _draws.write('<rect x="${_sceneRounded(rect.left)}" '
+        'y="${_sceneRounded(rect.top)}" width="${_sceneRounded(rect.width)}" '
+        'height="${_sceneRounded(rect.height)}" '
+        'rx="${_sceneRounded(rect.shortestSide / 2)}" '
+        'fill="${_svgColor(color)}" fill-opacity="${_svgNumber(color.a)}" '
+        'transform="matrix($matrix)"/>');
+  }
+
   void drawEyeArc(String data, double width, Color color) {
     final m = _matrix;
     final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');

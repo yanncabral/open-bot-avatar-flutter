@@ -397,6 +397,7 @@ class AvatarPainter extends CustomPainter {
       Path? winding,
       List<List<Offset>>? contours,
       String? eyeSvg,
+      Rect? eyePill,
       Float64List matrix,
       bool eye
     })>[
@@ -407,12 +408,14 @@ class AvatarPainter extends CustomPainter {
           winding: slice.windingOutline,
           contours: slice.contours,
           eyeSvg: null,
+          eyePill: null,
           matrix:
               side ? project.sideMatrix(slice.at) : project.matrix(slice.at),
           eye: false
         ),
     ];
     final happy = pose.arc >= 1;
+    final eyeInputs = geometry.eyeShapeInputs(pose);
     final eyePaths =
         canvas is _SvgCanvas && canvas.commands == null ? <String>[] : null;
     // An invisible eye must not split the body into separately composited
@@ -425,10 +428,17 @@ class AvatarPainter extends CustomPainter {
       if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
         continue;
       final shape = shapes[i];
-      final gaze = geometry.eyeOffset(pose.gaze);
+      final gaze = eyeInputs.gaze;
       final width = 4 * geometry.eyeScale, height = 11 * geometry.eyeScale;
       final plain = pose.arc <= 0 && pose.slit <= 0;
       final halfWidth = width * (plain ? .5 : 1.02);
+      final open = i == 0 ? eyeInputs.left : eyeInputs.right;
+      final pill = plain && eyePaths != null
+          ? Rect.fromCenter(
+              center: plane.center + gaze + Offset(0, (height - open) * .18),
+              width: width,
+              height: open)
+          : null;
       final x = plane.center.dx + gaze.dx;
       final z =
           plane.height + plane.slope.dx * gaze.dx + plane.slope.dy * gaze.dy;
@@ -448,6 +458,7 @@ class AvatarPainter extends CustomPainter {
             : pose.arc >= 1
                 ? _happyArcPath(plane.center + gaze, width, height)
                 : eyePaths[i],
+        eyePill: pill,
         matrix: project.eyeMatrix(plane),
         eye: true
       ));
@@ -506,6 +517,8 @@ class AvatarPainter extends CustomPainter {
       } else if (object.eyeSvg case final data? when canvas is _SvgCanvas) {
         if (pose.arc >= 1) {
           canvas.drawEyeArc(data, 4 * geometry.eyeScale * .6, eyePaint.color);
+        } else if (object.eyePill case final pill?) {
+          canvas.drawEyePill(pill, eyePaint.color);
         } else {
           canvas.drawPath(object.path, eyePaint, pathData: () => data);
         }

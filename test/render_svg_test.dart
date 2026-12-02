@@ -437,9 +437,20 @@ void main() {
     }
   });
 
-  test('SVG keeps curved eye outlines at rest and during morphs', () {
+  test('SVG emits native rounded rectangles for pill eyes', () {
+    final svg = renderAvatarSvg(definition: definition, pose: AvatarPose());
+    expect(
+        svg,
+        contains('<rect x="30.67" y="39.83" width="6.67" '
+            'height="18.34" rx="3.34" fill="#151515"'));
+    expect(RegExp(r'<rect [^>]*fill="#151515"').allMatches(svg), hasLength(2));
+    final blink =
+        renderAvatarSvg(definition: definition, pose: AvatarPose(blink: 1));
+    expect(blink, contains('height="3.67" rx="1.83" fill="#151515"'));
+  });
+
+  test('SVG keeps curved eye outlines during morphs', () {
     for (final (arc, gaze) in [
-      (0.0, Offset.zero),
       (.4, Offset.zero),
       (.4, const Offset(.35, -.27)),
     ]) {
@@ -461,7 +472,7 @@ void main() {
       expect(ink, hasLength(2));
       for (final (index, id) in ink.indexed) {
         final source = paths[id]!;
-        expect(source, contains(arc == 0 ? 'A' : 'Q'));
+        expect(source, contains('Q'));
         if (arc == .4 && gaze == Offset.zero && index == 0) {
           // Coordinates from the original Mug's eyePath at this blend.
           expect(source, startsWith('M33.47 41.61Q34 41.52 34.53 41.61'));
