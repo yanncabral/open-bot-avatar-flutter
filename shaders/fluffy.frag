@@ -50,8 +50,8 @@ float rasterFootprint() {
   return 2. * radius / clamp(ceil(2. * radius / pixelSize), 32., 1024.);
 }
 
-float roots(vec3 position) {
-  float level = clamp(log2(max(1., 64. * rasterFootprint() / 15.)), 0., 6.);
+float roots(vec3 position, float footprint) {
+  float level = clamp(log2(max(1., 64. * footprint / 15.)), 0., 6.);
   // Blend the coarse levels so a small avatar can resize without jumping
   // between markedly different, low-resolution root patterns.
   if (level <= 2.) return sampleRootLevel(position, floor(level + .5));
@@ -63,19 +63,22 @@ float roots(vec3 position) {
 
 float brushedHeight(vec3 root, vec3 lean) {
   vec3 p = root / 15.;
+  float footprint = rasterFootprint();
   vec3 stepUV = lean * .019;
-  float locks = 4. * roots(p);
+  float locks = 4. * roots(p, footprint);
   // At small sizes the two inner taps on either side resolve into one.
   if (pixelSize >= 1. / 1.28) {
-    locks += 5. * (roots(p + 1.4 * stepUV) + roots(p - 1.4 * stepUV));
-    locks += roots(p + 3. * stepUV) + roots(p - 3. * stepUV);
+    locks += 5. * (roots(p + 1.4 * stepUV, footprint) + roots(p - 1.4 * stepUV, footprint));
+    locks += roots(p + 3. * stepUV, footprint) + roots(p - 3. * stepUV, footprint);
   } else {
     for (int i = 1; i <= 3; i++) {
       vec3 delta = float(i) * stepUV;
-      locks += (4. - float(i)) * (roots(p + delta) + roots(p - delta));
+      locks += (4. - float(i)) * (roots(p + delta, footprint) + roots(p - delta, footprint));
     }
   }
-  return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (roots(.42 * p) - .5), 0., 1.);
+  // Scaling the texture coordinates also scales their pixel footprint.
+  float tuft = roots(.42 * p, .42 * footprint);
+  return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (tuft - .5), 0., 1.);
 }
 
 // Interpolate between the four sections of the reference ribbon.
