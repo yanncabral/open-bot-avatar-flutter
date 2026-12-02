@@ -340,6 +340,43 @@ class AvatarStateContext {
       reducedMotion ? 0 : math.sin(tau * t / period + phase);
   AvatarPose get base => AvatarPose(arc: mood == AvatarMood.happy ? 1 : 0);
 
+  /// Builds a pose by overriding only the supplied fields of [base].
+  AvatarPose pose({
+    double? yaw,
+    double? pitch,
+    double? roll,
+    double? lift,
+    double? sx,
+    double? sy,
+    Offset? gaze,
+    double? blink,
+    double? squintLeft,
+    double? squintRight,
+    double? arc,
+    double? slit,
+    double? ribbons,
+    double? cage,
+    double? sweep,
+  }) {
+    final result = base;
+    return result
+      ..yaw = yaw ?? result.yaw
+      ..pitch = pitch ?? result.pitch
+      ..roll = roll ?? result.roll
+      ..lift = lift ?? result.lift
+      ..sx = sx ?? result.sx
+      ..sy = sy ?? result.sy
+      ..gaze = gaze ?? result.gaze
+      ..blink = blink ?? result.blink
+      ..squintLeft = squintLeft ?? result.squintLeft
+      ..squintRight = squintRight ?? result.squintRight
+      ..arc = arc ?? result.arc
+      ..slit = slit ?? result.slit
+      ..ribbons = ribbons ?? result.ribbons
+      ..cage = cage ?? result.cage
+      ..sweep = sweep ?? result.sweep;
+  }
+
   AvatarPose rest([double pace = 1]) {
     final breath = wave(3.4 * pace, -math.pi / 2);
     return base

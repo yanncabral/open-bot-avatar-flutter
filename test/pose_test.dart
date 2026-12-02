@@ -25,6 +25,22 @@ List<double> values(AvatarPose p) => [
     ];
 
 void main() {
+  test('partial custom poses preserve base values for the current mood', () {
+    final state = AvatarStateDefinition(
+      id: 'turn',
+      builder: (context) => context.pose(yaw: .25),
+    );
+    final pose = computeAvatarPose(
+      avatarId: 'mug',
+      state: state,
+      mood: AvatarMood.happy,
+      reducedMotion: true,
+    );
+    expect(pose.yaw, .25);
+    expect(pose.pitch, AvatarPose().pitch);
+    expect(pose.arc, 1);
+  });
+
   test('pose parity across state, mood, clock, gaze and accessibility', () {
     final entries =
         (jsonDecode(_reference) as List<Object?>).cast<Map<String, Object?>>();
