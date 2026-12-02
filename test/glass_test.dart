@@ -9,6 +9,36 @@ import 'package:open_bot_avatar/src/volume.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('glass capsules reuse a sprite across renderers and mark sizes',
+      () async {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
+    final first = await SurfaceRenderer.load(volume, highQuality: false);
+    final second = await SurfaceRenderer.load(volume, highQuality: true);
+    addTearDown(first.dispose);
+    addTearDown(second.dispose);
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    const color = Color(0xff8cd9e7);
+    const short = Rect.fromLTWH(0, 0, 10, 18);
+    const tall = Rect.fromLTWH(20, 0, 10, 26);
+    var allocations = 0;
+    final previous = Image.onCreate;
+    Image.onCreate = (image) {
+      allocations++;
+      previous?.call(image);
+    };
+    try {
+      first.capsule(canvas, short, color, 1);
+      first.capsule(canvas, tall, color, 1);
+      second.capsule(canvas, short, color.withValues(alpha: .5), 1);
+      expect(allocations, 2);
+    } finally {
+      Image.onCreate = previous;
+      recorder.endRecording().dispose();
+    }
+  });
+
   test('glass atlas keeps the reflected ghost plane and a hollow handle', () {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);

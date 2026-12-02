@@ -11,6 +11,7 @@ import 'dye_ramp.dart';
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
 typedef _SurfaceRaster = ({Image image, List<double> uniforms});
 typedef _AtlasData = ({Image image, SurfaceField field});
+typedef _CapsuleKey = (bool fluffy, double aspect, double density, Color color);
 
 class _SurfaceAtlas {
   _SurfaceAtlas(this.key);
@@ -61,7 +62,9 @@ class SurfaceRenderer {
   final SurfaceField _field;
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
-  _SurfaceRaster? _bodyRaster, _capsuleRaster;
+  _SurfaceRaster? _bodyRaster;
+  // Capsules have an analytic field, independent of their avatar's atlas.
+  static final _capsuleImages = <_CapsuleKey, Image>{};
   DyeRamp? _dye;
   Color? _dyeColor;
 
@@ -170,6 +173,7 @@ class SurfaceRenderer {
     final density = markDensity(pixelSize / unit);
     final radius =
         (math.sqrt(2 * r * r + halfHeight * halfHeight) + 4).ceilToDouble();
+    final key = (_fibers != null, aspect, density, color.withValues(alpha: 1));
     canvas.save();
     canvas.translate(bounds.center.dx, bounds.center.dy);
     canvas.scale(unit);
@@ -186,7 +190,8 @@ class SurfaceRenderer {
           color: color,
           ink: const Color(0),
           eyes: const [],
-          eyeScale: 1);
+          eyeScale: 1,
+          capsuleKey: key);
     } finally {
       canvas.restore();
     }
@@ -207,7 +212,16 @@ class SurfaceRenderer {
     required Color ink,
     required List<Path> eyes,
     required double eyeScale,
+    _CapsuleKey? capsuleKey,
   }) {
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final sprite =
+        capsuleKey == null ? null : _capsuleImages.remove(capsuleKey);
+    if (sprite != null) {
+      _capsuleImages[capsuleKey!] = sprite;
+      _drawRaster(canvas, sprite, bounds, color.a);
+      return;
+    }
     final field = _field;
     final boxes = ink.a == 0
         ? const <Rect>[]
@@ -282,20 +296,28 @@ class SurfaceRenderer {
       if (_dye case final dye?) dye.yellow,
     ];
 
-    final bounds = Rect.fromCircle(center: center, radius: radius);
-    final capsule = capsuleRadius > 0;
-    var cached = capsule ? _capsuleRaster : _bodyRaster;
-    if (cached == null || !listEquals(cached.uniforms, values)) {
-      final image = _rasterize(shader, values, bounds, pixelSize);
-      cached?.image.dispose();
-      cached = (image: image, uniforms: values);
-      if (capsule) {
-        _capsuleRaster = cached;
+    final Image image;
+    if (capsuleKey != null) {
+      image = _rasterize(shader, values, bounds, pixelSize);
+      if (_capsuleImages.length == 8) {
+        _capsuleImages.remove(_capsuleImages.keys.first)!.dispose();
+      }
+      _capsuleImages[capsuleKey] = image;
+    } else {
+      final cached = _bodyRaster;
+      if (cached != null && listEquals(cached.uniforms, values)) {
+        image = cached.image;
       } else {
-        _bodyRaster = cached;
+        image = _rasterize(shader, values, bounds, pixelSize);
+        cached?.image.dispose();
+        _bodyRaster = (image: image, uniforms: values);
       }
     }
-    final image = cached.image;
+    _drawRaster(canvas, image, bounds, color.a);
+  }
+
+  static void _drawRaster(
+      Canvas canvas, Image image, Rect bounds, double alpha) {
     final source =
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
     canvas.drawImageRect(
@@ -304,7 +326,7 @@ class SurfaceRenderer {
         bounds,
         Paint()
           ..filterQuality = FilterQuality.low
-          ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1));
+          ..color = Color.from(alpha: alpha, red: 1, green: 1, blue: 1));
   }
 
   Image _rasterize(FragmentShader shader, List<double> values, Rect bounds,
@@ -346,7 +368,6 @@ class SurfaceRenderer {
   void dispose() {
     _dye?.image.dispose();
     _bodyRaster?.image.dispose();
-    _capsuleRaster?.image.dispose();
     _body.dispose();
     _capsule.dispose();
     _atlas.release();
