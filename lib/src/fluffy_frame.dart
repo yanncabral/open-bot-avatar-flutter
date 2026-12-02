@@ -385,8 +385,9 @@ class FluffyFrame {
   }
 
   double _volumeRead(double x, double y, double z, int level) {
-    final side = 64 >> level;
     final mip = _mips[level];
+    if (level == 6) return mip[0] / 255;
+    final side = 64 >> level;
     final mask = side - 1;
     final px = x * side - .5, py = y * side - .5, pz = z * side - .5;
     final ix = px.floor(), iy = py.floor(), iz = pz.floor();
@@ -394,12 +395,15 @@ class FluffyFrame {
     final x0 = ix & mask, x1 = (ix + 1) & mask;
     final y0 = (iy & mask) * side, y1 = ((iy + 1) & mask) * side;
     final z0 = (iz & mask) * side * side, z1 = ((iz + 1) & mask) * side * side;
-    final a = mip[z0 + y0 + x0] * (1 - fx) + mip[z0 + y0 + x1] * fx;
-    final b = mip[z0 + y1 + x0] * (1 - fx) + mip[z0 + y1 + x1] * fx;
-    final c = mip[z1 + y0 + x0] * (1 - fx) + mip[z1 + y0 + x1] * fx;
-    final d = mip[z1 + y1 + x0] * (1 - fx) + mip[z1 + y1 + x1] * fx;
-    final lower = a * (1 - fy) + b * fy;
-    final upper = c * (1 - fy) + d * fy;
-    return (lower * (1 - fz) + upper * fz) / 255;
+    double sampleLine(int row) {
+      final first = mip[row + x0];
+      return first + (mip[row + x1] - first) * fx;
+    }
+
+    final a = sampleLine(z0 + y0), b = sampleLine(z0 + y1);
+    final c = sampleLine(z1 + y0), d = sampleLine(z1 + y1);
+    final lower = a + (b - a) * fy;
+    final upper = c + (d - c) * fy;
+    return (lower + (upper - lower) * fz) / 255;
   }
 }
