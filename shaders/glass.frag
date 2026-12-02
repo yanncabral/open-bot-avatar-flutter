@@ -85,7 +85,7 @@ vec3 sampleInternalStudio(vec3 posS, vec3 dirS, vec3 jewelTint, float isTIR) {
 }
 
 // Trace one ray through the exact 3D Volume SDF (front hit -> up to 3 internal bounces + Beer-Lambert!)
-vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
+vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma, float rasterPixel) {
   mat3 view = mat3(viewX, viewY, viewZ);
   vec3 rdS = vec3(0.0, 0.0, -1.0);
   vec3 roS = vec3(screenXY, radius * 1.25);
@@ -161,8 +161,7 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
         vec3 beadRefl = reflect(rdS, beadN);
         float beadSpec = softbox(beadRefl, vec3(-0.52, -0.68, 0.52), vec2(0.22, 0.28), 0.10, -0.35);
         eyeColor = ink * 0.12 + vec3(1.0) * (beadSpec * 1.45);
-        float opticalPixel = min(pixelSize, 2.0 * radius / 32.0);
-        float aa = max(0.10, opticalPixel * 1.2);
+        float aa = max(0.10, rasterPixel * 1.2);
         eyeMask = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, dEye);
       }
     }
@@ -313,37 +312,32 @@ void main() {
   vec3 transColor = mix(vec3(0.97), jewelTint, clamp(sat * 0.88, 0.0, 1.0));
   vec3 absorbSigma = -log(max(transColor, vec3(0.12))) * 0.62 + vec3(0.08);
 
-  // Quick ray-probe near silhouette to trigger 2x2 rotated-grid supersampling (RGSS) on edges
-  vec3 probePos = pivot + invView * vec3(screenXY, 0.0);
-  float edgeDist = abs(mapSDF(probePos));
-
-  // Reconstruct the reference minimum 32-pixel bitmap directly on the
-  // destination canvas, with bilinear filtering of premultiplied samples.
-  if (2.0 * radius < 32.0 * pixelSize) {
-    float rasterPixel = 2.0 * radius / 32.0;
-    vec2 uv = screenXY / rasterPixel - .5;
-    vec2 base = (floor(uv) + .5) * rasterPixel;
-    vec2 amount = fract(uv);
-    vec2 dx = vec2(rasterPixel, 0.0);
-    vec2 dy = vec2(0.0, rasterPixel);
-    vec4 top = mix(traceRay(base, invView, jewelTint, absorbSigma),
-                   traceRay(base + dx, invView, jewelTint, absorbSigma), amount.x);
-    vec4 bottom = mix(traceRay(base + dy, invView, jewelTint, absorbSigma),
-                      traceRay(base + dx + dy, invView, jewelTint, absorbSigma), amount.x);
-    result = mix(top, bottom, amount.y);
-  } else if (pixelSize < 0.85 && edgeDist < max(2.2, pixelSize * 3.0)) {
-    vec2 o1 = vec2( 0.375,  0.125) * pixelSize;
-    vec2 o2 = vec2(-0.125,  0.375) * pixelSize;
-    vec2 o3 = vec2(-0.375, -0.125) * pixelSize;
-    vec2 o4 = vec2( 0.125, -0.375) * pixelSize;
-    result = 0.25 * (
-      traceRay(screenXY + o1, invView, jewelTint, absorbSigma) +
-      traceRay(screenXY + o2, invView, jewelTint, absorbSigma) +
-      traceRay(screenXY + o3, invView, jewelTint, absorbSigma) +
-      traceRay(screenXY + o4, invView, jewelTint, absorbSigma)
-    );
-  } else {
-    result = traceRay(screenXY, invView, jewelTint, absorbSigma);
+  float rasterSize = clamp(ceil(2.0 * radius / pixelSize), 32.0, 1024.0);
+  float rasterPixel = 2.0 * radius / rasterSize;
+  vec2 uv = screenXY / rasterPixel + (rasterSize - 1.0) * .5;
+  vec2 base = (floor(uv) - (rasterSize - 1.0) * .5) * rasterPixel;
+  vec2 amount = fract(uv);
+  result = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 corner = vec2(i == 1 || i == 3 ? 1.0 : 0.0, i >= 2 ? 1.0 : 0.0);
+    vec2 weight = mix(1.0 - amount, amount, corner);
+    if (weight.x * weight.y < .0001) continue;
+    vec2 sampleXY = base + corner * rasterPixel;
+    vec3 probe = pivot + invView * vec3(sampleXY, 0.0);
+    float edgeDist = abs(mapSDF(probe));
+    vec4 rgba = vec4(0.0);
+    if (rasterPixel < .85 && edgeDist < max(2.2, rasterPixel * 3.0)) {
+      for (int j = 0; j < 4; j++) {
+        vec2 offset = j == 0 ? vec2(.375, .125) :
+                      j == 1 ? vec2(-.125, .375) :
+                      j == 2 ? vec2(-.375, -.125) : vec2(.125, -.375);
+        rgba += .25 * traceRay(sampleXY + offset * rasterPixel, invView,
+                              jewelTint, absorbSigma, rasterPixel);
+      }
+    } else {
+      rgba = traceRay(sampleXY, invView, jewelTint, absorbSigma, rasterPixel);
+    }
+    result += rgba * weight.x * weight.y;
   }
   result *= tintAlpha;
 }
