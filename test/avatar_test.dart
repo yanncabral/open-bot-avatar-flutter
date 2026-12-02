@@ -208,6 +208,7 @@ void main() {
             // blink can still affect the pose without moving the outline.
             return AvatarPose(
               lift: -context.time,
+              yaw: -.3 + context.time * .002,
               blink: .9 + context.time,
               dots: (context.time * .5).clamp(0.0, .44),
             );
@@ -243,6 +244,12 @@ void main() {
       expect(
           AvatarPainter.scaleForBody(painter().frame.value.pose), isNot(scale));
       expect(painter().liveBodyImage?.call()?.image, same(coat));
+      controller.view = (yaw: .001, pitch: 0);
+      await tester.pump();
+      expect(painter().liveBodyImage?.call()?.image, same(coat));
+      controller.view = (yaw: .8, pitch: 0);
+      await tester.pump();
+      expect(painter().liveBodyImage?.call(), isNull);
       await tester.pumpWidget(const SizedBox());
     });
     controller.dispose();

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -125,10 +127,13 @@ class OpenBotAvatar extends StatefulWidget {
 }
 
 typedef _CoatKey = ({
+  AvatarView view,
+  _CoatStyle style,
+});
+
+typedef _CoatStyle = ({
   AvatarGeometry geometry,
   double depth,
-  double yaw,
-  double pitch,
   ({Offset gaze, double left, double right, double arc, double slit})? eyes,
   Color color,
   Color ink,
@@ -143,31 +148,47 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   SurfaceRenderer? _surface;
   FluffyBodyImage? _coat;
   _CoatKey? _coatKey;
+  AvatarPose? _coatPose;
   double _coatChangedAt = 0;
   bool _coatPending = false;
   bool _coatAttempted = false;
 
   void _prepareCoat() {
-    final pose = _frame.value.pose;
-    final key = widget.material == AvatarMaterial.fluffy &&
+    final frame = _frame.value;
+    final pose = frame.pose;
+    var key = widget.material == AvatarMaterial.fluffy &&
             AvatarPainter.scaleForBody(pose) > .001 &&
             widget.depth > 0 &&
             _surfacePixelsPerUnit.isFinite &&
             _surfacePixelsPerUnit > 0
         ? (
-            geometry: _geometry,
-            depth: widget.depth,
-            yaw: pose.yaw,
-            pitch: pose.pitch,
-            eyes:
-                widget.eyeColor.a == 0 ? null : _geometry.eyeShapeInputs(pose),
-            color: widget.color,
-            ink: widget.eyeColor,
-            pixelsPerUnit: _surfacePixelsPerUnit
+            view: (yaw: pose.yaw, pitch: pose.pitch),
+            style: (
+              geometry: _geometry,
+              depth: widget.depth,
+              eyes: widget.eyeColor.a == 0
+                  ? null
+                  : _geometry.eyeShapeInputs(pose),
+              color: widget.color,
+              ink: widget.eyeColor,
+              pixelsPerUnit: _surfacePixelsPerUnit
+            ),
           )
         : null;
-    if (_coatKey != key) {
+    final previous = _coatKey;
+    if (key != null &&
+        previous != null &&
+        previous != key &&
+        !_still &&
+        pose.ribbons <= .01 &&
+        frame.placedMarks?.isNotEmpty != true &&
+        previous.style == key.style &&
+        _withinCoatTolerance(previous.view, key.view, key.style)) {
+      key = previous;
+    }
+    if (previous != key) {
       _coatKey = key;
+      _coatPose = key == null ? null : pose;
       _coatChangedAt = _time;
       _coatAttempted = false;
       _coat?.image.dispose();
@@ -180,11 +201,29 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _queueCoat();
   }
 
+  bool _withinCoatTolerance(AvatarView a, AvatarView b, _CoatStyle style) {
+    final volume = style.geometry.volume(style.depth);
+    final rx = volume.bounds.width / 2;
+    final ry = volume.bounds.height / 2;
+    final rz = volume.maxDepth / 2;
+    final ac = math.cos(a.yaw), bc = math.cos(b.yaw);
+    final as = math.sin(a.yaw), bs = math.sin(b.yaw);
+    final ap = math.sin(a.pitch), bp = math.sin(b.pitch);
+    final dx = rx * (ac - bc).abs() + rz * (as - bs).abs();
+    final dy = ry * (math.cos(a.pitch) - math.cos(b.pitch)).abs() +
+        rx * (as * ap - bs * bp).abs() +
+        rz * (ac * ap - bc * bp).abs();
+    // Match the reference's 0.6 logical pixel displacement budget.
+    return Offset(dx, dy).distance * style.pixelsPerUnit / _devicePixelRatio <
+        .6;
+  }
+
   void _queueCoat() {
     _coatPending = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final request = _coatKey;
-      if (!mounted || request == null) {
+      final pose = _coatPose;
+      if (!mounted || request == null || pose == null) {
         _coatPending = false;
         return;
       }
@@ -193,16 +232,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         return;
       }
       _coatAttempted = true;
-      final geometry = request.geometry;
+      final style = request.style;
+      final geometry = style.geometry;
       FluffyBodyImage? coat;
       try {
-        coat = await renderFluffyBody(
-            geometry,
-            geometry.volume(request.depth),
-            _frame.value.pose,
-            request.color,
-            request.ink,
-            request.pixelsPerUnit);
+        coat = await renderFluffyBody(geometry, geometry.volume(style.depth),
+            pose, style.color, style.ink, style.pixelsPerUnit);
       } on Exception {
         // The runtime shader remains available if rasterization fails.
       } finally {
