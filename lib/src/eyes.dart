@@ -1,0 +1,109 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+// Sample all three outlines from the top, clockwise, so their contours
+// interpolate even when the aspect ratios are very different.
+Path eyeShape(double w, double h, double open, double arc, double slit) {
+  if (arc == 0 && slit == 0) {
+    final box = Rect.fromCenter(
+        center: Offset(0, (h - open) * .18), width: w, height: open);
+    return Path()
+      ..addRRect(
+          RRect.fromRectAndRadius(box, Radius.circular(math.min(w, open) / 2)));
+  }
+
+  final outline = eyeContour(w, h, open, arc, slit);
+  final start = (outline.last + outline.first) / 2;
+  final result = Path()..moveTo(start.dx, start.dy);
+  for (var i = 0; i < outline.length; i++) {
+    final p = outline[i];
+    final mid = (p + outline[(i + 1) % outline.length]) / 2;
+    result.quadraticBezierTo(p.dx, p.dy, mid.dx, mid.dy);
+  }
+  return result..close();
+}
+
+/// Reference eye contour sampled at equal distances in model space.
+List<Offset> eyeContour(
+    double w, double h, double open, double arc, double slit) {
+  List<Offset> sweep(
+          Offset center, double r, double start, double angle, int count) =>
+      [
+        for (var i = 0; i <= count; i++)
+          center + Offset.fromDirection(start + angle * i / count, r),
+      ];
+  List<Offset> capsule(double width, double height, double y) {
+    final r = math.min(width, height) / 2;
+    final x = width / 2 - r;
+    final dy = height / 2 - r;
+    const q = math.pi / 2;
+    return [
+      Offset(0, y - height / 2),
+      ...sweep(Offset(x, y - dy), r, -q, q, 6),
+      ...sweep(Offset(x, y + dy), r, 0, q, 6),
+      ...sweep(Offset(-x, y + dy), r, q, q, 6),
+      ...sweep(Offset(-x, y - dy), r, 2 * q, q, 6),
+    ];
+  }
+
+  final outline = List<Offset>.filled(40, Offset.zero);
+  void mix(double weight, List<Offset> points) {
+    final lengths = <double>[0];
+    for (var i = 0; i < points.length; i++) {
+      lengths.add(lengths.last +
+          (points[(i + 1) % points.length] - points[i]).distance);
+    }
+    var segment = 0;
+    for (var i = 0; i < outline.length; i++) {
+      final distance = lengths.last * i / outline.length;
+      while (segment < points.length - 1 && lengths[segment + 1] < distance) {
+        segment++;
+      }
+      final length = lengths[segment + 1] - lengths[segment];
+      final t = length > 0 ? (distance - lengths[segment]) / length : 0.0;
+      final start = points[segment];
+      final end = points[(segment + 1) % points.length];
+      outline[i] += (start + (end - start) * t) * weight;
+    }
+  }
+
+  if (arc + slit < 1) mix(1 - arc - slit, capsule(w, open, (h - open) * .18));
+  if (slit > 0) {
+    mix(slit, [
+      for (final p in capsule(w * 1.9, w * .5 * (open / h).clamp(.3, 1.0), 0))
+        Offset(p.dx * math.cos(.2) - p.dy * math.sin(.2),
+            p.dx * math.sin(.2) + p.dy * math.cos(.2)),
+    ]);
+  }
+  if (arc > 0) {
+    final half = w * .72;
+    final base = h * .1;
+    final peak = -h * .42;
+    final r = w * .3;
+    ({Offset point, Offset normal}) at(double t) {
+      final m = 1 - t;
+      final normal = Offset(2 * (2 * t - 1) * (base - peak), -2 * half);
+      return (
+        point: Offset(
+            half * (2 * t - 1), (m * m + t * t) * base + 2 * m * t * peak),
+        normal: normal / normal.distance
+      );
+    }
+
+    Offset edge(double t, double side) {
+      final p = at(t);
+      return p.point + p.normal * (r * side);
+    }
+
+    final left = at(0);
+    final right = at(1);
+    mix(arc, [
+      for (var i = 0; i <= 8; i++) edge(.5 + i / 16, 1),
+      ...sweep(right.point, r, right.normal.direction, math.pi, 8),
+      for (var i = 0; i <= 8; i++) edge(1 - i / 8, -1),
+      ...sweep(left.point, r, left.normal.direction + math.pi, math.pi, 8),
+      for (var i = 0; i <= 8; i++) edge(i / 16, 1),
+    ]);
+  }
+  return outline;
+}

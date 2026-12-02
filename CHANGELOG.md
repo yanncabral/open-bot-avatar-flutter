@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference 40-point eye morph and its depth ordering on turning bodies.
 - Export flat frames as standalone SVG with vector paths, marks, and ribbon gradients.
 - Give fluffy eye sockets physical relief so their rims can occlude the beads as the avatar turns.
 - Use the reference seeded 3D root texture and directional filter for fluffy shading.
