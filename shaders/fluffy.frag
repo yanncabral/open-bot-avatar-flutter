@@ -569,7 +569,7 @@ vec4 traceCoat(vec2 xy) {
   }
   // The discrete shells miss some subpixel strand coverage at the fringe.
   // Compensate on partial pixels and preserve their premultiplied color.
-  return acc * (1. + .28 * (1. - acc.a));
+  return acc * (1. + .65 * (1. - acc.a));
 }
 
 void main() {
