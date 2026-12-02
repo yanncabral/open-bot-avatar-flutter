@@ -12,6 +12,31 @@ AvatarVolume volume(String id, [double depth = 6]) {
 }
 
 void main() {
+  test('split eyes use the first part when neither part hosts both', () {
+    const left = 'M15 30H45V70H15Z';
+    const right = 'M55 30H85V70H55Z';
+    for (final (path, heights) in [
+      ('$left $right', [20, 0]),
+      ('$right $left', [0, 20]),
+    ]) {
+      final definition = AvatarDefinition.fromJson({
+        'version': 1,
+        'id': 'split',
+        'name': 'Split',
+        'body': {'path': path},
+        'eyes': {'x': 50, 'y': 50, 'spacing': 40, 'scale': 1},
+      });
+      final polygons = <List<Offset>>[];
+      final outline = parseAvatarPath(definition.path, polygons: polygons);
+      final volume =
+          AvatarVolume(outline, definition.eyes, 6, polygons: polygons);
+      expect(volume.eyePlanes.map((plane) => plane.height), heights);
+      expect(
+          volume.eyePlanes.map((plane) => volume.socketDepth(plane.center, 1)),
+          heights);
+    }
+  });
+
   test('volume boundaries follow the sampled outline used for distances', () {
     const center = Offset(50, 50);
     final polygons = <List<Offset>>[];

@@ -168,7 +168,9 @@ class AvatarVolume {
       _flatOutline = outline;
     }
 
-    _VolumePart? host;
+    // Use the first part as the reference does when the eyes sit on
+    // separate parts and no single surface can host both.
+    var host = parts.firstOrNull;
     var best = 0.0;
     for (final part in parts) {
       final left = part.surfaceAt(Offset(eyes.x - eyes.spacing / 2, eyes.y));
