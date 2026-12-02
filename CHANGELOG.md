@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Draw fully happy eyes as rounded quadratic strokes in standalone SVG.
+- Draw fully happy eyes as rounded quadratic strokes in flat rendering, vector captures, and standalone SVG.
 
 ## 0.6.2
 

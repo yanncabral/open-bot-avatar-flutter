@@ -425,6 +425,16 @@ void main() {
             'stroke="#151515" stroke-width="4" stroke-linecap="round" '
             'stroke-opacity="0.50196"'));
     expect(RegExp('stroke-linecap="round"').allMatches(svg), hasLength(2));
+    final frame =
+        buildAvatarFrame(definition: definition, pose: AvatarPose(arc: 1));
+    final strokes = frame.commands
+        .whereType<AvatarPathCommand>()
+        .where((command) => command.strokeWidth != null);
+    expect(strokes, hasLength(2));
+    for (final stroke in strokes) {
+      expect(stroke.strokeWidth, closeTo(4.002, .00001));
+      expect(stroke.path.computeMetrics().single.isClosed, isFalse);
+    }
   });
 
   test('SVG keeps curved eye outlines at rest and during morphs', () {

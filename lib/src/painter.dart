@@ -407,6 +407,7 @@ class AvatarPainter extends CustomPainter {
           eye: false
         ),
     ];
+    final happy = pose.arc >= 1;
     final eyePaths =
         canvas is _SvgCanvas && canvas.commands == null ? <String>[] : null;
     // An invisible eye must not split the body into separately composited
@@ -434,7 +435,7 @@ class AvatarPainter extends CustomPainter {
                       plane.slope.dy.abs() * height / 2);
       objects.add((
         depth: front + 1e-6,
-        path: shape,
+        path: happy ? _happyArc(plane.center + gaze, width, height) : shape,
         winding: null,
         contours: null,
         eyeSvg: eyePaths == null
@@ -451,6 +452,12 @@ class AvatarPainter extends CustomPainter {
     final colorAlpha = fill.a;
     final bodyPaint = Paint()..color = fill.withValues(alpha: 1);
     final eyePaint = Paint()..color = srgbColor(eyeColor);
+    if (happy) {
+      eyePaint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4 * geometry.eyeScale * .6
+        ..strokeCap = StrokeCap.round;
+    }
     // Resolve edge coverage once per run of body slices, preserving eye depth.
     if (canvas is! _SvgCanvas &&
         objects.every((object) => object.eye || object.winding != null)) {
@@ -460,7 +467,10 @@ class AvatarPainter extends CustomPainter {
         if (object.eye) {
           if (outline case final body?) canvas.drawPath(body, flatPaint);
           outline = null;
-          canvas.drawPath(object.path.transform(object.matrix), eyePaint);
+          canvas.save();
+          canvas.transform(object.matrix);
+          canvas.drawPath(object.path, eyePaint);
+          canvas.restore();
         } else {
           (outline ??= Path())
               .addPath(object.winding!, Offset.zero, matrix4: object.matrix);

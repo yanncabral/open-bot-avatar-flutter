@@ -158,7 +158,14 @@ class AvatarVectorFrame {
   Rect _computeBounds() {
     Rect? result;
     for (final command in commands.whereType<AvatarPathCommand>()) {
-      final box = command._path.transform(command._matrix()).getBounds();
+      var box = command._path.transform(command._matrix()).getBounds();
+      if (command.strokeWidth case final width?) {
+        final m = command.transform;
+        final dx = width / 2 * math.sqrt(m.a * m.a + m.c * m.c);
+        final dy = width / 2 * math.sqrt(m.b * m.b + m.d * m.d);
+        box = Rect.fromLTRB(
+            box.left - dx, box.top - dy, box.right + dx, box.bottom + dy);
+      }
       if (!box.isFinite || box.isEmpty) continue;
       result = result?.expandToInclude(box) ?? box;
     }
@@ -180,9 +187,10 @@ sealed class AvatarDrawCommand {
   void _paint(Canvas canvas);
 }
 
-/// A filled path, with its local transformation and a color or gradient.
+/// A filled or stroked path with its local transformation and paint.
 final class AvatarPathCommand extends AvatarDrawCommand {
-  AvatarPathCommand._(Path path, this.transform, {this.color, this.gradient})
+  AvatarPathCommand._(Path path, this.transform,
+      {this.color, this.gradient, this.strokeWidth})
       : _path = Path.from(path);
 
   final Path _path;
@@ -190,6 +198,9 @@ final class AvatarPathCommand extends AvatarDrawCommand {
   final AvatarAffineTransform transform;
   final Color? color;
   final AvatarLinearGradient? gradient;
+
+  /// Width of a round-capped stroke, or null for a filled path.
+  final double? strokeWidth;
 
   @override
   void _paint(Canvas canvas) {
@@ -200,6 +211,12 @@ final class AvatarPathCommand extends AvatarDrawCommand {
     } else {
       paint.shader =
           ui.Gradient.linear(fill.from, fill.to, fill.colors, fill.stops);
+    }
+    if (strokeWidth case final width?) {
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round;
     }
     canvas.save();
     canvas.transform(_matrix());
@@ -346,7 +363,11 @@ class _SvgCanvas implements Canvas {
   void drawPath(Path path, Paint paint, {String? Function()? pathData}) {
     if (commands case final commands?) {
       if (paint.color.a > 0) {
-        commands.add(AvatarPathCommand._(path, _matrix, color: paint.color));
+        commands.add(AvatarPathCommand._(path, _matrix,
+            color: paint.color,
+            strokeWidth: paint.style == PaintingStyle.stroke
+                ? paint.strokeWidth
+                : null));
       }
     } else {
       _drawPath(path, _svgColor(paint.color), paint.color.a,
@@ -465,6 +486,18 @@ String _canonicalSvgPath(String source) {
       preserveCanonicalPrecision: true,
       splitContinuations: true);
   return data.toString();
+}
+
+Path _happyArc(Offset center, double width, double height) {
+  final half = width * .72;
+  final base = eyePathCoordinate(center.dy + height * .1);
+  return Path()
+    ..moveTo(eyePathCoordinate(center.dx - half), base)
+    ..quadraticBezierTo(
+        eyePathCoordinate(center.dx),
+        eyePathCoordinate(center.dy - height * .42),
+        eyePathCoordinate(center.dx + half),
+        base);
 }
 
 String _happyArcPath(Offset center, double width, double height) {
