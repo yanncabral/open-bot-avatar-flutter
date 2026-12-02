@@ -51,9 +51,18 @@ class FluffyFrame {
     final drawn = scale <= 2.56 ? shells - 1 : shells;
     final mip = math.log(128 * radius / (15 * pixels)) / math.ln2;
 
-    CoatVertex capture(List<double> into) {
+    CoatVertex capture(Float64List into) {
       return (i, nx, ny, nz, x, y, z, lx, ly, lz) {
-        into.addAll([nx, ny, nz, x, y, z, lx, ly, lz]);
+        final at = i * 9;
+        into[at] = nx;
+        into[at + 1] = ny;
+        into[at + 2] = nz;
+        into[at + 3] = x;
+        into[at + 4] = y;
+        into[at + 5] = z;
+        into[at + 6] = lx;
+        into[at + 7] = ly;
+        into[at + 8] = lz;
       };
     }
 
@@ -112,8 +121,10 @@ class FluffyFrame {
     final bodyFaces = mesh.bodyIndices.length ~/ 3;
     final surfaceLods = Float64List(bodyFaces + drawn * faces)
       ..fillRange(0, bodyFaces + drawn * faces, double.nan);
-    final bodyAttributes = <double>[];
-    final shellAttributes = <double>[];
+    final bodyAttributes = Float64List(mesh.vertices.length ~/ 6 * 9);
+    final shellAttributes = Float64List(mesh.coarseVertices * 9);
+    final shellWinner = Int32List(pixels * pixels);
+    final shellHeight = Float64List(pixels * pixels);
     final projected = geometry.projectSurfaces(view, shells, drawn,
         socket: socket,
         bodyVertex: capture(bodyAttributes),
@@ -140,9 +151,13 @@ class FluffyFrame {
           lod = mip + _brushLod(layer, shellAttributes, a, b, c, ia, ib, ic);
           surfaceLods[index] = lod;
         }
-        return _height(
-                at(3), at(4), at(5), at(6), at(7), at(8), lod, detail <= .5) >=
-            cutoff;
+        final height = _height(
+            at(3), at(4), at(5), at(6), at(7), at(8), lod, detail <= .5);
+        if (height < cutoff) return false;
+        final pixel = sample ~/ 4;
+        shellWinner[pixel] = id;
+        shellHeight[pixel] = height;
+        return true;
       });
     }
     // Both vertices in a cross-section share the lighting attributes.
@@ -155,18 +170,7 @@ class FluffyFrame {
       if (!occlusionTest(x, y, z, reach)) return false;
       hidden[root] = 1;
       return true;
-    }, shadeSection: (i, nx, ny, nz, x, y, z, lx, ly, lz) {
-      final at = i * 9;
-      hair[at] = nx;
-      hair[at + 1] = ny;
-      hair[at + 2] = nz;
-      hair[at + 3] = x;
-      hair[at + 4] = y;
-      hair[at + 5] = z;
-      hair[at + 6] = lx;
-      hair[at + 7] = ly;
-      hair[at + 8] = lz;
-    });
+    }, shadeSection: capture(hair));
     raster.addStrands(hairMesh,
         accepts: keepCoat(strand: true), hidden: hidden);
     final strandLods = Float64List(hairMesh.length ~/ 3)
@@ -194,7 +198,7 @@ class FluffyFrame {
           }
         }
         final int a, b, c;
-        final List<double> attributes;
+        final Float64List attributes;
         final double layer;
         final Float32List positions;
         if (id >= 0) {
@@ -262,8 +266,10 @@ class FluffyFrame {
           lod = mip + _brushLod(positions, attributes, a, b, c, ia, ib, ic);
           lods[lodIndex] = lod;
         }
-        final height = _height(attribute(3), attribute(4), attribute(5),
-            attribute(6), attribute(7), attribute(8), lod, detail <= .5);
+        final height = shellWinner[pixel ~/ 4] == id && id < -1
+            ? shellHeight[pixel ~/ 4]
+            : _height(attribute(3), attribute(4), attribute(5), attribute(6),
+                attribute(7), attribute(8), lod, detail <= .5);
         final fibers = socketSample?.fibers ?? height;
         final crease =
             (1 - _smooth(-.12, 1.65 + 1.30 * upper + .6 * (fibers - .5), d)) *
@@ -337,7 +343,7 @@ class FluffyFrame {
 
   // The shader's texture footprint follows gradients in model-space pile
   // coordinates. A steep face compresses more texels into a screen pixel.
-  static double _brushLod(Float32List positions, List<double> attributes, int a,
+  static double _brushLod(Float32List positions, Float64List attributes, int a,
       int b, int c, int ia, int ib, int ic) {
     final ax = positions[a * 3], ay = positions[a * 3 + 1];
     final bx = positions[b * 3] - ax, by = positions[b * 3 + 1] - ay;
