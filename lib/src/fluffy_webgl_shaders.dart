@@ -127,6 +127,7 @@ uniform sampler2D dyeRamp;
 uniform highp sampler3D brushedPile;
 uniform vec3 color, ink;
 uniform float inkAlpha;
+uniform bool fewerReads;
 uniform mat3 view;
 uniform int pass;
 uniform float shell;
@@ -174,10 +175,16 @@ float brushedHeight() {
   vec3 uvw = pilePosition / 15.;
   vec3 stepUV = lean * .019;
   float locks = 4. * texture(brushedPile, uvw).r;
-  
-  // The same tent as below: the reads at one and two steps, weighing 3 and 2, as one between them.
-  locks += 5. * (texture(brushedPile, uvw + 1.4 * stepUV).r + texture(brushedPile, uvw - 1.4 * stepUV).r);
-  locks += texture(brushedPile, uvw + 3. * stepUV).r + texture(brushedPile, uvw - 3. * stepUV).r;
+  if (fewerReads) {
+    // Combine the first two weighted taps when the pile is smaller than a pixel.
+    locks += 5. * (texture(brushedPile, uvw + 1.4 * stepUV).r + texture(brushedPile, uvw - 1.4 * stepUV).r);
+    locks += texture(brushedPile, uvw + 3. * stepUV).r + texture(brushedPile, uvw - 3. * stepUV).r;
+  } else {
+    for (int i = 1; i <= 3; i++) {
+      vec3 delta = float(i) * stepUV;
+      locks += (4. - float(i)) * (texture(brushedPile, uvw + delta).r + texture(brushedPile, uvw - delta).r);
+    }
+  }
   float tuft = texture(brushedPile, uvw * .42).r;
   return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (tuft - .5), 0., 1.);
 }

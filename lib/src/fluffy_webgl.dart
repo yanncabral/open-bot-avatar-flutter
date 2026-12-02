@@ -17,6 +17,12 @@ _WebCoat? _renderer;
 bool _unavailable = false;
 bool _fast = false;
 
+typedef _MeshBuffers = ({
+  JSObject body,
+  JSObject strands,
+  List<JSObject> buffers,
+});
+
 bool get webFluffyCanAnimate => _fast;
 
 Uint8List? renderWebFluffy(
@@ -63,10 +69,7 @@ class _WebCoat {
   final _Gl gl;
   final JSObject program;
   final _uniforms = <String, JSObject?>{};
-  FluffyMesh? _mesh;
-  JSObject? _body;
-  JSObject? _strands;
-  final _buffers = <JSObject>[];
+  final _meshes = <FluffyMesh, _MeshBuffers>{};
   final _textures = <int, JSObject>{};
   Color? _color;
   List<FluffySocket>? _sockets;
@@ -181,18 +184,24 @@ class _WebCoat {
     }
   }
 
-  void _uploadMesh(FluffyMesh mesh) {
-    if (identical(_mesh, mesh)) return;
-    if (_body case final body?) gl.deleteVertexArray(body);
-    if (_strands case final strands?) gl.deleteVertexArray(strands);
-    for (final buffer in _buffers) {
-      gl.deleteBuffer(buffer);
-    }
-    _buffers.clear();
+  _MeshBuffers _meshBuffers(FluffyMesh mesh) {
+    final cached = _meshes.remove(mesh);
+    if (cached != null) return _meshes[mesh] = cached;
 
+    // Keep nearby avatars and their marks available across alternating draws.
+    if (_meshes.length == 8) {
+      final oldest = _meshes.remove(_meshes.keys.first)!;
+      gl.deleteVertexArray(oldest.body);
+      gl.deleteVertexArray(oldest.strands);
+      for (final buffer in oldest.buffers) {
+        gl.deleteBuffer(buffer);
+      }
+    }
+
+    final buffers = <JSObject>[];
     void buffer(int target, JSObject data) {
       final handle = gl.createBuffer();
-      _buffers.add(handle);
+      buffers.add(handle);
       gl.bindBuffer(target, handle);
       gl.bufferData(target, data, 35044); // STATIC_DRAW
     }
@@ -207,17 +216,19 @@ class _WebCoat {
       }
     }
 
-    gl.bindVertexArray(_body = gl.createVertexArray());
+    final body = gl.createVertexArray();
+    gl.bindVertexArray(body);
     buffer(_arrayBuffer, Float32List.fromList(mesh.vertices).toJS);
     attributes(const [3, 3], 24);
     final indices = Uint32List(mesh.indices.length + mesh.bodyIndices.length)
       ..setAll(0, mesh.indices)
       ..setAll(mesh.indices.length, mesh.bodyIndices);
     buffer(_elementArrayBuffer, indices.toJS);
-    gl.bindVertexArray(_strands = gl.createVertexArray());
+    final strands = gl.createVertexArray();
+    gl.bindVertexArray(strands);
     buffer(_arrayBuffer, Float32List.fromList(mesh.roots).toJS);
     attributes(const [3, 3, 2], 32, instanced: true);
-    _mesh = mesh;
+    return _meshes[mesh] = (body: body, strands: strands, buffers: buffers);
   }
 
   Uint8List render(
@@ -235,9 +246,9 @@ class _WebCoat {
       _pixels = pixels;
       _readback = null;
     }
-    _uploadMesh(geometry.mesh);
-    _updateTextures(sockets, fibers, color);
     final mesh = geometry.mesh;
+    final buffers = _meshBuffers(mesh);
+    _updateTextures(sockets, fibers, color);
     final extent = geometry.extent;
     gl.uniform3f(_location('pivot'), geometry.center.dx, geometry.center.dy, 0);
     gl.uniform3f(_location('extent'), extent.x, extent.y, extent.z);
@@ -251,13 +262,14 @@ class _WebCoat {
         [cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp]);
     gl.uniformMatrix3fv(_location('view'), false, basis.toJS);
     final detail = math.min(1.0, density / 2.56);
+    gl.uniform1i(_location('fewerReads'), detail <= .5 ? 1 : 0);
     final shells = math.max(2, (5 * detail).ceil());
     final drawn = density <= 2.56 ? shells - 1 : shells;
     final fineSockets = detail > .75;
     final passes = math.max(2, (8 * math.sqrt(detail)).ceil());
     gl.viewport(0, 0, pixels, pixels);
     gl.clear(16384 | 256); // Color and depth buffers
-    gl.bindVertexArray(_body!);
+    gl.bindVertexArray(buffers.body);
     gl.enable(2884); // CULL_FACE
     final pass = _location('pass');
     gl.uniform1i(pass, 0);
@@ -273,7 +285,7 @@ class _WebCoat {
       gl.drawElements(4, mesh.indices.length, 5125, 0);
     }
     gl.disable(2884);
-    gl.bindVertexArray(_strands!);
+    gl.bindVertexArray(buffers.strands);
     gl.uniform1i(pass, 2);
     gl.uniform1f(_location('strandWidth'), 8 / passes);
     gl.drawArraysInstanced(5, 0, 8, geometry.strandCount(density));
