@@ -56,6 +56,13 @@ float brushedHeight(vec3 root, vec3 lean) {
   return clamp(.5 + 1.65 * (locks / 16. - .5) + .16 * (roots(.42 * p) - .5), 0., 1.);
 }
 
+// Interpolate between the four sections of the reference ribbon.
+float strandProgress(float rise) {
+  if (rise < .12) return rise / .36;
+  if (rise < .28) return 1. / 3. + (rise - .12) / .48;
+  return 2. / 3. + (rise - .28) / .60;
+}
+
 // Evaluate tapered cross-sections of individual strands at a given height.
 // Roots are jittered in model space, so the same fibers remain attached to the
 // coat as it turns. The grid orientations are blended near a planar seam.
@@ -69,7 +76,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
   float rise = max(0., altitude - .585);
-  float middleProgress = (sqrt(.09 + .72 * rise / 2.7) - .30) / .36;
+  float middleProgress = strandProgress(rise / 2.7);
   vec2 footprint = position - density * middleProgress * 2.7 * lean * .86;
   vec2 cell = floor(footprint);
   float coverage = 0.;
@@ -83,17 +90,21 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     if (socket < .10 - .08 * variation) continue;
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
     float fiberLength = mix(1.6, 3.8, lengthSeed);
-    float progress = (sqrt(.09 + .72 * rise / fiberLength) - .30) / .36;
+    float progress = strandProgress(rise / fiberLength);
     if (progress >= 1.) continue;
     vec2 root = id + .5 + vec2(variation - .5, lengthSeed - .5) * .62;
     float angle = flow + (variation - .5) * 2.6;
     vec3 comb = sweep + .24 * (tangent * cos(angle) + bitangent * sin(angle));
     comb.xy = mix(comb.xy, edge * (dot(comb.xy, edge) < 0. ? -1. : 1.), edgePull);
     vec3 bend = cross(normal, comb) * (variation - .5) * .45;
-    vec3 direction = comb * (.93 - .12 * progress) + bend * progress;
-    vec2 along = surface == 11. ? direction.zy :
-                 surface == 21. ? direction.xz : direction.xy;
-    vec2 center = root + density * fiberLength * progress * along;
+    float segment = progress * 3.;
+    float start = floor(segment) / 3.;
+    float end = start + 1. / 3.;
+    float squaredProgress = mix(start * start, end * end, fract(segment));
+    vec3 offset = .93 * progress * comb + squaredProgress * (bend - .12 * comb);
+    vec2 along = surface == 11. ? offset.zy :
+                 surface == 21. ? offset.xz : offset.xy;
+    vec2 center = root + density * fiberLength * along;
     float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress) * widthScale;
     vec2 delta = (position - center) / density;
     float crossDistance = length(delta);
