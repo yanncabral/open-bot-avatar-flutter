@@ -1,3 +1,7 @@
+## Unreleased
+
+- Refine eye socket coverage sampling to better match material eye edges.
+
 ## 0.6.4
 
 - Keep CSS ribbon gradient identifiers stable when unrelated state marks change.

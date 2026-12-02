@@ -72,4 +72,30 @@ void main() {
       }
     }
   });
+  test('fluffy eye lip stays close to the reference at 192 px', () async {
+    final mug = getAvatarExample('mug')!;
+    const view = (yaw: 0.0, pitch: 0.0);
+    final pose = computeAvatarPose(
+        avatarId: mug.id,
+        state: AvatarState.working,
+        time: 2.8,
+        stateAge: 2.8,
+        view: view)
+      ..ribbons = 0;
+    final image = await renderAvatarImage(
+        definition: mug,
+        material: AvatarMaterial.fluffy,
+        pose: pose,
+        time: 2.8,
+        size: 192);
+    addTearDown(image.dispose);
+    final rgba =
+        (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+    // Original e10afe4, with ribbons omitted in both renderers.
+    const reference = [239, 107, 37, 255];
+    const pixel = 4 * (98 * 192 + 83);
+    for (var channel = 0; channel < 4; channel++) {
+      expect(rgba.getUint8(pixel + channel), closeTo(reference[channel], 44));
+    }
+  });
 }

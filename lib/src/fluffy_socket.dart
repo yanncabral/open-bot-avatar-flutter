@@ -68,7 +68,7 @@ class FluffySocket {
       List<Offset> outline, double unit, double height, double ratio) {
     // Rasterize the seated outline first, then resample each row through
     // the bead transform. This keeps the antialiasing in the source contour.
-    const subrows = 8;
+    const subrows = 16;
     const halfTile = tileSide / 2;
     final raster = Float64List(tileSide);
     final coverage = Uint8List(tileSide * tileSide);
