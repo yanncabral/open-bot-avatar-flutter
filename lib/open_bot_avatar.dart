@@ -33,6 +33,11 @@ export 'src/motion.dart'
         AvatarPose,
         AvatarStateContext,
         AvatarView,
+        avatarBaseYaw,
+        avatarBasePitch,
+        avatarDoneTurnSeconds,
+        avatarDoneCycleSeconds,
+        resolveAvatarLook,
         computeAvatarPose;
 export 'src/render_image.dart' show renderAvatarImage;
 export 'src/painter.dart'

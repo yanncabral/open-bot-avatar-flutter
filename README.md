@@ -93,6 +93,11 @@ For custom render loops, keep one `AvatarAnimator` per avatar. Call
 changes. Evaluate the result with `poseAt(avatarId: definition.id, time: seconds)`
 and pass that pose to a renderer.
 
+Use `resolveAvatarLook` to turn saved state and mood names into typed values.
+The animator also exposes the resting yaw and pitch and the base celebration
+timings through `avatarBaseYaw`, `avatarBasePitch`, `avatarDoneTurnSeconds`
+and `avatarDoneCycleSeconds`.
+
 Use `avatarPointerGaze` to convert pointer coordinates into the normalized
 target for `AvatarAnimator.step`. For independent gaze control, initialize
 with `avatarFollowRest`, advance with `stepAvatarFollow`, and read the

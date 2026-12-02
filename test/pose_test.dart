@@ -25,6 +25,32 @@ List<double> values(AvatarPose p) => [
     ];
 
 void main() {
+  test('look values from storage resolve independently of the legacy preset',
+      () {
+    expect(resolveAvatarLook(state: 'done', mood: 'unknown', motion: 'happy'),
+        (state: AvatarState.done, mood: AvatarMood.happy));
+    expect(resolveAvatarLook(state: 0, mood: 'neutral', motion: 'thinking'),
+        (state: AvatarState.thinking, mood: AvatarMood.neutral));
+    expect(resolveAvatarLook(),
+        (state: AvatarState.idle, mood: AvatarMood.neutral));
+    final custom = AvatarStateDefinition(id: 'custom', builder: (c) => c.base);
+    expect(resolveAvatarLook(state: custom, mood: AvatarMood.happy),
+        (state: custom, mood: AvatarMood.happy));
+  });
+
+  test('exported pose timings and resting view are used by built-in motion',
+      () {
+    final rest = AvatarPose();
+    expect(rest.yaw, avatarBaseYaw);
+    expect(rest.pitch, avatarBasePitch);
+    expect(AvatarState.done.startAge, avatarDoneTurnSeconds);
+    expect(avatarDoneCycleSeconds, 6.2);
+    AvatarPose sample(double age) => computeAvatarPose(
+        avatarId: 'mug', state: AvatarState.done, stateAge: age);
+    expect(sample(avatarDoneTurnSeconds - .1).ribbons, greaterThan(0));
+    expect(sample(avatarDoneTurnSeconds).ribbons, 0);
+  });
+
   test('partial custom poses preserve base values for the current mood', () {
     final state = AvatarStateDefinition(
       id: 'turn',

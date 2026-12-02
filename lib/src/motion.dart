@@ -8,6 +8,47 @@ enum AvatarMood { neutral, happy }
 /// Legacy pose presets. Use [AvatarState] and [AvatarMood] for new code.
 enum AvatarMotion { idle, thinking, happy }
 
+/// Resting yaw in radians, before sway or gaze is applied.
+const avatarBaseYaw = -.3;
+
+/// Resting pitch in radians, before animation or gaze is applied.
+const avatarBasePitch = .2;
+
+/// Duration of the celebration turn, including ribbon retraction, in seconds.
+const avatarDoneTurnSeconds = 3.87;
+
+/// Base duration of a celebration and rest in seconds. Each avatar adds a
+/// seeded variation before repeating the cycle.
+const avatarDoneCycleSeconds = 6.2;
+
+/// Resolves names or typed values read from storage into the avatar's look.
+/// A recognized state and mood independently override the legacy motion.
+({AvatarBehavior state, AvatarMood mood}) resolveAvatarLook({
+  Object? state,
+  Object? mood,
+  Object? motion,
+}) {
+  final preset = switch (motion) {
+    AvatarMotion.thinking || 'thinking' => AvatarMotion.thinking,
+    AvatarMotion.happy || 'happy' => AvatarMotion.happy,
+    _ => AvatarMotion.idle,
+  };
+  final fallbackState =
+      preset == AvatarMotion.thinking ? AvatarState.thinking : AvatarState.idle;
+  final fallbackMood =
+      preset == AvatarMotion.happy ? AvatarMood.happy : AvatarMood.neutral;
+  return (
+    state: state is AvatarBehavior
+        ? state
+        : AvatarState.values.firstWhere((item) => item.name == state,
+            orElse: () => fallbackState),
+    mood: mood is AvatarMood
+        ? mood
+        : AvatarMood.values.firstWhere((item) => item.name == mood,
+            orElse: () => fallbackMood),
+  );
+}
+
 /// Yaw and pitch offsets in radians, applied over the animated pose.
 typedef AvatarView = ({double yaw, double pitch});
 
@@ -153,7 +194,7 @@ enum AvatarState implements AvatarBehavior {
   @override
   String get id => name;
   @override
-  double get startAge => this == done ? 3.87 : 0;
+  double get startAge => this == done ? avatarDoneTurnSeconds : 0;
   @override
   AvatarPose pose(AvatarStateContext context) => _builtIn(this, context);
 }
@@ -175,8 +216,8 @@ class AvatarStateDefinition implements AvatarBehavior {
 /// A frame in viewBox units. Yaw and pitch are radians, roll is degrees.
 class AvatarPose {
   AvatarPose({
-    this.yaw = -.3,
-    this.pitch = .2,
+    this.yaw = avatarBaseYaw,
+    this.pitch = avatarBasePitch,
     this.roll = 0,
     this.lift = 0,
     this.sx = 1,
@@ -482,11 +523,11 @@ AvatarPose _builtIn(AvatarState state, AvatarStateContext c) {
     case AvatarState.done:
       final rest = c.rest(1.25);
       if (c.reducedMotion) return rest;
-      final length = 6.2 * (1 + .15 * noise(c.seed, 31));
+      final length = avatarDoneCycleSeconds * (1 + .15 * noise(c.seed, 31));
       final cycle = (c.stateAge / length).floor();
       final since = c.stateAge - cycle * length;
-      if (since >= 3.87) return rest;
-      final swell = math.sin(math.pi * since / 3.87);
+      if (since >= avatarDoneTurnSeconds) return rest;
+      final swell = math.sin(math.pi * since / avatarDoneTurnSeconds);
       final way = cycle.isOdd ? -1 : 1;
       final sweep = _celebration(since);
       final yaw = sweep * way / 3;
@@ -494,7 +535,8 @@ AvatarPose _builtIn(AvatarState state, AvatarStateContext c) {
         ..yaw += yaw - tau * (yaw / tau + .5).floor()
         ..lift -= 2.2 * swell
         ..sy += .04 * swell
-        ..ribbons = unit(since / .1) * unit((3.87 - since) / .5)
+        ..ribbons =
+            unit(since / .1) * unit((avatarDoneTurnSeconds - since) / .5)
         ..cage = 1
         ..sweep = way * math.max(0, sweep);
   }
