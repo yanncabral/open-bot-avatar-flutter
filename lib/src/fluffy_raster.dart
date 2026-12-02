@@ -28,6 +28,7 @@ class FluffyRaster {
   static const _sampleX = [.375, .875, .125, .625];
   static const _sampleY = [.125, .375, .625, .875];
   late final _pixelScale = 2 * radius / size;
+  late final _modelScale = size / (2 * radius);
   late final _centerX = List<double>.generate(
       size, (column) => (column + .5) * _pixelScale - radius);
   late final _centerY = List<double>.generate(
@@ -58,7 +59,7 @@ class FluffyRaster {
         if (near < minima[tileIndex]) minima[tileIndex] = near;
       }
     }
-    final scale = size / (2 * radius);
+    final scale = _modelScale;
     return (x, y, z, reach) {
       final farthest = z + reach + .001;
       final firstRow = (y - reach + radius) * scale;
@@ -105,7 +106,7 @@ class FluffyRaster {
   /// Adds an orthographic triangle. A larger Z is closer to the viewer.
   void addTriangle(Float32List positions, int a, int b, int c, int id,
       {bool cullBack = false, CoatCoverage? accepts}) {
-    final scale = size / (2 * radius);
+    final scale = _modelScale;
     final ay = (positions[3 * a + 1] + radius) * scale;
     final by = (positions[3 * b + 1] + radius) * scale;
     final cy = (positions[3 * c + 1] + radius) * scale;
@@ -137,17 +138,19 @@ class FluffyRaster {
       final bottom = math.min(endRow - 1, (maxY - sy).floor());
       for (var y = top; y <= bottom; y++) {
         final py = y + sy - ay;
-        final row = (y - startRow) * size * 4 + sample;
+        final bTerm = py * acx;
+        final cTerm = abx * py;
+        final row = (y - startRow) * size;
         for (var x = left; x <= right; x++) {
           final px = x + sx - ax;
-          final wb = (px * acy - py * acx) / det;
-          final wc = (abx * py - aby * px) / det;
+          final wb = (px * acy - bTerm) / det;
+          final wc = (cTerm - aby * px) / det;
           if (wb < 0 || wc < 0 || wb + wc > 1) continue;
-          final index = row + x * 4;
+          final pixel = row + x;
+          final index = pixel * 4 + sample;
           final z = az + wb * abz + wc * acz;
           if (z < depth[index]) continue;
           if (accepts != null) {
-            final pixel = index ~/ 4;
             final decision = _coverageDecisions[pixel];
             if (decision == -stamp) continue;
             if (decision != stamp) {
