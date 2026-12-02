@@ -1,0 +1,5 @@
+## 0.1.0
+
+- Add the Flutter avatar widget and controller with six animated states and two moods.
+- Add flat, fluffy, and glass Canvas materials.
+- Support Open Bot Avatar JSON v1, starter and gallery definitions, custom poses, and reduced motion.

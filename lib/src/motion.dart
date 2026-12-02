@@ -1,0 +1,325 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+enum AvatarMood { neutral, happy }
+
+abstract interface class AvatarBehavior {
+  String get id;
+  double get startAge;
+  AvatarPose pose(AvatarStateContext context);
+}
+
+enum AvatarState implements AvatarBehavior {
+  idle,
+  thinking,
+  working,
+  waiting,
+  blocked,
+  done;
+
+  @override
+  String get id => name;
+  @override
+  double get startAge => this == done ? 3.87 : 0;
+  @override
+  AvatarPose pose(AvatarStateContext context) => _builtIn(this, context);
+}
+
+class AvatarStateDefinition implements AvatarBehavior {
+  const AvatarStateDefinition(
+      {required this.id, required this.builder, this.startAge = 0});
+
+  @override
+  final String id;
+  @override
+  final double startAge;
+  final AvatarPose Function(AvatarStateContext) builder;
+
+  @override
+  AvatarPose pose(AvatarStateContext context) => builder(context);
+}
+
+enum AvatarMark { dots, bang }
+
+/// A frame in viewBox units. Yaw and pitch are radians, roll is degrees.
+class AvatarPose {
+  AvatarPose({
+    this.yaw = -.3,
+    this.pitch = .2,
+    this.roll = 0,
+    this.lift = 0,
+    this.sx = 1,
+    this.sy = 1,
+    this.gaze = Offset.zero,
+    this.blink = 0,
+    this.squintLeft = 0,
+    this.squintRight = 0,
+    this.arc = 0,
+    this.slit = 0,
+    this.ribbons = 0,
+    this.cage = 0,
+    this.sweep = 0,
+    this.dots = 0,
+    this.bang = 0,
+  });
+
+  double yaw,
+      pitch,
+      roll,
+      lift,
+      sx,
+      sy,
+      blink,
+      squintLeft,
+      squintRight,
+      arc,
+      slit;
+  double ribbons, cage, sweep, dots, bang;
+  Offset gaze;
+
+  void showMark(AvatarMark mark, [double weight = 1]) {
+    switch (mark) {
+      case AvatarMark.dots:
+        dots = weight;
+      case AvatarMark.bang:
+        bang = weight;
+    }
+  }
+
+  static AvatarPose blend(AvatarPose a, AvatarPose b, double t) {
+    double mix(double x, double y) => x + (y - x) * t;
+    double ribbon(double x, double y) => a.ribbons == 0
+        ? y
+        : b.ribbons == 0
+            ? x
+            : mix(x, y);
+    final turn = b.yaw - a.yaw;
+    return AvatarPose(
+      yaw: a.yaw + (turn - tau * (turn / tau).round()) * t,
+      pitch: mix(a.pitch, b.pitch),
+      roll: mix(a.roll, b.roll),
+      lift: mix(a.lift, b.lift),
+      sx: mix(a.sx, b.sx),
+      sy: mix(a.sy, b.sy),
+      gaze: Offset.lerp(a.gaze, b.gaze, t)!,
+      blink: mix(a.blink, b.blink),
+      squintLeft: mix(a.squintLeft, b.squintLeft),
+      squintRight: mix(a.squintRight, b.squintRight),
+      arc: mix(a.arc, b.arc),
+      slit: mix(a.slit, b.slit),
+      ribbons: mix(a.ribbons, b.ribbons),
+      cage: ribbon(a.cage, b.cage),
+      sweep: ribbon(a.sweep, b.sweep),
+      dots: mix(a.dots, b.dots),
+      bang: mix(a.bang, b.bang),
+    );
+  }
+}
+
+const tau = 2 * math.pi;
+double unit(double value) => value.clamp(0.0, 1.0);
+double smooth(double value) {
+  final x = unit(value);
+  return x * x * (3 - 2 * x);
+}
+
+// Use 16-bit halves so 32-bit multiplication also works on Dart Web.
+int _mul32(int a, int b) {
+  final low = (a & 65535) * (b & 65535);
+  final high = ((a >>> 16) * (b & 65535) + (a & 65535) * (b >>> 16)) & 65535;
+  return (low + high * 65536).toUnsigned(32);
+}
+
+int avatarSeed(String id) {
+  var hash = 2166136261;
+  for (final code in id.codeUnits) {
+    hash = _mul32(hash ^ code, 16777619);
+  }
+  return hash;
+}
+
+double noise(int seed, int index) {
+  var h = (seed ^ _mul32(index, 0x9e3779b1)).toUnsigned(32);
+  h = _mul32(h ^ (h >>> 16), 0x85ebca6b);
+  h = _mul32(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)).toUnsigned(32) / 4294967296;
+}
+
+double _blink(int seed, double t) {
+  final slot = (t / 4.2).floor();
+  var closure = 0.0;
+  for (final s in [slot - 1, slot]) {
+    final start = s * 4.2 + .5 + noise(seed, s * 2) * 2.9;
+    for (final b in [start, if (noise(seed, s * 2 + 1) > .8) start + .34]) {
+      final u = (t - b) / .19;
+      if (u > 0 && u < 1) closure = math.max(closure, math.sin(math.pi * u));
+    }
+  }
+  return closure;
+}
+
+Offset _wander(int seed, double t, {bool working = false}) {
+  final period = working ? .62 : 1.9;
+  final slot = (t / period).floor();
+  Offset target(int n) {
+    final k = n * 3 + (working ? 2000 : 1000);
+    if (!working && noise(seed, k) < .4) return Offset.zero;
+    return Offset(
+        (noise(seed, k + 1) * 2 - 1) * (working ? .8 : .6),
+        working
+            ? .1 + noise(seed, k + 2) * .5
+            : (noise(seed, k + 2) * 2 - 1) * .35);
+  }
+
+  return Offset.lerp(target(slot - 1), target(slot),
+      smooth((t - slot * period) / (working ? .12 : .16)))!;
+}
+
+class AvatarStateContext {
+  const AvatarStateContext({
+    required this.seed,
+    required this.time,
+    required this.stateAge,
+    required this.mood,
+    required this.reducedMotion,
+    required this.sway,
+  });
+
+  final int seed;
+  final double time, stateAge, sway;
+  final AvatarMood mood;
+  final bool reducedMotion;
+  double get t => reducedMotion ? 0 : time + noise(seed, 7) * 10;
+  double get live => reducedMotion ? 0 : 1;
+  double wave(double period, [double phase = 0]) =>
+      reducedMotion ? 0 : math.sin(tau * t / period + phase);
+  AvatarPose get base => AvatarPose(arc: mood == AvatarMood.happy ? 1 : 0);
+
+  AvatarPose rest([double pace = 1]) {
+    final breath = wave(3.4 * pace, -math.pi / 2);
+    return base
+      ..yaw += .07 * sway * wave(6.1 * pace)
+      ..pitch += .04 * sway * wave(4.7 * pace, 1)
+      ..roll = 1.6 * wave(5.3 * pace, 2)
+      ..lift = -.45 * (1 - math.cos(tau * t / (3.4 * pace)))
+      ..sy = 1 + .012 * breath
+      ..sx = 1 - .008 * breath
+      ..blink = reducedMotion ? 0 : _blink(seed, t)
+      ..gaze = reducedMotion ? Offset.zero : _wander(seed, t);
+  }
+}
+
+AvatarPose _builtIn(AvatarState state, AvatarStateContext c) {
+  final p = c.base;
+  switch (state) {
+    case AvatarState.idle:
+      if (c.mood == AvatarMood.neutral) return c.rest();
+      final phase = c.reducedMotion ? .5 : (c.t % .92) / .92;
+      final air = 4 * phase * (1 - phase) * c.live;
+      final land = unit(1 - math.min(phase, 1 - phase) / .12);
+      return p
+        ..lift = -3.2 * air
+        ..sy = 1 - .09 * land + .03 * air
+        ..sx = 1 + .07 * land - .015 * air
+        ..roll = 4.5 * c.wave(1.84)
+        ..yaw += .1 * c.wave(1.84, .6);
+    case AvatarState.thinking:
+      return p
+        ..yaw += .12 + .05 * c.sway * c.wave(7.3)
+        ..pitch += .08
+        ..roll = -5 + 1.4 * c.wave(4.1)
+        ..lift = -.5 * (1 - math.cos(tau * c.t / 5.2))
+        ..gaze = Offset(.55 + .3 * c.wave(5.6), -.8)
+        ..squintLeft = .22
+        ..squintRight = .32 + .1 * c.wave(3.1)
+        ..blink = c.reducedMotion ? 0 : _blink(c.seed, c.t * .7)
+        ..dots = 1;
+    case AvatarState.working:
+      final beat = c.wave(.7);
+      p
+        ..yaw += .08 * c.sway * c.wave(2.3, .4)
+        ..pitch -= .05
+        ..roll = 3 + .6 * beat
+        ..lift = -.3 * (.5 + .5 * beat) * c.live
+        ..sy = .99 - .008 * beat
+        ..sx = 1.005 + .005 * beat
+        ..squintLeft = .25
+        ..squintRight = .25
+        ..blink = c.reducedMotion ? 0 : _blink(c.seed, c.t * 1.3)
+        ..gaze = c.reducedMotion
+            ? const Offset(.15, .3)
+            : _wander(c.seed, c.t, working: true);
+      final into = c.reducedMotion ? null : _workTurn(c.seed, c.stateAge);
+      if (into == null) return p;
+      final e = 6.2 * into;
+      final turn = tau * (1 - (1 + e) * math.exp(-e));
+      final swell = math.sin(turn / 2);
+      return p
+        ..ribbons = unit(into / .16) * unit((1.5 - into) / .5)
+        ..sweep = turn
+        ..yaw += .22 * swell
+        ..roll += 3 * swell
+        ..lift -= 1.2 * swell
+        ..gaze = Offset(
+            (p.gaze.dx * (1 - swell) - .85 * math.sin(turn)).clamp(-1.0, 1.0),
+            p.gaze.dy * (1 - swell) - .3 * swell);
+    case AvatarState.waiting:
+      final sigh = math.sin(tau * unit((c.t % 6.5) / (6.5 * .33)));
+      return p
+        ..yaw += .04 * c.sway * c.wave(7.4)
+        ..pitch += .02 + .03 * sigh
+        ..roll = 7 + 1.2 * c.wave(6.4, 2)
+        ..lift = -.3 * (1 - math.cos(tau * c.t / 6.5))
+        ..sy = 1 + .025 * sigh
+        ..sx = 1 - .012 * sigh
+        ..gaze = Offset(.5 + .15 * c.wave(8.2), .1)
+        ..slit = 1 - p.arc
+        ..blink = c.reducedMotion ? 0 : _blink(c.seed, c.t * .6);
+    case AvatarState.blocked:
+      return p
+        ..sy = 1.02
+        ..sx = .99
+        ..bang = 1;
+    case AvatarState.done:
+      final rest = c.rest(1.25);
+      if (c.reducedMotion) return rest;
+      final length = 6.2 * (1 + .15 * noise(c.seed, 31));
+      final cycle = (c.stateAge / length).floor();
+      final since = c.stateAge - cycle * length;
+      if (since >= 3.87) return rest;
+      final swell = math.sin(math.pi * since / 3.87);
+      final way = cycle.isOdd ? -1 : 1;
+      final sweep = _celebration(since);
+      return rest
+        ..yaw += sweep * way / 3
+        ..lift -= 2.2 * swell
+        ..sy += .04 * swell
+        ..ribbons = unit(since / .1) * unit((3.87 - since) / .5)
+        ..cage = 1
+        ..sweep = way * math.max(0, sweep);
+  }
+}
+
+double? _workTurn(int seed, double age) {
+  final first = 1.2 + 1.2 * noise(seed, 41);
+  if (age < first) return null;
+  final n = ((age - first) / 7.5).floor();
+  for (final k in [n, n - 1]) {
+    if (k < 0) continue;
+    final start = first + k * 7.5 + (k == 0 ? 0 : 1.5 * noise(seed, 60 + k));
+    if (age >= start && age < start + 1.5) return age - start;
+  }
+  return null;
+}
+
+double _celebration(double t) {
+  const speed = (9 * tau + .5) / 2.4625;
+  if (t < .24) return -.25 * (1 - math.cos(math.pi * t / .24));
+  if (t < .54) return -.5 + speed * math.pow(t - .24, 2) / .6;
+  if (t < 2.54) return -.5 + speed * (t - .39);
+  if (t < 3.79)
+    return -.5 +
+        speed * 2.15 +
+        1.25 * speed * (1 - math.pow(1 - (t - 2.54) / 1.25, 4)) / 4;
+  return 9 * tau;
+}

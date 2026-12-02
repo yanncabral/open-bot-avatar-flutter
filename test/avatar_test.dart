@@ -1,0 +1,132 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+
+void main() {
+  test('bundled definitions round-trip through the JSON contract', () {
+    expect(avatarExamples, hasLength(7));
+    for (final definition in [...avatarExamples, ...avatarGallery]) {
+      final result = validateAvatar(definition.toJson());
+      expect(result.ok, isTrue, reason: '${definition.id}: ${result.errors}');
+      expect(result.value?.toJson(), definition.toJson());
+    }
+  });
+
+  test('invalid paths, unknown fields, and eyes outside the body fail', () {
+    final box = getAvatarExample('mug')!.toJson();
+    expect(validateAvatar({...box, 'extra': true}).ok, isFalse);
+    expect(
+        validateAvatar({
+          ...box,
+          'body': {'path': 'M 1 1 Z'}
+        }).ok,
+        isFalse);
+    expect(
+        validateAvatar({
+          ...box,
+          'eyes': {'x': 0, 'y': 0, 'scale': 1, 'spacing': 15}
+        }).ok,
+        isFalse);
+    expect(validateAvatar('invalid').ok, isFalse);
+  });
+
+  test('controller updates fields atomically and can clear gaze', () {
+    final controller = AvatarController();
+    addTearDown(controller.dispose);
+    var notifications = 0;
+    controller.addListener(() => notifications++);
+    controller.update(
+        state: AvatarState.working,
+        mood: AvatarMood.happy,
+        lookAt: const Offset(-1, .5));
+    expect(controller.state, AvatarState.working);
+    expect(controller.mood, AvatarMood.happy);
+    expect(controller.lookAt, const Offset(-1, .5));
+    expect(notifications, 1);
+    controller.state = AvatarState.working;
+    expect(notifications, 1);
+    controller.lookAt = null;
+    expect(controller.lookAt, isNull);
+    expect(notifications, 2);
+  });
+
+  for (final material in AvatarMaterial.values) {
+    testWidgets('renders every state with ${material.name}', (tester) async {
+      final controller = AvatarController();
+      final boundary = GlobalKey();
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: RepaintBoundary(
+            key: boundary,
+            child: OpenBotAvatar(
+              definition: getAvatarExample('mug')!,
+              material: material,
+              controller: controller,
+              size: 100,
+            ),
+          ),
+        ),
+      ));
+      final snapshots = <int>{};
+      for (final state in AvatarState.values) {
+        controller.update(state: state, mood: AvatarMood.happy);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 500));
+        final layer = boundary.currentContext!.findRenderObject()!.debugLayer!
+            as OffsetLayer;
+        final pixels = await tester.runAsync(() async {
+          final image =
+              await layer.toImage(const Rect.fromLTWH(0, 0, 100, 100));
+          try {
+            final bytes =
+                await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            return bytes!.buffer.asUint8List();
+          } finally {
+            image.dispose();
+          }
+        });
+        expect(pixels!.any((value) => value != 0), isTrue, reason: state.name);
+        snapshots.add(Object.hashAll(pixels));
+      }
+      expect(snapshots, hasLength(AvatarState.values.length));
+      controller.state = AvatarState.blocked;
+      await tester.pump(const Duration(milliseconds: 100));
+      controller.state = AvatarState.waiting;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    });
+  }
+
+  testWidgets('still mode uses static custom poses and updates from controller',
+      (tester) async {
+    final controller = AvatarController();
+    var frames = 0;
+    controller.state = AvatarStateDefinition(
+        id: 'resting',
+        builder: (context) {
+          frames++;
+          return context.base..showMark(AvatarMark.dots);
+        });
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: OpenBotAvatar(
+          definition: avatarExamples.first,
+          controller: controller,
+          still: true),
+    ));
+    final initial = frames;
+    await tester.pump(const Duration(seconds: 5));
+    expect(frames, initial);
+    controller.mood = AvatarMood.happy;
+    await tester.pump();
+    expect(frames, greaterThan(initial));
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
+}

@@ -1,0 +1,52 @@
+# Open Bot Avatar for Flutter
+
+Display interactive avatars from the [Open Bot Avatar](https://github.com/DominikScholz/open-bot-avatar) JSON v1 format. The widget renders with Flutter's Canvas and uses a Dart-only SVG path parser. It runs wherever Flutter runs.
+
+```sh
+flutter pub add open_bot_avatar
+```
+
+```dart
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+
+final controller = AvatarController();
+
+final avatar = OpenBotAvatar(
+  definition: getAvatarExample('mug')!,
+  controller: controller,
+  size: 144,
+  material: AvatarMaterial.fluffy,
+  followPointer: true,
+);
+
+// Update these whenever the bot's status changes.
+controller.update(state: AvatarState.working, mood: AvatarMood.happy);
+controller.state = AvatarState.done;
+```
+
+Create the controller in your owning widget's state and call `controller.dispose()` when the owner is disposed. The avatar can also take `state` and `mood` directly as widget properties.
+
+| State | Animation |
+| --- | --- |
+| `idle` | Breathes, blinks, and looks around. Hops when happy. |
+| `thinking` | Gives way to three hopping dots. |
+| `working` | Looks down at the work and periodically sweeps ribbons. |
+| `waiting` | Leans, sighs, and narrows its eyes to slits. |
+| `blocked` | Gives way to a bouncing exclamation mark. |
+| `done` | Spins with ribbons, rests, and repeats in the other direction. |
+
+`AvatarMaterial.flat` draws solid color. `fluffy` paints procedural strands and shaded eye sockets. `glass` paints translucent tinted surfaces with edge reflections. These are Canvas implementations. The upstream web renderer uses a different volume model and WebGL shaders for fur and glass, so frames can differ visually.
+
+## Importing definitions
+
+`AvatarDefinition.fromJson` accepts JSON text or a decoded map. For user-provided JSON, use `validateAvatar(input)` to get the parsed value or validation errors. The seven starter definitions and the upstream gallery ship as `avatarExamples` and `avatarGallery`.
+
+## Interaction and accessibility
+
+Set `controller.lookAt` to an `Offset` with axes between −1 and 1. Clear it with `null` to allow pointer following or idle gaze again. `followPointer` follows input over the widget. Use `controller.holdGaze` to freeze the current target and `controller.view` to add yaw and pitch offsets in radians.
+
+Use `still: true` for a fixed pose. By default the widget respects Flutter's system animation preference. Override it with `reducedMotion`. The avatar's name is its default accessibility label. Pass an empty label to make the image decorative.
+
+Custom behavior uses `AvatarStateDefinition` with a stable ID and a pose builder. The builder receives the animation time, state age, mood, and reduced-motion preference. Start with `context.base` or `context.rest()` and set the fields you want to change.
+
+The upstream starter silhouettes, gallery and animation model originate in Open Bot Avatar by Dominik Scholz, licensed under MIT.
