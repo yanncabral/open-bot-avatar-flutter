@@ -119,19 +119,27 @@ Future<Image> renderAvatarImage({
           outlines[key] = path;
         }
         for (final capsule in capsules) {
-          markImages[capsule] =
-              await renderFluffyCapsule(capsule, color, scale);
+          try {
+            markImages[capsule] =
+                await renderFluffyCapsule(capsule, color, scale);
+          } on Exception {
+            surface ??= await prepare(volume, highQuality);
+          }
         }
         for (final MapEntry(key: svg, value: path) in outlines.entries) {
           final model = AvatarVolume.forMark(path, svg: svg);
           if (model == null) continue;
           if (fluffy) {
-            markImages[svg] = await renderFluffyMark(model, color, scale);
-          } else {
-            final renderer = await prepare(
-                model, SurfaceRenderer.markHighQuality(model, scale));
-            if (renderer != null) markSurfaces[svg] = renderer;
+            try {
+              markImages[svg] = await renderFluffyMark(model, color, scale);
+              continue;
+            } on Exception {
+              // Render the outline with the shader when the mesh fails.
+            }
           }
+          final renderer = await prepare(
+              model, SurfaceRenderer.markHighQuality(model, scale));
+          if (renderer != null) markSurfaces[svg] = renderer;
         }
       }
     }
