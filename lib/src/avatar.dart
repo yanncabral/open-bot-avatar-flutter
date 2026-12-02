@@ -3,6 +3,7 @@ import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show MatrixUtils;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -898,7 +899,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final eyes = widget.definition.eyes;
     final bounds = Rect.fromLTWH(
         (box.size.width - side) / 2, (box.size.height - side) / 2, side, side);
-    return avatarPointerGaze(box.globalToLocal(position), bounds,
+    final viewport =
+        MatrixUtils.transformRect(box.getTransformTo(null), bounds);
+    if (!viewport.isFinite || viewport.isEmpty) return null;
+    return avatarPointerGaze(position, viewport,
         origin: Offset(eyes.x / 100, eyes.y / 100));
   }
 
@@ -1009,8 +1013,7 @@ class _AvatarPointer with WidgetsBindingObserver {
       _update(event.position, event.device);
     } else if (event.device == _device &&
         (event is PointerRemovedEvent ||
-            event is PointerCancelEvent ||
-            (event is PointerUpEvent &&
+            ((event is PointerCancelEvent || event is PointerUpEvent) &&
                 event.kind != PointerDeviceKind.mouse))) {
       _update(null, null);
     }

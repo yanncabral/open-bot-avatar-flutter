@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Compute pointer gaze from the transformed bounds of the avatar and preserve mouse gaze when a click is canceled.
 - Allow vector frame captures to choose the live slice detail for a display size.
 - Clamp finite depth values and use the default for non-finite values, matching the reference.
 

@@ -284,7 +284,14 @@ void main() {
     expect(sway, 1);
     await mouse.moveTo(const Offset(20, 20));
     expect(sway, closeTo(.3, .001));
+    await mouse.down(const Offset(20, 20));
+    await mouse.cancel();
+    expect(sway, closeTo(.3, .001));
     await mouse.removePointer();
+    expect(sway, 1);
+    final touch = await tester.startGesture(const Offset(20, 20));
+    expect(sway, closeTo(.3, .001));
+    await touch.cancel();
     expect(sway, 1);
     await tester.pumpWidget(avatar(false));
     await tester.pumpWidget(const SizedBox());
@@ -424,6 +431,40 @@ void main() {
     expect(gaze(), greaterThan(0));
     await mouse.removePointer();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('maps pointer gaze through the visible transformed bounds',
+      (tester) async {
+    final definition = getAvatarExample('mug')!;
+    Offset gaze(double scale) => avatarPointerGaze(
+        const Offset(545, 300),
+        Rect.fromCenter(
+            center: const Offset(400, 300),
+            width: 100 * scale,
+            height: 100 * scale),
+        origin: Offset(definition.eyes.x / 100, definition.eyes.y / 100));
+    final avatar = OpenBotAvatar(
+      definition: definition,
+      followPointer: true,
+      reducedMotion: true,
+    );
+    Future<void> mount(double scale) => tester.pumpWidget(
+        Center(child: Transform.scale(scale: scale, child: avatar)));
+    Offset paintedGaze() {
+      final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      return (paint.painter! as AvatarPainter).frame.value.pose.gaze;
+    }
+
+    await mount(1);
+    final pointer =
+        await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await pointer.addPointer(location: const Offset(540, 300));
+    await pointer.moveTo(const Offset(545, 300));
+    expect((paintedGaze() - gaze(1)).distance, lessThan(1e-9));
+    await mount(2);
+    await tester.pumpAndSettle();
+    expect((paintedGaze() - gaze(2)).distance, lessThan(1e-9));
+    await pointer.removePointer();
   });
 
   testWidgets('tracks layout changes under a stationary pointer',
