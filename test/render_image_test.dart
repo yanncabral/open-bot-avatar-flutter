@@ -45,6 +45,34 @@ void main() {
     expect(alpha(13, 4), closeTo(88, 8));
   });
 
+  test('surface finish opacity scales the composited image', () async {
+    final definition = getAvatarExample('mug')!;
+    for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+      Future<int> sample(Color color) async {
+        final image = await renderAvatarImage(
+          definition: definition,
+          view: (yaw: 0, pitch: 0),
+          reducedMotion: true,
+          material: material,
+          size: 24,
+          color: color,
+        );
+        try {
+          final bytes =
+              (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+          return bytes.getUint8((12 * 24 + 10) * 4 + 3);
+        } finally {
+          image.dispose();
+        }
+      }
+
+      final solid = await sample(const Color(0xffff6a1a));
+      final faded = await sample(const Color(0x80ff6a1a));
+      expect(solid, greaterThan(30));
+      expect(faded, closeTo(solid * 128 / 255, 1));
+    }
+  });
+
   test('captures a glass mark with no mounted widget or controller', () async {
     final definition = getAvatarExample('mug')!;
     final pose = computeAvatarPose(
