@@ -381,10 +381,27 @@ class _SvgCanvas implements Canvas {
     }
   }
 
-  @override
-  void drawRRect(RRect rect, Paint paint) =>
-      drawPath(Path()..addRRect(rect), paint,
-          pathData: () => roundedRectSvgPath(rect));
+  void drawMarkCapsule(Rect rect, Color color) {
+    final radius = rect.width / 2;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    if (commands != null) {
+      drawPath(path, Paint()..color = color);
+      return;
+    }
+    final r = _sceneRounded(radius);
+    final left = _sceneRounded(rect.left);
+    final right = _sceneRounded(rect.right);
+    final top = _sceneRounded(rect.top + radius);
+    final bottom = _sceneRounded(rect.bottom - radius);
+    final source = rect.width == rect.height
+        ? 'M$right ${_sceneRounded(rect.center.dy)}'
+            'A$r $r 0 1 1 $left ${_sceneRounded(rect.center.dy)}'
+            'A$r $r 0 1 1 $right ${_sceneRounded(rect.center.dy)}Z'
+        : 'M$left ${top}A$r $r 0 0 1 $right ${top}L$right $bottom'
+            'A$r $r 0 0 1 $left ${bottom}Z';
+    _drawSolidPath(path, color, source: source);
+  }
 
   String _matrixText() {
     final m = _matrix;

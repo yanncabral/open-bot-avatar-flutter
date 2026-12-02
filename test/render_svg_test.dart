@@ -427,9 +427,10 @@ void main() {
     };
     final dots = RegExp(r'<use href="#([^"]+)" fill="#ff6a1a"').allMatches(svg);
     expect(dots, hasLength(3));
+    expect(dots.map((dot) => dot[1]).toSet(), hasLength(1));
     for (final dot in dots) {
       final source = paths[dot[1]]!;
-      expect('A'.allMatches(source), hasLength(4));
+      expect('A'.allMatches(source), hasLength(2));
       final bounds = parseAvatarPath(source, centered: true).getBounds();
       expect(bounds.width, closeTo(bounds.height, .001));
     }

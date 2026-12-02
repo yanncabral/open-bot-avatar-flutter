@@ -649,7 +649,9 @@ class AvatarPainter extends CustomPainter {
         _drawMaterialImage(canvas, image, opacity: color.a);
       } else if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
         final renderer = surface;
-        if (renderer == null) {
+        if (canvas is _SvgCanvas) {
+          canvas.drawMarkCapsule(capsule, fill);
+        } else if (renderer == null) {
           canvas.drawRRect(
               RRect.fromRectAndRadius(
                   capsule, Radius.circular(capsule.width / 2)),

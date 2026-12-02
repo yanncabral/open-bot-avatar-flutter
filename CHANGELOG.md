@@ -1,3 +1,7 @@
+## Unreleased
+
+- Export circle and capsule marks with the original semicircular contours.
+
 ## 0.6.5
 
 - Support high-density image exports with a fixed logical display size.
