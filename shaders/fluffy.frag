@@ -93,7 +93,7 @@ float strandProgress(float rise) {
 // Roots are jittered in model space, so the same fibers remain attached to the
 // coat as it turns. The grid orientations are blended near a planar seam.
 vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow, vec3 tangent, vec3 bitangent,
-                   vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket) {
+                   vec3 normal, vec3 sweep, vec2 edge, float edgePull, float socket, float loft) {
   const float density = 1.82;
   float detail = min(1., 1. / (2.56 * pixelSize));
   float rootFraction = max(2., ceil(8. * sqrt(detail))) / 8.;
@@ -102,10 +102,12 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   vec2 position = xy * density;
   // The reference strand starts above the body and rises quadratically.
   // Fur is packed down against the socket rim.
-  float loft = socketLoft(socket);
   float rise = max(0., altitude - (.52 * loft + .065));
-  float middleProgress = strandProgress(rise / (2.7 * loft));
-  vec2 footprint = position - density * middleProgress * 2.7 * loft * lean * .86;
+  // Above the average tip, center the search on a strand long enough
+  // to reach this slice.
+  float middleLength = max(2.7 * loft, rise / .48);
+  float middleProgress = strandProgress(rise / middleLength);
+  vec2 footprint = position - density * middleProgress * middleLength * lean * .86;
   vec2 cell = floor(footprint);
   float coverage = 0.;
   vec3 samples = vec3(0.);
@@ -156,6 +158,9 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
 }
 
 vec4 strands(vec3 point, vec3 foot, vec3 normal, vec3 lean, float altitude, float socket, vec2 local) {
+  float loft = socketLoft(socket);
+  // No ribbon can reach beyond the tip of the longest possible strand.
+  if (altitude - (.52 * loft + .065) >= .48 * 3.8 * loft) return vec4(0.);
   vec3 weights = pow(abs(normal), vec3(5.));
   weights /= max(.001, dot(weights, vec3(1.)));
   vec3 tangent = normalize(cross(normal,
@@ -166,9 +171,9 @@ vec4 strands(vec3 point, vec3 foot, vec3 normal, vec3 lean, float altitude, floa
   vec2 radial = local * vec2(1.7, 1.) + vec2(.001);
   vec2 edge = vec2(-radial.y, radial.x) / max(length(radial), .001);
   float edgePull = .88 * (1. - smoothstep(.4, 3.5, socket));
-  return weights.x * strandSection(point.zy, lean.zy, 11., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket) +
-         weights.y * strandSection(point.xz, lean.xz, 21., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket) +
-         weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket);
+  return weights.x * strandSection(point.zy, lean.zy, 11., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket, loft) +
+         weights.y * strandSection(point.xz, lean.xz, 21., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket, loft) +
+         weights.z * strandSection(point.xy, lean.xy, 31., altitude, flow, tangent, bitangent, normal, lean, edge, edgePull, socket, loft);
 }
 
 vec3 dye(float exposure, float diffuse, float fiberLight, float fill) {
@@ -456,6 +461,7 @@ vec4 traceCoat(vec2 xy) {
     vec4 fibers = socket > .02
       ? strands(fiberSample, foot, n, lean, fiberAltitude, socket, local.xy)
       : vec4(0.);
+    if (fiberOnly && alpha * (fibers.x * .72) < .001) continue;
     vec3 root = foot - (1.05 / 3.05) * altitude * lean;
     if (fiberOnly && fibers.x > .001) {
       float tip = fibers.z / fibers.x;
