@@ -1,9 +1,12 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/fluffy_body.dart'
+    show webFluffyContextEpoch;
 import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 // Flutter widget tests use software rendering for the asynchronous coat.
@@ -637,6 +640,13 @@ void main() {
       await tester.pumpWidget(avatar(const Color(0x80ff6a1a)));
       expect(coat(), same(turned));
       expect(painter().color, const Color(0x80ff6a1a));
+      if (kIsWeb) {
+        webFluffyContextEpoch.value++;
+        await tester.pump();
+        final restored = await waitForCoat();
+        expect(restored, isNotNull);
+        expect(restored, isNot(same(turned)));
+      }
       await tester.pumpWidget(const SizedBox());
     });
     controller.dispose();

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'dye_ramp.dart';
 import 'fiber_texture.dart';
 import 'fluffy_detail.dart';
@@ -24,6 +26,8 @@ typedef _MeshBuffers = ({
   JSObject strands,
   List<JSObject> buffers,
 });
+
+final webFluffyContextEpoch = ValueNotifier(0);
 
 bool get webFluffyCanAnimate => _fast;
 
@@ -79,6 +83,14 @@ Uint8List? renderWebFluffy(
         event.preventDefault();
         _renderer = null;
         _fast = false;
+      }).toJS);
+  canvas.addEventListener(
+      'webglcontextrestored',
+      (() {
+        if (_context?.canvas != canvas) return;
+        _renderer = null;
+        _fast = false;
+        webFluffyContextEpoch.value++;
       }).toJS);
   return (canvas: canvas, gl: gl);
 }

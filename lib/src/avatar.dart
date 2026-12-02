@@ -184,6 +184,7 @@ typedef _CoatStyle = ({
   Color color,
   Color ink,
   double pixelsPerUnit,
+  int contextEpoch,
 });
 
 class _OpenBotAvatarState extends State<OpenBotAvatar>
@@ -239,7 +240,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 approximateEyes: reuse && widget.eyeColor.a > 0,
                 color: widget.color.withValues(alpha: 1),
                 ink: widget.eyeColor,
-                pixelsPerUnit: _surfacePixelsPerUnit
+                pixelsPerUnit: _surfacePixelsPerUnit,
+                contextEpoch: webFluffyContextEpoch.value
               ),
             )
           : null;
@@ -470,6 +472,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
     WidgetsBinding.instance.addObserver(this);
     widget.controller?.addListener(_refresh);
+    if (kIsWeb) webFluffyContextEpoch.addListener(_restoreFluffyContext);
+  }
+
+  void _restoreFluffyContext() {
+    if (widget.material != AvatarMaterial.fluffy ||
+        widget.customMaterial != null) return;
+    _clearMarkSurfaces();
+    _refresh();
   }
 
   @override
@@ -970,6 +980,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (kIsWeb) webFluffyContextEpoch.removeListener(_restoreFluffyContext);
     widget.controller?.removeListener(_refresh);
     _pointer?.detach(_pointerChanged);
     _surfaceRequest = null;
