@@ -442,7 +442,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final label = widget.label ?? widget.definition.name;
     return label.isEmpty
         ? result
-        : Semantics(image: true, label: label, child: result);
+        : Semantics(
+            image: true,
+            label: label,
+            textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+            child: result,
+          );
   }
 
   @override

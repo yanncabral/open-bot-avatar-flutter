@@ -15,7 +15,6 @@ void main() {
       child: OpenBotAvatar(
         definition: getAvatarExample('mug')!,
         still: true,
-        label: '',
       ),
     ));
     double density() =>
@@ -23,6 +22,7 @@ void main() {
                 as AvatarPainter)
             .devicePixelRatio;
 
+    expect(find.bySemanticsLabel('Mug'), findsOneWidget);
     expect(density(), 1);
     tester.view.devicePixelRatio = 2;
     await tester.pump();
