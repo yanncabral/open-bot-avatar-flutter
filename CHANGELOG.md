@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Inline CSS scene mark paths so overlays need no document-wide IDs for marks.
 - Match reference affine matrix precision for CSS scene mark overlays.
 - Let CSS scene state marks inherit the host theme color.
 - Skip custom mark parts with empty or non-finite bounds across all renderers.

@@ -445,10 +445,20 @@ class _SvgCanvas implements Canvas {
   }
 
   void _drawSolidPath(Path path, Color color,
-          {String? source, String? Function()? pathData}) =>
-      _drawPath(path, _themeFills ? 'currentColor' : _svgColor(color),
-          _themeFills ? 1 : color.a,
-          source: source, pathData: pathData);
+      {String? source, String? Function()? pathData}) {
+    if (_themeFills) {
+      final data = source == null
+          ? pathData?.call() ?? _svgPath(path)
+          : _canonicalSvgPath(source);
+      final rule =
+          path.fillType == PathFillType.evenOdd ? 'evenodd' : 'nonzero';
+      _draws.write('<path d="$data" fill="currentColor" '
+          'fill-rule="$rule" transform="matrix(${_matrixText()})"/>');
+      return;
+    }
+    _drawPath(path, _svgColor(color), color.a,
+        source: source, pathData: pathData);
+  }
 
   void _drawPath(Path path, String fill, double opacity,
       {String? source, String? Function()? pathData}) {
@@ -497,7 +507,8 @@ class _SvgCanvas implements Canvas {
 
   String finishContent() {
     if (_draws.isEmpty) return '';
-    final content = '<defs>$_defs</defs>$_draws';
+    final content =
+        _defs.isEmpty ? _draws.toString() : '<defs>$_defs</defs>$_draws';
     final prefix = 'oba-${avatarSeed(content).toRadixString(36)}-';
     return content.replaceAll('@@', prefix);
   }

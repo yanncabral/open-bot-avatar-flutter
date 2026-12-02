@@ -85,7 +85,8 @@ void main() {
       reducedMotion: true,
     );
     expect(thinking.body, 0);
-    expect('<use '.allMatches(thinking.front), hasLength(3));
+    expect('<path '.allMatches(thinking.front), hasLength(3));
+    expect(thinking.front, isNot(contains('<defs>')));
     expect(thinking.back, isEmpty);
     expect('fill="currentColor"'.allMatches(thinking.front), hasLength(3));
     final themed = buildAvatarSceneFrame(
