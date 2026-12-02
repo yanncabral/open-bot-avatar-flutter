@@ -90,6 +90,25 @@ void main() {
     expect(placed.single.growth, 1);
   });
 
+  test('flat mark outlines use the reference rounded arc coordinates', () {
+    final frame = buildAvatarFrame(
+      definition: getAvatarExample('controller')!,
+      state: AvatarState.blocked,
+      reducedMotion: true,
+    );
+
+    // Controller's bar and dot paths from avatarFrame at e10afe4.
+    final bounds = frame.commands
+        .whereType<AvatarPathCommand>()
+        .map((command) => command.path.getBounds())
+        .toList();
+    expect(bounds, hasLength(2));
+    expect(bounds.first.width, closeTo(12.52, 1e-5));
+    expect(bounds.first.height, closeTo(29.80, 1e-5));
+    expect(bounds.last.width, closeTo(13.70, 1e-5));
+    expect(bounds.last.height, closeTo(13.70, 1e-5));
+  });
+
   test('marks retain tiny nonzero scales in captured vector frames', () {
     final mark = AvatarMarkDefinition(
       id: 'scaled',

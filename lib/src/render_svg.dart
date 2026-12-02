@@ -380,10 +380,9 @@ class _SvgCanvas implements Canvas {
     }
   }
 
-  void drawMarkCapsule(Rect rect, Color color) {
+  void drawMarkCapsule(Rect rect, Color color, {required bool builtIn}) {
     final radius = rect.width / 2;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final path = Path()..addRRect(_markCapsuleOutline(rect, builtIn: builtIn));
     if (commands != null) {
       drawPath(path, Paint()..color = color);
       return;

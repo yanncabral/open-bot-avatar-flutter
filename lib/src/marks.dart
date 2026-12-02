@@ -115,4 +115,4 @@ enum AvatarMark implements AvatarMarkShape {
 }
 
 typedef WeightedMark = ({AvatarMarkShape mark, double weight});
-typedef PlacedMarkPart = ({AvatarMarkPart part, double growth});
+typedef PlacedMarkPart = ({AvatarMarkPart part, double growth, bool builtIn});

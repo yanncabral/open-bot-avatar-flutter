@@ -262,7 +262,8 @@ class AvatarFrame {
         if (part.scale == 0) continue;
         final bounds = part.capsule ?? part.outline?.getBounds();
         if (bounds == null || !bounds.isFinite || bounds.isEmpty) continue;
-        placed.add((part: part, growth: growth));
+        placed.add(
+            (part: part, growth: growth, builtIn: entry.mark is AvatarMark));
       }
     }
     return placed;
@@ -629,7 +630,7 @@ class AvatarPainter extends CustomPainter {
         current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
     final fill = srgbColor(color);
     for (final entry in placed) {
-      final (:part, :growth) = entry;
+      final (:part, :growth, :builtIn) = entry;
       final turn = part.turn.isFinite ? part.turn : 0.0;
       final offset = part.offset.isFinite ? part.offset : Offset.zero;
       final scale = (part.scale.isFinite ? part.scale : 1.0) * growth;
@@ -652,11 +653,9 @@ class AvatarPainter extends CustomPainter {
       } else if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
         final renderer = surface;
         if (canvas is _SvgCanvas) {
-          canvas.drawMarkCapsule(capsule, fill);
+          canvas.drawMarkCapsule(capsule, fill, builtIn: builtIn);
         } else if (renderer == null) {
-          canvas.drawRRect(
-              RRect.fromRectAndRadius(
-                  capsule, Radius.circular(capsule.width / 2)),
+          canvas.drawRRect(_markCapsuleOutline(capsule, builtIn: builtIn),
               Paint()..color = fill);
         } else {
           renderer.capsule(canvas, capsule, color, pixelsPerUnit);
@@ -731,6 +730,19 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.markSurfaces != markSurfaces ||
       oldDelegate.markImages != markImages ||
       oldDelegate.devicePixelRatio != devicePixelRatio;
+}
+
+RRect _markCapsuleOutline(Rect box, {required bool builtIn}) {
+  final radius = box.width / 2;
+  if (!builtIn) {
+    return RRect.fromRectAndRadius(box, Radius.circular(radius));
+  }
+  // The upstream flat Canvas fills the capsule from its SVG arcs. The
+  // material renderers instead use the original, unrounded box.
+  final r = eyePathCoordinate(radius);
+  final top = eyePathCoordinate(box.top + radius);
+  final bottom = eyePathCoordinate(box.bottom - radius);
+  return RRect.fromLTRBR(-r, top - r, r, bottom + r, Radius.circular(r));
 }
 
 void _about(Canvas canvas, Offset center, void Function() transform) {
