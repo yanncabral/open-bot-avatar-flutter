@@ -12,15 +12,24 @@ enum AvatarMotion { idle, thinking, happy }
 typedef AvatarView = ({double yaw, double pitch});
 
 /// The outgoing state of a transition, with its age frozen at the change.
-/// [progress] is the eased blend weight in the range 0 to 1.
+/// [progress] is the eased blend weight in the range 0 to 1. Explicit [state]
+/// and [mood] override the corresponding defaults from the legacy preset.
 class AvatarMotionBlend {
   const AvatarMotionBlend({
-    required this.state,
+    AvatarBehavior? state,
+    AvatarMood? mood,
+    AvatarMotion? motion,
     required this.progress,
-    this.mood = AvatarMood.neutral,
     this.stateAge,
     this.previous,
-  });
+  })  : state = state ??
+            (motion == AvatarMotion.thinking
+                ? AvatarState.thinking
+                : AvatarState.idle),
+        mood = mood ??
+            (motion == AvatarMotion.happy
+                ? AvatarMood.happy
+                : AvatarMood.neutral);
 
   final AvatarBehavior state;
   final AvatarMood mood;

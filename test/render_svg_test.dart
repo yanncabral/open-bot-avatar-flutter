@@ -48,6 +48,43 @@ void main() {
             renderAvatarSvg(definition: definition, time: 2, pose: incoming)));
   });
 
+  test('outgoing presets work inside interrupted transitions', () {
+    final mug = getAvatarExample('mug')!;
+    const preset = AvatarMotionBlend(
+      motion: AvatarMotion.happy,
+      state: AvatarState.waiting,
+      progress: .4,
+      previous: AvatarMotionBlend(
+        motion: AvatarMotion.thinking,
+        progress: .6,
+      ),
+    );
+    const explicit = AvatarMotionBlend(
+      state: AvatarState.waiting,
+      mood: AvatarMood.happy,
+      progress: .4,
+      previous: AvatarMotionBlend(
+        state: AvatarState.thinking,
+        progress: .6,
+      ),
+    );
+    String frame(AvatarMotionBlend blend) => renderAvatarSvg(
+          definition: mug,
+          state: AvatarState.done,
+          motionBlend: blend,
+          time: 2,
+        );
+    expect(frame(preset), frame(explicit));
+    expect(
+      frame(const AvatarMotionBlend(
+        motion: AvatarMotion.happy,
+        mood: AvatarMood.neutral,
+        progress: .4,
+      )),
+      frame(const AvatarMotionBlend(state: AvatarState.idle, progress: .4)),
+    );
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   final definition = getAvatarExample('mug')!;
 
