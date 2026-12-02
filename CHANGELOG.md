@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference CSS scene placement by using contour bounds for slice viewports.
 - Defer live fluffy raster requests while the widget ticker is muted.
 - Match the reference half-unit depth steps across widgets and exports.
 - Export flat CSS 3D scene markup and the corresponding per-frame animation data with upstream CSS precision.

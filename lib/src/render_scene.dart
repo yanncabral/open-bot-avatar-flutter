@@ -27,9 +27,13 @@ String renderAvatarScene({
         '<div data-stack="$axis" style="${_sceneFill}transform-style:preserve-3d">');
     for (final slice in slices) {
       final path = slice.outline;
-      final box = path.getBounds().inflate(.3);
-      final source = slice.contours != null
-          ? svgSliceContours(slice.contours!)
+      final contours = slice.contours;
+      final box = (contours == null
+              ? slice.authoredBounds ?? path.getBounds()
+              : _sceneContourBounds(contours))
+          .inflate(.3);
+      final source = contours != null
+          ? svgSliceContours(contours)
           : depth == 0
               ? _canonicalSvgPath(geometry.sourcePath)
               : volume.coreSvgOutline(path, geometry._svgContours) ??
@@ -88,6 +92,20 @@ String renderAvatarScene({
       '${stack(volume.depthSlices, 'z')}${stack(volume.horizontalSlices, 'x')}'
       '${volume.eyePlanes.indexed.map((entry) => eye(entry.$1, entry.$2)).join()}'
       '</div></div>${overlay('front')}</div>';
+}
+
+Rect _sceneContourBounds(List<List<Offset>> contours) {
+  var left = double.infinity, top = double.infinity;
+  var right = double.negativeInfinity, bottom = double.negativeInfinity;
+  for (final contour in contours) {
+    for (final point in contour) {
+      left = math.min(left, point.dx);
+      top = math.min(top, point.dy);
+      right = math.max(right, point.dx);
+      bottom = math.max(bottom, point.dy);
+    }
+  }
+  return Rect.fromLTRB(left, top, right, bottom);
 }
 
 String _sceneKey(AvatarDefinition definition, double depth) =>

@@ -14,6 +14,8 @@ void main() {
     // Full stack lengths from the reference buildVolume at natural depth.
     expect('<svg '.allMatches(stack('z')), hasLength(29));
     expect('<svg '.allMatches(stack('x')), hasLength(38));
+    expect(stack('z'), startsWith('<svg viewBox="20.39 33.01 59.23 35.14"'));
+    expect(stack('z'), contains('viewBox="8.39 21.01 83.22 60.18"'));
     expect(stack('z'), contains('translateZ('));
     expect(stack('x'), contains('rotateY(90deg)'));
     expect('data-eye='.allMatches(scene), hasLength(2));

@@ -20,6 +20,7 @@ typedef VolumeSlice = ({
   Path outline,
   Path? windingOutline,
   List<List<Offset>>? contours,
+  Rect? authoredBounds,
 });
 typedef _ThinBox = ({int left, int top, int right, int bottom, double peak});
 typedef EyePlane = ({Offset center, double height, Offset slope});
@@ -217,6 +218,7 @@ class AvatarVolume {
           outline: outline,
           windingOutline: null,
           contours: null,
+          authoredBounds: bounds,
         )
       ],
     for (final part in _parts) _orderedDepthSlices(part),
@@ -670,6 +672,7 @@ class _VolumePart {
       outline: outline,
       windingOutline: _coreWinding,
       contours: null,
+      authoredBounds: bounds,
     );
     if (halfDepth <= .05) return;
     final wall = halfDepth - filletDepth;
@@ -702,6 +705,7 @@ class _VolumePart {
         outline: path,
         windingOutline: path,
         contours: contours,
+        authoredBounds: null,
       );
       yield (
         axis: axis,
@@ -710,6 +714,7 @@ class _VolumePart {
         outline: path,
         windingOutline: path,
         contours: contours,
+        authoredBounds: null,
       );
     }
 
@@ -899,6 +904,7 @@ class _VolumePart {
         outline: path,
         windingOutline: path,
         contours: contours,
+        authoredBounds: null,
       );
     }
   }
