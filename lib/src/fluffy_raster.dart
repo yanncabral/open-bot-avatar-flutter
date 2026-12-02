@@ -132,6 +132,15 @@ class FluffyRaster {
     final det = abx * acy - aby * acx;
     if (det.abs() < 1e-10 || (cullBack && det < 0)) return;
 
+    // A sample on a shared edge belongs to a single triangle, including
+    // when the two triangles of a two-sided strand have opposite winding.
+    final winding = det > 0 ? 1 : -1;
+    bool isTopLeft(double dx, double dy) =>
+        dy * winding < 0 || (dy == 0 && dx * winding > 0);
+    final edgeAB = isTopLeft(abx, aby);
+    final edgeBC = isTopLeft(cx - bx, cy - by);
+    final edgeCA = isTopLeft(-acx, -acy);
+
     final minX = math.min(ax, math.min(bx, cx));
     final maxX = math.max(ax, math.max(bx, cx));
     final stamp = accepts == null ? 0 : ++_coverageStamp;
@@ -155,7 +164,15 @@ class FluffyRaster {
           final px = x + sx - ax;
           final wb = (px * acy - bTerm) / det;
           final wc = (cTerm - aby * px) / det;
-          if (wb < 0 || wc < 0 || wb + wc > 1) continue;
+          final wa = 1 - (wb + wc);
+          if (wa < 0 ||
+              wb < 0 ||
+              wc < 0 ||
+              (wa == 0 && !edgeBC) ||
+              (wb == 0 && !edgeCA) ||
+              (wc == 0 && !edgeAB)) {
+            continue;
+          }
           final pixel = row + x;
           final index = pixel * 4 + sample;
           final z = az + wb * abz + wc * acz;

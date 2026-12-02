@@ -382,6 +382,33 @@ void main() {
     expect(raster.triangle.first, -1);
   });
 
+  test('a shared strand edge owns a sample independent of draw order', () {
+    final positions = Float32List.fromList([
+      -.5,
+      -.125,
+      0,
+      .5,
+      -.125,
+      0,
+      -.5,
+      -.5,
+      0,
+      -.5,
+      .5,
+      0,
+    ]);
+    int edgeOwner({required bool reverse}) {
+      final raster = FluffyRaster(1, .5);
+      for (final id in reverse ? [3, 2] : [2, 3]) {
+        raster.addTriangle(positions, 0, 1, id, id);
+      }
+      return raster.triangle[2];
+    }
+
+    expect(edgeOwner(reverse: false), 3);
+    expect(edgeOwner(reverse: true), 3);
+  });
+
   test('fluffy raster resolves projected depth and partial pixel coverage', () {
     final raster = FluffyRaster(2, 1);
     final projected = Float32List.fromList([
