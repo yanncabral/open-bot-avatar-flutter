@@ -89,6 +89,10 @@ class AvatarGeometry {
   }
 
   final String sourcePath;
+  late final _svgContours = RegExp('M[^M]*')
+      .allMatches(_canonicalSvgPath(sourcePath))
+      .map((match) => match[0]!)
+      .toList();
   late final Path path;
   final _reversedContours = <Path>[];
   final _polygons = <List<Offset>>[];
@@ -399,6 +403,10 @@ class AvatarPainter extends CustomPainter {
       } else if (object.contours case final contours?
           when canvas is _SvgCanvas) {
         canvas.drawSlicePath(object.path, bodyPaint, contours);
+      } else if (canvas is _SvgCanvas && !object.eye) {
+        canvas.drawPath(object.path, bodyPaint,
+            pathData: () =>
+                volume.coreSvgOutline(object.path, geometry._svgContours));
       } else {
         canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
       }

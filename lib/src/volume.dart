@@ -97,12 +97,14 @@ class AvatarVolume {
       List<List<Offset>>? polygons,
       List<Path>? reversedContours}) {
     final metrics = outline.computeMetrics().toList();
+    _sourceContourCount = metrics.length;
     final aligned = polygons != null && polygons.length == metrics.length;
     final reverseAligned = reversedContours?.length == metrics.length;
     final contours = [
       for (final (i, metric) in metrics.indexed)
         if (metric.length > .01)
           _Contour(
+              i,
               metric,
               aligned && polygons[i].length >= 3 ? polygons[i] : null,
               reverseAligned ? reversedContours![i] : null),
@@ -163,6 +165,7 @@ class AvatarVolume {
               : null;
       final part = _VolumePart(solid, cuts, profile, depth / 6);
       parts.add(part);
+      _coreSources[part.outline] = [solid.index, ...cuts.map((c) => c.index)];
     }
 
     if (parts.isEmpty) {
@@ -192,6 +195,18 @@ class AvatarVolume {
   late final List<EyePlane> eyePlanes;
   final _parts = <_VolumePart>[];
   Path? _flatOutline;
+  late final int _sourceContourCount;
+  final _coreSources = Map<Path, List<int>>.identity();
+
+  /// Associates a central slice with its authored outer contour and cutouts.
+  String? coreSvgOutline(Path path, List<String> sourceContours) {
+    final indices = _coreSources[path];
+    if (indices == null || sourceContours.length != _sourceContourCount) {
+      return null;
+    }
+    return indices.map((index) => sourceContours[index]).join();
+  }
+
   late final _depthStacks = <List<VolumeSlice>>[
     if (_flatOutline case final outline?)
       [
@@ -313,7 +328,8 @@ class AvatarVolume {
 }
 
 class _Contour {
-  _Contour(PathMetric metric, List<Offset>? polygon, this.reversedPath)
+  _Contour(
+      this.index, PathMetric metric, List<Offset>? polygon, this.reversedPath)
       : path = (metric.extractPath(0, metric.length)..close()),
         points = polygon ?? _samples(metric) {
     bounds = Rect.fromLTRB(
@@ -324,6 +340,7 @@ class _Contour {
     );
   }
 
+  final int index;
   final Path? reversedPath;
 
   static List<Offset> _samples(PathMetric metric) {

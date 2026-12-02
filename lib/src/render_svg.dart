@@ -318,13 +318,14 @@ class _SvgCanvas implements Canvas {
   }
 
   @override
-  void drawPath(Path path, Paint paint) {
+  void drawPath(Path path, Paint paint, {String? Function()? pathData}) {
     if (commands case final commands?) {
       if (paint.color.a > 0) {
         commands.add(AvatarPathCommand._(path, _matrix, color: paint.color));
       }
     } else {
-      _drawPath(path, _svgColor(paint.color), paint.color.a);
+      _drawPath(path, _svgColor(paint.color), paint.color.a,
+          pathData: pathData);
     }
   }
 
@@ -360,16 +361,11 @@ class _SvgCanvas implements Canvas {
   }
 
   void drawSlicePath(Path path, Paint paint, List<List<Offset>> contours) {
-    if (commands != null) {
-      drawPath(path, paint);
-    } else {
-      _drawPath(path, _svgColor(paint.color), paint.color.a,
-          contours: contours);
-    }
+    drawPath(path, paint, pathData: () => svgSliceContours(contours));
   }
 
   void _drawPath(Path path, String fill, double opacity,
-      {String? source, List<List<Offset>>? contours}) {
+      {String? source, String? Function()? pathData}) {
     if (opacity <= 0) return;
     final rule = path.fillType;
     String define(String id, String data) {
@@ -381,16 +377,13 @@ class _SvgCanvas implements Canvas {
     final String id;
     if (source != null) {
       id = _sourcePaths.putIfAbsent((source, rule), () {
-        final data = StringBuffer();
-        parseAvatarPath(source,
-            centered: true, canonical: data, preserveCanonicalPrecision: true);
-        return define('@@s${_sourcePaths.length}', data.toString());
+        return define('@@s${_sourcePaths.length}', _canonicalSvgPath(source));
       });
     } else {
       id = _paths.putIfAbsent(
           path,
-          () => define('@@p${_paths.length}',
-              contours == null ? _svgPath(path) : svgSliceContours(contours)));
+          () => define(
+              '@@p${_paths.length}', pathData?.call() ?? _svgPath(path)));
     }
     final m = _matrix;
     final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
@@ -422,6 +415,13 @@ class _SvgCanvas implements Canvas {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnsupportedError(
       'SVG export cannot record ${invocation.memberName}.');
+}
+
+String _canonicalSvgPath(String source) {
+  final data = StringBuffer();
+  parseAvatarPath(source,
+      centered: true, canonical: data, preserveCanonicalPrecision: true);
+  return data.toString();
 }
 
 String _svgPath(Path path) {

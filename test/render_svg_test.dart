@@ -185,6 +185,22 @@ void main() {
     expect(marked, contains(RegExp(r'd="M-6\.1234 -4(?:\.0)?Q[^"]+A[^"]+Z"')));
   });
 
+  test('SVG retains the original curved cutout of a central slice', () {
+    final svg = renderAvatarSvg(
+      definition: definition,
+      depth: 6,
+      reducedMotion: true,
+      view: (yaw: .3, pitch: 0),
+    );
+    // Both the handle and its cutout must have cubic commands in one path.
+    final path = RegExp(
+      r'<path id="([^"]+)" fill-rule="nonzero" d="M68(?:\.0)? 36(?:\.0)?C[^"]+'
+      r'ZM69(?:\.0)? 45(?:\.0)?L[^"]*C[^"]+Z"',
+    ).firstMatch(svg);
+    expect(path, isNotNull);
+    expect(svg, contains('href="#${path![1]}" fill="#ff6a1a"'));
+  });
+
   test('SVG preserves quadratic curves on depth and side slices', () {
     final controller = getAvatarExample('controller')!;
     for (final yaw in [.3, 1.57]) {
