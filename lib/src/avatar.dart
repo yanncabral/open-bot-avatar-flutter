@@ -610,8 +610,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     // AvatarPainter applies opacity when it composites each cached image.
     final color = widget.color.withValues(alpha: 1);
     if (_markImagePigment != color) {
-      _clearMarkImages();
-      _markModels.clear();
+      _clearMarkSurfaces();
       _markImagePigment = color;
     }
     final active = <Object>{
@@ -637,6 +636,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _markImageJobs.remove(evicted);
         _markImages.remove(evicted)?.image.dispose();
         _markModels.remove(evicted);
+        _markSurfaces.remove(evicted)?.dispose();
       }
 
       final double density;
@@ -671,21 +671,43 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             generation != _markImageGeneration ||
             _markImageJobs[key] != job) return;
         FluffyBodyImage? mark;
+        SurfaceRenderer? fallback;
         try {
           mark = await render();
         } on Exception {
-          // The Canvas mark remains available while the mesh is unavailable.
+          final volume = _markModels[key];
+          if (volume != null) {
+            try {
+              fallback = await SurfaceRenderer.load(volume,
+                  highQuality:
+                      SurfaceRenderer.markHighQuality(volume, pixelsPerUnit),
+                  fluffy: true);
+            } on Exception {
+              // The outline can still be painted directly on the canvas.
+            }
+          }
         }
         if (!mounted ||
             generation != _markImageGeneration ||
             _markImageJobs[key] != job) {
           mark?.image.dispose();
+          fallback?.dispose();
           return;
         }
         _markImageJobs.remove(key);
-        if (mark == null) return;
-        _markImages.remove(key)?.image.dispose();
-        _markImages[key] = mark;
+        if (mark != null) {
+          _markImages.remove(key)?.image.dispose();
+          _markImages[key] = mark;
+          _markSurfaces.remove(key)?.dispose();
+        } else if (fallback != null &&
+            key is String &&
+            _markImages[key] == null) {
+          _markSurfaces.remove(key)?.dispose();
+          _markSurfaces[key] = fallback;
+        } else {
+          fallback?.dispose();
+          return;
+        }
         final value = _frame.value;
         _repaintMaterial();
         _prepareFluffyMarks(value.placedMarks ?? const []);
