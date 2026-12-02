@@ -20,6 +20,34 @@ void main() {
     expect(settled.previous, isNull);
   });
 
+  test('replacing a custom state keeps its age and uses the new definition',
+      () {
+    final animator = AvatarAnimator();
+    final initial = AvatarStateDefinition(
+        id: 'custom', startAge: 2, builder: (context) => AvatarPose(roll: 10));
+    final replacement = AvatarStateDefinition(
+        id: 'custom',
+        startAge: 8,
+        builder: (context) =>
+            AvatarPose(roll: 20 + (context.mood == AvatarMood.happy ? 10 : 0)));
+    animator.step(now: 1, state: initial, mood: AvatarMood.neutral);
+    final update =
+        animator.step(now: 1.25, state: replacement, mood: AvatarMood.neutral);
+    expect(update.state, same(replacement));
+    expect(update.stateAge, 2.25);
+    expect(update.moving, isFalse);
+    expect(update.poseAt(avatarId: 'mug', time: 1.25).roll, 20);
+
+    final transition =
+        animator.step(now: 1.5, state: replacement, mood: AvatarMood.happy);
+    expect(transition.stateAge, 2.5);
+    expect(transition.moving, isTrue);
+    expect(transition.poseAt(avatarId: 'mug', time: 1.5).roll, 20);
+    final settled =
+        animator.step(now: 3, state: replacement, mood: AvatarMood.happy);
+    expect(settled.poseAt(avatarId: 'mug', time: 3).roll, 30);
+  });
+
   test('pointer gaze respects eye origin and minimum reach', () {
     const bounds = Rect.fromLTWH(30, 45, 80, 80);
     const eyes = Offset(.25, .75);
