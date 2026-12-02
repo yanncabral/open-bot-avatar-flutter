@@ -3,6 +3,25 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
 
 void main() {
+  test('JSON validation reports independent fields and path errors together',
+      () {
+    final result = validateAvatar({
+      'version': 2,
+      'id': 'invalid slug',
+      'name': 'Example',
+      'body': {'path': 'M20 20R80 80', 'extra': true},
+      'eyes': {'x': 50, 'y': 50, 'spacing': 'wide'},
+    });
+    expect(result.ok, isFalse);
+    expect(result.errors, [
+      'version must be 1',
+      startsWith('id must be a lowercase slug'),
+      startsWith('unknown field "body.extra"'),
+      'eyes.spacing, eyes.scale must be finite numbers',
+      startsWith('body.path:'),
+    ]);
+  });
+
   test('JSON import closes contours and preserves nonzero holes', () {
     final definition = AvatarDefinition.fromJson({
       'version': 1,

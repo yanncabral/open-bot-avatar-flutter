@@ -54,74 +54,125 @@ class AvatarValidation {
 }
 
 AvatarValidation validateAvatar(Object? input) {
+  final Object? json;
   try {
-    final Object? json = input is String ? jsonDecode(input) : input;
-    final root =
-        _object(json, 'avatar', {'version', 'id', 'name', 'body', 'eyes'});
-    final id = root['id'];
-    final name = root['name'];
-    if (root['version'] != 1)
-      throw const FormatException('Expected version 1.');
-    if (id is! String ||
-        !RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$').hasMatch(id)) {
-      throw const FormatException('id must be a lowercase slug.');
-    }
-    if (name is! String ||
-        name.trim().isEmpty ||
-        name.trim().length > 40 ||
-        RegExp(r'[\x00-\x1f<>]').hasMatch(name.trim())) {
-      throw const FormatException(
-          'name must be 1–40 printable characters without angle brackets.');
-    }
-    final body = _object(root['body'], 'body', {'path'});
-    final data = body['path'];
-    if (data is! String)
-      throw const FormatException('body.path must be a string.');
-    final path = parseAvatarPath(data);
-    final bounds = _outlineBounds(path);
-    if (!bounds.isFinite ||
-        bounds.left < 6 ||
-        bounds.top < 6 ||
-        bounds.right > 94 ||
-        bounds.bottom > 94) {
-      throw const FormatException(
-          'The silhouette must fit in the 6–94 safe area.');
-    }
-    if (bounds.longestSide < 40 || bounds.shortestSide < 14) {
-      throw const FormatException(
-          'The silhouette must be at least 40 by 14 units.');
-    }
-    var area = 0;
-    for (var y = bounds.top.floor(); y < bounds.bottom && area < 600; y++) {
-      for (var x = bounds.left.floor(); x < bounds.right; x++) {
-        if (path.contains(Offset(x + .5, y + .5))) area++;
-      }
-    }
-    if (area < 600)
-      throw const FormatException(
-          'The silhouette needs at least 600 square units of fill.');
-    final eye = _object(root['eyes'], 'eyes', {'x', 'y', 'spacing', 'scale'});
-    final eyes = AvatarEyes(
-        x: _number(eye, 'x'),
-        y: _number(eye, 'y'),
-        spacing: _number(eye, 'spacing'),
-        scale: _number(eye, 'scale'));
-    if (eyes.scale < .6 || eyes.scale > 1.8) {
-      throw const FormatException('Eye scale must be between 0.6 and 1.8.');
-    }
-    if (eyes.spacing < 7 * eyes.scale || eyes.spacing > 40) {
-      throw const FormatException(
-          'Eye spacing must be between seven times the scale and 40.');
-    }
-    if (!eyeOutlinesFit(path, eyes, eyes.scale, Offset.zero, 1.2)) {
-      throw const FormatException(
-          'Both eyes need 1.2 units of margin inside the silhouette.');
-    }
-    return AvatarValidation._(
-        AvatarDefinition(id: id, name: name.trim(), path: data, eyes: eyes),
-        const []);
+    json = input is String ? jsonDecode(input) : input;
   } on FormatException catch (error) {
     return AvatarValidation._(null, [error.message]);
+  }
+  if (json is! Map<Object?, Object?>) {
+    return const AvatarValidation._(null, ['definition must be a JSON object']);
+  }
+  final errors = <String>[];
+  _checkFields(
+      json, '', const ['version', 'id', 'name', 'body', 'eyes'], errors);
+  if (json['version'] != 1) errors.add('version must be 1');
+  final id = json['id'];
+  if (id is! String ||
+      !RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$').hasMatch(id)) {
+    errors.add('id must be a lowercase slug of 1-40 chars [a-z0-9-]');
+  }
+  final name = json['name'] is String ? (json['name'] as String).trim() : '';
+  if (name.isEmpty ||
+      name.length > 40 ||
+      RegExp(r'[\x00-\x1f<>]').hasMatch(name)) {
+    errors.add('name must be 1-40 printable characters without < or >');
+  }
+
+  final body = json['body'];
+  String? data;
+  if (body is Map<Object?, Object?>) {
+    _checkFields(body, 'body.', const ['path'], errors);
+    final path = body['path'];
+    if (path is String) {
+      data = path;
+    } else {
+      errors.add('body.path must be a string');
+    }
+  } else {
+    errors.add('body must be an object { "path": "..." }');
+  }
+
+  final eyeFields = json['eyes'];
+  AvatarEyes? eyes;
+  if (eyeFields is Map<Object?, Object?>) {
+    const keys = ['x', 'y', 'spacing', 'scale'];
+    _checkFields(eyeFields, 'eyes.', keys, errors);
+    final bad = keys.where((key) {
+      final value = eyeFields[key];
+      return value is! num || !value.isFinite;
+    }).toList();
+    if (bad.isNotEmpty) {
+      errors.add('eyes.${bad.join(', eyes.')} must be finite numbers');
+    } else {
+      eyes = AvatarEyes(
+        x: (eyeFields['x'] as num).toDouble(),
+        y: (eyeFields['y'] as num).toDouble(),
+        spacing: (eyeFields['spacing'] as num).toDouble(),
+        scale: (eyeFields['scale'] as num).toDouble(),
+      );
+      if (eyes.scale < .6 || eyes.scale > 1.8) {
+        errors.add('Eye scale must be between 0.6 and 1.8.');
+      }
+      if (eyes.spacing < 7 * eyes.scale || eyes.spacing > 40) {
+        errors.add('Eye spacing must be between seven times the scale and 40.');
+      }
+    }
+  } else {
+    errors.add('eyes must be an object { x, y, spacing, scale }');
+  }
+
+  if (data != null) {
+    try {
+      _validateOutline(parseAvatarPath(data), eyes, errors);
+    } on FormatException catch (error) {
+      errors.add('body.path: ${error.message}');
+    }
+  }
+  if (errors.isNotEmpty || id is! String || data == null || eyes == null) {
+    return AvatarValidation._(null, List.unmodifiable(errors));
+  }
+  return AvatarValidation._(
+      AvatarDefinition(id: id, name: name, path: data, eyes: eyes), const []);
+}
+
+void _checkFields(Map<Object?, Object?> object, String prefix,
+    List<String> allowed, List<String> errors) {
+  for (final key in object.keys) {
+    if (!allowed.contains(key)) {
+      errors
+          .add('unknown field "$prefix$key" (allowed: ${allowed.join(', ')})');
+    }
+  }
+}
+
+void _validateOutline(Path path, AvatarEyes? eyes, List<String> errors) {
+  final bounds = _outlineBounds(path);
+  if (!bounds.isFinite) {
+    errors.add('The silhouette must fit in the 6–94 safe area.');
+    return;
+  }
+  if (bounds.left < 6 ||
+      bounds.top < 6 ||
+      bounds.right > 94 ||
+      bounds.bottom > 94) {
+    errors.add('The silhouette must fit in the 6–94 safe area.');
+  }
+  if (bounds.longestSide < 40 || bounds.shortestSide < 14) {
+    errors.add('The silhouette must be at least 40 by 14 units.');
+  }
+  var area = 0;
+  for (var y = bounds.top.floor() + .5; y < bounds.bottom && area < 600; y++) {
+    for (var x = bounds.left.floor() + .5; x < bounds.right; x++) {
+      if (path.contains(Offset(x, y))) area++;
+    }
+  }
+  if (area < 600) {
+    errors.add('The silhouette needs at least 600 square units of fill.');
+  }
+  if (eyes != null &&
+      !eyeOutlinesFit(path, eyes, eyes.scale, Offset.zero, 1.2)) {
+    errors.add('Both eyes need 1.2 units of margin inside the silhouette.');
   }
 }
 
@@ -161,21 +212,6 @@ bool eyeOutlinesFit(
     }
   }
   return true;
-}
-
-Map<Object?, Object?> _object(Object? value, String field, Set<String> keys) {
-  if (value is! Map<Object?, Object?> ||
-      value.keys.any((key) => !keys.contains(key))) {
-    throw FormatException('Invalid fields in $field.');
-  }
-  return value;
-}
-
-double _number(Map<Object?, Object?> fields, String key) {
-  final value = fields[key];
-  if (value is! num || !value.isFinite)
-    throw FormatException('eyes.$key must be a finite number.');
-  return value.toDouble();
 }
 
 Rect _outlineBounds(Path path) {
