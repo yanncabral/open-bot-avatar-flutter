@@ -115,16 +115,16 @@ class SurfaceField {
         halfDepth: halfDepth);
   }
 
-  static final _pendingFluffyGrids = Expando<Future<_FluffyGrid>>();
+  static final _pendingFluffyGrids =
+      Expando<Future<RenderLoadResult<_FluffyGrid>>>();
   static (AvatarVolume, _FluffyGrid)? _recentFluffyGrid;
 
-  static Future<_FluffyGrid> _sharedFluffyGrid(AvatarVolume volume) {
+  static Future<_FluffyGrid> _sharedFluffyGrid(AvatarVolume volume) async {
     final recent = _recentFluffyGrid;
     if (recent != null && identical(recent.$1, volume)) {
-      return Future.value(recent.$2);
+      return recent.$2;
     }
-    return _pendingFluffyGrids[volume] ??=
-        Zone.root.run<Future<_FluffyGrid>>(() async {
+    final pending = _pendingFluffyGrids[volume] ??= loadInRenderZone(() async {
       try {
         final grid = await compute(_fluffyGrid, _fluffyShape(volume));
         _recentFluffyGrid = (volume, grid);
@@ -133,6 +133,9 @@ class SurfaceField {
         _pendingFluffyGrids[volume] = null;
       }
     });
+    final (grid, error, stack) = await pending;
+    if (grid == null) Error.throwWithStackTrace(error!, stack!);
+    return grid;
   }
 
   static Future<SurfaceField> bakeFluffyOffThread(AvatarVolume volume) async {

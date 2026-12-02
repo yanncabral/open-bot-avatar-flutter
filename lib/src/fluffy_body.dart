@@ -12,6 +12,7 @@ import 'fluffy_socket.dart';
 import 'fluffy_strands.dart';
 import 'motion.dart';
 import 'painter.dart';
+import 'render_resources.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
 
@@ -37,7 +38,7 @@ typedef _CoatJob = ({
   _CoatFrame frame,
 });
 
-final _meshes = Expando<Map<double, Future<FluffyStrands>>>();
+final _meshes = Expando<Map<double, Future<RenderLoadResult<FluffyStrands>>>>();
 final _eyeSockets = Expando<(AvatarEyeShapeInputs, List<FluffySocket>)>();
 
 List<FluffySocket> _socketsFor(
@@ -87,17 +88,15 @@ Future<FluffyBodyImage?> renderFluffyBody(
   // when the widget crosses the socket detail threshold.
   final pending = variants.putIfAbsent(
       cell,
-      () => Zone.root.run(() async {
+      () => loadInRenderZone(() async {
             final mesh = await FluffyMesh.bakeOffThread(volume,
                 cell: cell, eyeScale: cell <= 2 ? geometry.eyeScale : null);
             return FluffyStrands(volume, mesh)..prepareGeometry();
           }));
-  final FluffyStrands mesh;
-  try {
-    mesh = await pending;
-  } catch (_) {
+  final (mesh, error, stack) = await pending;
+  if (mesh == null) {
     if (identical(variants[cell], pending)) variants.remove(cell);
-    rethrow;
+    Error.throwWithStackTrace(error!, stack!);
   }
   return _renderImage((
     geometry: mesh,
@@ -219,10 +218,10 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
       at += tile.length;
     }
   }
-  final decoder = Completer<Image>();
-  decodeImageFromPixels(
-      bytes, pixels, pixels, PixelFormat.rgba8888, decoder.complete);
-  return (image: await decoder.future, bounds: bounds);
+  return (
+    image: await decodeRenderPixels(bytes, pixels, pixels),
+    bounds: bounds
+  );
 }
 
 Uint8List _renderBand((_CoatJob, List<Uint8List>, int, int) band) {
@@ -302,11 +301,14 @@ class _CoatWorker {
   int _nextId = 0;
   bool _closed = false;
 
-  static Future<Uint8List> render(_CoatJob job, List<Uint8List> mips) =>
-      Zone.root.run(() {
-        final worker = _active ??= _CoatWorker(mips);
-        return worker._submit(job);
-      });
+  static Future<Uint8List> render(_CoatJob job, List<Uint8List> mips) async {
+    final (bytes, error, stack) = await loadInRenderZone(() {
+      final worker = _active ??= _CoatWorker(mips);
+      return worker._submit(job);
+    });
+    if (bytes == null) Error.throwWithStackTrace(error!, stack!);
+    return bytes;
+  }
 
   void _start(List<Uint8List> mips) {
     _responses.listen(_receive);

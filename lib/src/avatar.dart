@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -16,6 +15,7 @@ import 'marks.dart';
 import 'volume.dart';
 import 'motion.dart';
 import 'painter.dart';
+import 'render_resources.dart';
 
 export 'painter.dart' show AvatarMaterial;
 
@@ -330,27 +330,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       final style = request.style;
       final geometry = style.geometry;
       final rasterTime = Stopwatch()..start();
-      FluffyBodyImage? coat;
-      try {
-        coat = await Zone.root.run(() async {
-          try {
-            return await renderFluffyBody(
-                geometry,
-                geometry.volume(style.depth),
-                pose,
-                style.color,
-                style.ink,
-                style.pixelsPerUnit,
-                isObsolete: () => !mounted || _coatKey?.style != style);
-          } finally {
-            if (holdsSlot) _liveCoatRunning = false;
-          }
-        });
-      } on Exception {
-        // The runtime shader remains available if rasterization fails.
-      } finally {
-        _coatPending = false;
-      }
+      final (coat, _, _) = await loadInRenderZone(() async {
+        try {
+          return await renderFluffyBody(geometry, geometry.volume(style.depth),
+              pose, style.color, style.ink, style.pixelsPerUnit,
+              isObsolete: () => !mounted || _coatKey?.style != style);
+        } finally {
+          if (holdsSlot) _liveCoatRunning = false;
+        }
+      });
+      _coatPending = false;
       if (mounted && coat != null && _coatKey != request && _coat == null) {
         final frame = _frame.value;
         final reuse = _mayReuseCoat;
