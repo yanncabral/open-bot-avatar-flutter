@@ -308,8 +308,7 @@ class _SvgCanvas implements Canvas {
   final _paths = Map<Path, String>.identity();
   final _sourcePaths = <(String, PathFillType), String>{};
   AvatarAffineTransform _matrix = _identity;
-  int _gradients = 0;
-  final _sceneGradients = <String>{};
+  final _gradientIds = <String>{};
 
   @override
   void save() => _saved.add((matrix: _matrix, layer: false));
@@ -447,10 +446,8 @@ class _SvgCanvas implements Canvas {
           'stop-color="${_svgColor(color)}" stop-opacity="${_svgNumber(color.a)}"/>');
     }
     final key = '$attributes>$stops';
-    final id = _sceneOverlay
-        ? 'oba-g${avatarSeed(key).toRadixString(36)}'
-        : '@@g${_gradients++}';
-    if (!_sceneOverlay || _sceneGradients.add(id)) {
+    final id = 'oba-g${avatarSeed(key).toRadixString(36)}';
+    if (_gradientIds.add(id)) {
       _defs.write('<linearGradient id="$id" $key</linearGradient>');
     }
     if (_sceneOverlay) {

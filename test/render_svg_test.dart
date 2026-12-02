@@ -453,6 +453,27 @@ void main() {
     expect(svg, contains('<g opacity="0.6">'));
   });
 
+  test('standalone SVG ribbon gradient IDs survive unrelated pose changes', () {
+    String render(AvatarPose pose, [Color color = avatarDefaultColor]) =>
+        renderAvatarSvg(definition: definition, pose: pose, color: color);
+
+    List<String> gradientIds(String svg) => [
+          for (final gradient
+              in RegExp(r'<linearGradient id="([^"]+)"').allMatches(svg))
+            gradient[1]!,
+        ];
+
+    final pose = AvatarPose(ribbons: 1, sweep: 4);
+    final base = gradientIds(render(pose));
+    expect(base, isNotEmpty);
+    expect(gradientIds(render(pose..showMark(AvatarMark.dots))), base);
+    expect(
+        gradientIds(render(pose, const Color(0xff3366ff)))
+            .toSet()
+            .intersection(base.toSet()),
+        isEmpty);
+  });
+
   test('SVG exports gradients for ribbons and vectors for marks', () {
     final working = renderAvatarSvg(
       definition: definition,

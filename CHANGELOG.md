@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Keep standalone SVG ribbon gradient IDs stable across unrelated pose changes.
 - Retain nonzero mark scales during the first moments of their growth.
 - Support legacy motion presets in custom animation loops.
 - Round standalone SVG display dimensions to match the original renderer.
