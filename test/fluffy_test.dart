@@ -403,6 +403,9 @@ void main() {
     final refined = await FluffyMesh.bakeOffThread(volume,
         cell: 2, eyeScale: geometry.eyeScale);
     final widerCells = FluffyMesh.bake(volume, cell: 3);
+    // Upstream topology for the mug at cell 2, including samples on its rim.
+    expect(coarse.indices, hasLength(30270));
+    expect(refined.bodyIndices, hasLength(96690));
     expect(refined.roots, same(coarse.roots));
     expect(widerCells.roots, same(coarse.roots));
     expect(refined.vertices.length, greaterThan(coarse.vertices.length));

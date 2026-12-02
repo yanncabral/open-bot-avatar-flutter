@@ -318,8 +318,10 @@ class SurfaceField {
         final at = y * nx + x;
         final sd = distances[at];
         final p = origin + Offset(x * step, y * step);
-        final height = math.max(
-            .55, sd > 0 ? part.profile?.height(p, part.scale) ?? 0.0 : 0.0);
+        // Winding can classify an exact contour sample as inside. Its distance
+        // is +0, while a contour sample on the outside is -0.
+        final height = math.max(.55,
+            !sd.isNegative ? part.profile?.height(p, part.scale) ?? 0.0 : 0.0);
         final side = rounded
             ? math.max(0.0, (part.filletWidth - sd) / part.filletWidth)
             : 0.0;
