@@ -7,6 +7,46 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('exports interrupted animator transitions in each material', () async {
+    final definition = getAvatarExample('mug')!;
+    final animator = AvatarAnimator()
+      ..step(now: 0, state: AvatarState.done)
+      ..step(now: .2, state: AvatarState.working, mood: AvatarMood.happy)
+      ..step(now: .31, state: AvatarState.thinking);
+    const time = .4;
+    final step = animator.step(now: time, state: AvatarState.thinking);
+    expect(step.motionBlend?.previous, isNotNull);
+
+    for (final material in AvatarMaterial.values) {
+      final fromOptions = await renderAvatarImage(
+        definition: definition,
+        material: material,
+        size: 48,
+        time: time,
+        state: step.state,
+        mood: step.mood,
+        stateAge: step.stateAge,
+        motionBlend: step.motionBlend,
+        lookAt: step.gaze,
+        gazeWeight: step.gazeWeight,
+      );
+      addTearDown(fromOptions.dispose);
+      final fromPose = await renderAvatarImage(
+        definition: definition,
+        material: material,
+        size: 48,
+        time: time,
+        pose: step.poseAt(avatarId: definition.id, time: time),
+      );
+      addTearDown(fromPose.dispose);
+      expect(
+        (await fromOptions.toByteData())!.buffer.asUint8List(),
+        orderedEquals((await fromPose.toByteData())!.buffer.asUint8List()),
+        reason: material.name,
+      );
+    }
+  });
+
   test('captures a deterministic working frame at a chosen resolution',
       () async {
     final definition = getAvatarExample('mug')!;
