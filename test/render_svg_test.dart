@@ -53,6 +53,18 @@ void main() {
     expect(RegExp('<use ').allMatches(thinking), hasLength(3));
   });
 
+  test('SVG clamps requested display dimensions like the reference', () {
+    String render(double size) => renderAvatarSvg(
+          definition: definition,
+          size: size,
+          reducedMotion: true,
+        );
+
+    expect(render(1), contains('width="8" height="8"'));
+    expect(render(5000), contains('width="4096" height="4096"'));
+    expect(render(0), isNot(contains(' width="0"')));
+  });
+
   test('SVG exposes the requested viewBox for a padded export', () {
     final svg = renderAvatarSvg(
       definition: definition,

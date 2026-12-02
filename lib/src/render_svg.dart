@@ -160,9 +160,11 @@ class _SvgCanvas implements Canvas {
     final title = label.isEmpty
         ? ''
         : '<title>${const HtmlEscape(HtmlEscapeMode.element).convert(label)}</title>';
-    final dims = size != null && size.isFinite && size > 0
-        ? ' width="${_svgNumber(size)}" height="${_svgNumber(size)}"'
-        : '';
+    final dimension = size != null && size.isFinite && size > 0
+        ? _svgNumber(size.clamp(8.0, 4096.0))
+        : null;
+    final dims =
+        dimension == null ? '' : ' width="$dimension" height="$dimension"';
     final content = '<defs>$_defs</defs>$_draws';
     final prefix = 'oba-${avatarSeed(content).toRadixString(36)}-';
     final viewBox =
