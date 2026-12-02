@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Report the offending edges, dimensions, and fill area of invalid silhouettes.
 - Share the reference fluffy detail thresholds across native and web rendering.
 - Reduce eye socket rasterization work for animated material finishes.
 

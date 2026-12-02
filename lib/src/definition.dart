@@ -114,10 +114,12 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
         scale: (eyeFields['scale'] as num).toDouble(),
       );
       if (eyes.scale < .6 || eyes.scale > 1.8) {
-        errors.add('Eye scale must be between 0.6 and 1.8.');
+        errors.add('eyes.scale ${eyes.scale} out of range 0.6..1.8');
       }
-      if (eyes.spacing < 7 * eyes.scale || eyes.spacing > 40) {
-        errors.add('Eye spacing must be between seven times the scale and 40.');
+      final minSpacing = 7 * eyes.scale;
+      if (eyes.spacing < minSpacing || eyes.spacing > 40) {
+        errors.add('eyes.spacing ${eyes.spacing} out of range '
+            '${_validationCoordinate(minSpacing)}..40 for scale ${eyes.scale}');
       }
     }
   } else {
@@ -164,18 +166,27 @@ void _validateOutline(
     errors.add('The silhouette must fit in the 6–94 safe area.');
     return;
   }
-  if (bounds.left < 6 ||
-      bounds.top < 6 ||
-      bounds.right > 94 ||
-      bounds.bottom > 94) {
-    errors.add('The silhouette must fit in the 6–94 safe area.');
+  final outside = [
+    if (bounds.left < 6) 'left edge x=${_validationCoordinate(bounds.left)}',
+    if (bounds.top < 6) 'top edge y=${_validationCoordinate(bounds.top)}',
+    if (bounds.right > 94)
+      'right edge x=${_validationCoordinate(bounds.right)}',
+    if (bounds.bottom > 94)
+      'bottom edge y=${_validationCoordinate(bounds.bottom)}',
+  ];
+  if (outside.isNotEmpty) {
+    errors.add('body.path leaves the safe area (${outside.join(', ')}); '
+        'keep geometry within 6..94');
   }
   if (bounds.longestSide < 40 || bounds.shortestSide < 14) {
-    errors.add('The silhouette must be at least 40 by 14 units.');
+    errors.add('body is too small (${_validationCoordinate(bounds.width)}'
+        'x${_validationCoordinate(bounds.height)}); use at least 40 units on '
+        'the long side and 14 on the short side');
   }
   final area = sampledAvatarFillArea(polygons, limit: 600);
   if (area < 600) {
-    errors.add('The silhouette needs at least 600 square units of fill.');
+    errors.add('body fill area $area is too thin to carry eyes; '
+        'must be at least 600 square units.');
   }
   bool contains(Offset point) {
     var winding = 0;
@@ -188,16 +199,20 @@ void _validateOutline(
   if (eyes != null) {
     final miss = _firstEyeOutside(contains, eyes, eyes.scale, Offset.zero, 1.2);
     if (miss != null) {
-      String coordinate(double value) =>
-          ((value * 10 + .5).floorToDouble() / 10)
-              .toString()
-              .replaceFirst(RegExp(r'\.0$'), '');
       errors.add('eyes must sit inside the body with 1.2 units margin. '
-          'Point (${coordinate(miss.dx)}, ${coordinate(miss.dy)}) is outside '
+          'Point (${_validationCoordinate(miss.dx)}, ${_validationCoordinate(miss.dy)}) '
+          'is outside '
           'or in a hole. Move eyes.x/y toward the widest solid area, reduce '
           'spacing or scale.');
     }
   }
+}
+
+String _validationCoordinate(double value) {
+  final rounded = (value * 10 + .5).floorToDouble() / 10;
+  return rounded == 0
+      ? '0'
+      : rounded.toString().replaceFirst(RegExp(r'\.0$'), '');
 }
 
 /// Estimates nonzero fill on the reference's one-unit sample grid.

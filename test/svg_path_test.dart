@@ -77,6 +77,32 @@ void main() {
     expect(rectangle(20.5).errors, [contains('600 square units')]);
   });
 
+  test('validation reports overflowing edges, measured size and fill', () {
+    final input = {
+      'version': 1,
+      'id': 'check',
+      'name': 'Check',
+      'eyes': {'x': 40, 'y': 36.5, 'spacing': 14, 'scale': 1},
+    };
+    final overflow = validateAvatar({
+      ...input,
+      'body': {'path': 'M5.5 20H94.5V94.25H5.5Z'},
+    });
+    expect(overflow.errors.single,
+        contains('left edge x=5.5, right edge x=94.5, bottom edge y=94.3'));
+
+    final thin = validateAvatar({
+      ...input,
+      'body': {'path': 'M20 30H60V43H20Z'},
+      'eyes': {'x': 40, 'y': 36.5, 'spacing': 4, 'scale': .5},
+    });
+    expect(thin.errors, [
+      'eyes.scale 0.5 out of range 0.6..1.8',
+      startsWith('body is too small (40x13)'),
+      startsWith('body fill area 520'),
+    ]);
+  });
+
   test('JSON validation reports independent fields and path errors together',
       () {
     final result = validateAvatar({
