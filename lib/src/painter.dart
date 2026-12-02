@@ -332,7 +332,7 @@ class AvatarPainter extends CustomPainter {
     }
     canvas.restore();
     _ribbons(canvas, ribbons, front: true);
-    _marks(canvas, current, bounds, pixelSize);
+    _marks(canvas, current, bounds, side * devicePixelRatio / 100);
     canvas.restore();
   }
 
@@ -489,12 +489,15 @@ class AvatarPainter extends CustomPainter {
 
   AvatarMaterialImage? _customMark(
       AvatarCustomMaterial finish, AvatarMarkPart part, double density) {
+    if (density <= 0 || !density.isFinite) return null;
     final AvatarMaterialShape shape;
     final Offset center;
     final double unit;
+    final double modelDensity;
     final capsule = part.capsule;
     if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
       unit = capsule.width / 24;
+      modelDensity = SurfaceRenderer.capsuleDensity(capsule, density);
       final halfHeight = (1000 * capsule.height / capsule.width).round() * .012;
       shape = AvatarMaterialCapsule(
           Rect.fromLTRB(-12, -halfHeight, 12, halfHeight));
@@ -508,17 +511,16 @@ class AvatarPainter extends CustomPainter {
       shape = AvatarMaterialVolume(volume);
       final placement = volume.markPlacement!;
       unit = 1 / placement.scale;
+      modelDensity = SurfaceRenderer.outlineDensity(volume, density);
       center = placement.center - const Offset(50, 50) * unit;
     }
-    final pixelSize = 1 / (density * unit);
-    if (pixelSize <= 0 || !pixelSize.isFinite) return null;
     final image = finish.render((
       shape: shape,
       view: (cosYaw: 1.0, sinYaw: 0.0, cosPitch: 1.0, sinPitch: 0.0),
       color: color,
       eyeColor: color,
       eyes: const [],
-      pixelsPerUnit: SurfaceRenderer.markDensity(pixelSize),
+      pixelsPerUnit: modelDensity,
     ));
     if (image == null) return null;
     final rect = image.bounds;
@@ -542,7 +544,7 @@ class AvatarPainter extends CustomPainter {
   }
 
   void _marks(
-      Canvas canvas, AvatarFrame current, Rect bounds, double pixelSize) {
+      Canvas canvas, AvatarFrame current, Rect bounds, double pixelsPerUnit) {
     final placed =
         current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
     for (final entry in placed) {
@@ -561,7 +563,7 @@ class AvatarPainter extends CustomPainter {
       final image = markImages[capsule ?? part.svg];
       final finish = customMaterial;
       final customImage = finish != null && canvas is! _SvgCanvas
-          ? _customMark(finish, part, 1 / pixelSize)
+          ? _customMark(finish, part, pixelsPerUnit)
           : null;
       if (customImage != null) {
         _drawMaterialImage(canvas, customImage, opacity: 1);
@@ -575,7 +577,7 @@ class AvatarPainter extends CustomPainter {
                   capsule, Radius.circular(capsule.width / 2)),
               Paint()..color = color);
         } else {
-          renderer.capsule(canvas, capsule, color, pixelSize);
+          renderer.capsule(canvas, capsule, color, pixelsPerUnit);
         }
       } else if (outline != null) {
         final renderer = markSurfaces[part.svg];
@@ -584,7 +586,7 @@ class AvatarPainter extends CustomPainter {
         } else if (renderer == null) {
           canvas.drawPath(outline, Paint()..color = color);
         } else {
-          renderer.outlineMark(canvas, color, pixelSize);
+          renderer.outlineMark(canvas, color, pixelsPerUnit);
         }
       }
       canvas.restore();

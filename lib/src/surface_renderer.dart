@@ -138,9 +138,9 @@ class SurfaceRenderer {
   bool get highQuality => _atlas.key.$2;
 
   static bool markHighQuality(AvatarVolume model, double pixelsPerUnit) =>
-      markDensity(model.markPlacement!.scale / pixelsPerUnit) >= 1.4;
+      outlineDensity(model, pixelsPerUnit) >= 1.4;
 
-  void outlineMark(Canvas canvas, Color color, double pixelSize) {
+  void outlineMark(Canvas canvas, Color color, double pixelsPerUnit) {
     final placement = _volume.markPlacement!;
     canvas.save();
     canvas.translate(placement.center.dx, placement.center.dy);
@@ -152,7 +152,7 @@ class SurfaceRenderer {
           eyeScale: 1,
           color: color,
           ink: const Color(0),
-          pixelSize: 1 / markDensity(pixelSize * placement.scale),
+          pixelSize: 1 / outlineDensity(_volume, pixelsPerUnit),
           cy: 1,
           sy: 0,
           cp: 1,
@@ -162,19 +162,29 @@ class SurfaceRenderer {
     }
   }
 
-  static double markDensity(double pixelSize) => math
-      .pow(2, (math.log(1.12 / pixelSize) / math.ln2).ceil())
-      .clamp(.5, 8.0)
-      .toDouble();
+  static double outlineDensity(AvatarVolume model, double pixelsPerUnit) =>
+      _markDensity(1.12 * pixelsPerUnit / model.markPlacement!.scale);
 
-  void capsule(Canvas canvas, Rect bounds, Color color, double pixelSize) {
+  static double capsuleDensity(Rect bounds, double pixelsPerUnit) =>
+      _markDensity(1.12 * pixelsPerUnit * (bounds.width / 24));
+
+  // The reference rounds up to a power of two. Compare directly to avoid
+  // promoting a sprite at the boundary due to reciprocal or logarithm error.
+  static double _markDensity(double requested) {
+    for (final density in const [.5, 1.0, 2.0, 4.0]) {
+      if (requested <= density) return density;
+    }
+    return 8;
+  }
+
+  void capsule(Canvas canvas, Rect bounds, Color color, double pixelsPerUnit) {
     // Use the same model-space capsule for marks at every display size.
     const r = 12.0;
     final aspect = (1000 * bounds.height / bounds.width).round() / 1000;
     final halfHeight = r * aspect;
     final h = math.max(0.0, halfHeight - r);
     final unit = bounds.width / (2 * r);
-    final density = markDensity(pixelSize / unit);
+    final density = capsuleDensity(bounds, pixelsPerUnit);
     final radius =
         (math.sqrt(2 * r * r + halfHeight * halfHeight) + 4).ceilToDouble();
     final key = (_fibers != null, aspect, density, color.withValues(alpha: 1));

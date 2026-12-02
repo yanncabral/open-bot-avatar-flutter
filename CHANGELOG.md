@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference resolution at power-of-two density boundaries for material marks.
 - Use reference fill and perimeter sampling to scale SVG state marks for raster materials.
 - Keep geometric contours separate when explicit SVG drawing commands follow a close command.
 - Match the reference tessellation of rotated SVG arcs when their radii expand to fit the endpoints.

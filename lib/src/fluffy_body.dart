@@ -139,7 +139,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
 Future<FluffyBodyImage> renderFluffyMark(
     AvatarVolume volume, Color color, double pixelsPerUnit) {
   final placement = volume.markPlacement!;
-  final density = fluffyOutlineDensity(volume, pixelsPerUnit);
+  final density = SurfaceRenderer.outlineDensity(volume, pixelsPerUnit);
   final width = volume.bounds.width / 2, height = volume.bounds.height / 2;
   final depth = math.max(.55, volume.maxDepth / 2);
   final radius =
@@ -160,7 +160,7 @@ Future<FluffyBodyImage> renderFluffyCapsule(
   final halfHeight = radius * aspect;
   final stem = math.max(0.0, halfHeight - radius);
   final unit = bounds.width / (2 * radius);
-  final density = fluffyCapsuleDensity(bounds, pixelsPerUnit);
+  final density = SurfaceRenderer.capsuleDensity(bounds, pixelsPerUnit);
   final extent = (math.sqrt(2 * radius * radius + halfHeight * halfHeight) + 4)
       .ceilToDouble();
   final mesh = FluffyStrands.capsule(
@@ -168,12 +168,6 @@ Future<FluffyBodyImage> renderFluffyCapsule(
   return _renderMark(mesh, extent, density, color,
       Rect.fromCircle(center: bounds.center, radius: extent * unit));
 }
-
-double fluffyOutlineDensity(AvatarVolume volume, double pixelsPerUnit) =>
-    SurfaceRenderer.markDensity(volume.markPlacement!.scale / pixelsPerUnit);
-
-double fluffyCapsuleDensity(Rect bounds, double pixelsPerUnit) =>
-    SurfaceRenderer.markDensity(24 / (pixelsPerUnit * bounds.width));
 
 double _cellSize(double density) => density <= 1.2
     ? 3.0

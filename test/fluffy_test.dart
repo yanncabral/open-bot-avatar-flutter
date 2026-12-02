@@ -20,6 +20,19 @@ import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('capsule sprites stay at the lower density at an exact boundary',
+      () async {
+    const capsule = Rect.fromLTWH(-5.5, -5.5, 11, 11);
+    const boundary = 1.9480519480519483;
+    const color = Color(0xffff6a1a);
+    final exact = await renderFluffyCapsule(capsule, color, boundary);
+    addTearDown(exact.image.dispose);
+    final above = await renderFluffyCapsule(capsule, color, boundary + 1e-9);
+    addTearDown(above.image.dispose);
+    expect(exact.image.width, 50);
+    expect(above.image.width, 100);
+  });
+
   test('obsolete coat exits before rasterizing the prepared mesh', () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final volume = geometry.volume(6);

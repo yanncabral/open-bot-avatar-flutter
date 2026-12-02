@@ -730,7 +730,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           !key.isEmpty &&
           key.isFinite &&
           key.height / key.width <= 32) {
-        density = fluffyCapsuleDensity(key, pixelsPerUnit);
+        density = SurfaceRenderer.capsuleDensity(key, pixelsPerUnit);
         render = () => renderFluffyCapsule(key, color, pixelsPerUnit);
       } else if (key is String && part.outline != null) {
         final outline = part.outline!;
@@ -740,7 +740,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           _markModels.remove(key);
           continue;
         }
-        density = fluffyOutlineDensity(volume, pixelsPerUnit);
+        density = SurfaceRenderer.outlineDensity(volume, pixelsPerUnit);
         render = () => renderFluffyMark(volume, color, pixelsPerUnit);
       } else {
         continue;
