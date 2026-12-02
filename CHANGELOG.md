@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference simplification of side slice contours.
 - Match the reference CSS scene placement by using contour bounds for slice viewports.
 - Defer live fluffy raster requests while the widget ticker is muted.
 - Match the reference half-unit depth steps across widgets and exports.

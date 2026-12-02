@@ -889,7 +889,6 @@ class _VolumePart {
         if (!run.any((p) => p.dx >= .05)) continue;
         final contour = _simplifySliceLoop(
           [...run, for (final p in run.reversed) Offset(-p.dx, p.dy)],
-          preserveWidth: true,
         );
         if (contour.length < 3) continue;
         final oriented = _orientedLoop(contour, true);
@@ -993,7 +992,7 @@ class _VolumePart {
         current = next;
       }
       if (current != start || loop.length < 3) continue;
-      final contour = _simplifySliceLoop(loop, preserveWidth: false);
+      final contour = _simplifySliceLoop(loop);
       if (contour.length < 3) continue;
       for (final point in contour) {
         if (pointIndex++ % 3 == 0) inset = math.min(inset, _distance(point));
@@ -1061,8 +1060,7 @@ bool _hasPositiveArea(List<Offset> points) {
   return area >= 0;
 }
 
-List<Offset> _simplifySliceLoop(List<Offset> loop,
-    {required bool preserveWidth}) {
+List<Offset> _simplifySliceLoop(List<Offset> loop) {
   if (loop.length > 8) {
     const tolerance = .04;
     final count = loop.length;
@@ -1094,16 +1092,6 @@ List<Offset> _simplifySliceLoop(List<Offset> loop,
       if (split == start) continue;
       keep[split] = 1;
       chains.addAll([(start, split), (split, end)]);
-    }
-    if (preserveWidth) {
-      // Preserve the silhouette where a broad side is almost parallel to the
-      // grid and its widest sample falls within the simplification tolerance.
-      var left = 0, right = 0;
-      for (var i = 1; i < count; i++) {
-        if (loop[i].dx < loop[left].dx) left = i;
-        if (loop[i].dx > loop[right].dx) right = i;
-      }
-      keep[left] = keep[right] = 1;
     }
     loop = [
       for (var i = 0; i < count; i++)

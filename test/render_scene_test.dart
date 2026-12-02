@@ -17,6 +17,7 @@ void main() {
     expect(stack('z'), startsWith('<svg viewBox="20.39 33.01 59.23 35.14"'));
     expect(stack('z'), contains('viewBox="8.39 21.01 83.22 60.18"'));
     expect(stack('z'), contains('translateZ('));
+    expect(stack('x'), startsWith('<svg viewBox="-5.42 47.27 10.85 16.24"'));
     expect(stack('x'), contains('rotateY(90deg)'));
     expect('data-eye='.allMatches(scene), hasLength(2));
     expect('data-morph'.allMatches(scene), hasLength(2));

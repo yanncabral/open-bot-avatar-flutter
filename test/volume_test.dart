@@ -209,7 +209,10 @@ void main() {
   });
 
   test('side profile of the revolved mug reaches the source rim', () {
-    final mug = volume('mug');
+    final definition = getAvatarExample('mug')!;
+    final polygons = <List<Offset>>[];
+    final path = parseAvatarPath(definition.path, polygons: polygons);
+    final mug = AvatarVolume(path, definition.eyes, 6, polygons: polygons);
     final center = mug.horizontalSlices
         .reduce((a, b) => (a.at - 42).abs() <= (b.at - 42).abs() ? a : b);
     final bounds = center.outline.getBounds();
