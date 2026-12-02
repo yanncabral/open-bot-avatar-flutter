@@ -270,12 +270,14 @@ class FluffyFrame {
           positions = projected[shell];
         }
         final ax = positions[a * 3], ay = positions[a * 3 + 1];
-        final bx = positions[b * 3] - ax, by = positions[b * 3 + 1] - ay;
-        final cx = positions[c * 3] - ax, cy = positions[c * 3 + 1] - ay;
+        final edgeBx = positions[b * 3] - ax;
+        final edgeBy = positions[b * 3 + 1] - ay;
+        final edgeCx = positions[c * 3] - ax;
+        final edgeCy = positions[c * 3 + 1] - ay;
         final x = point.dx - ax, y = point.dy - ay;
-        final det = bx * cy - by * cx;
-        final wb = (x * cy - y * cx) / det;
-        final wc = (bx * y - by * x) / det;
+        final det = edgeBx * edgeCy - edgeBy * edgeCx;
+        final wb = (x * edgeCy - y * edgeCx) / det;
+        final wc = (edgeBx * y - edgeBy * x) / det;
         final wa = 1 - wb - wc;
         final strand = id < 0
             ? null
@@ -372,8 +374,30 @@ class FluffyFrame {
           final inkValue = math.max(ink.r, math.max(ink.g, ink.b));
           final bead = math.sqrt(inkValue) * (.40 + .24 * bz + .24 * inkValue);
           final reflection = _smooth(-.12, .55, -d);
-          final blend =
-              1 - ink.a * (1 - _smooth(-pixelWidth / 2, pixelWidth / 2, d));
+          // Match the fragment shader's fwidth using the adjacent fragments
+          // in the same 2x2 quad, extrapolating this triangle at their centers.
+          double distanceAt(Offset shift) {
+            final u = wb + (shift.dx * edgeCy - shift.dy * edgeCx) / det;
+            final v = wc + (edgeBx * shift.dy - edgeBy * shift.dx) / det;
+            final z = (1 - u - v) * positions[a * 3 + 2] +
+                u * positions[b * 3 + 2] +
+                v * positions[c * 3 + 2];
+            return sampleEye(s, z, a, b, c, u, v,
+                        strand: false, pixelCenter: point + shift)
+                    ?.eye
+                    .distance ??
+                3.8;
+          }
+
+          final index = pixel ~/ 4;
+          final row = startRow + index ~/ pixels;
+          final dx = (index % pixels).isEven ? pixelWidth : -pixelWidth;
+          final dy = (pixels - 1 - row).isEven ? -pixelWidth : pixelWidth;
+          final aa = math.max(
+              .15,
+              (distanceAt(Offset(dx, 0)) - d).abs() +
+                  (distanceAt(Offset(0, dy)) - d).abs());
+          final blend = 1 - ink.a * (1 - _smooth(-aa / 2, aa / 2, d));
           double channel(double pigment, double inkChannel, double coat) {
             final eyeColor = inkChannel * bead +
                 pigment * bounce +
