@@ -356,17 +356,20 @@ vec4 traceCoat(vec2 xy) {
   }
   if (start > stop) return vec4(0.);
   vec4 acc = vec4(0.);
-  for (int pass = 0; pass < 5; pass++) {
-    // Sample the longer strands between the middle pile layers. At the
-    // outermost layer the reference rise curve cannot reach the sample.
-    bool fiberOnly = pass == 2;
-    float layer = pass < 2 ? (3. - float(pass)) / 3. : fiberOnly ? 1.60 / 3.05 : (4. - float(pass)) / 3.;
+  for (int pass = 0; pass < 6; pass++) {
+    // Sample the long wisps between the outer layers and the shorter
+    // fibers midway down the coat.
+    bool fiberOnly = pass == 1 || pass == 3;
+    float layer = pass == 0 ? 1. : pass == 1 ? 2.25 / 3.05 :
+      pass == 2 ? 2. / 3. : pass == 3 ? 1.60 / 3.05 :
+      (5. - float(pass)) / 3.;
     float layerCoverage;
     float t = surfaceHit(ro, rd, start, stop, 3.05 * layer, layerCoverage);
     if (t < 0.) continue;
     if (layerCoverage == 1.) start = max(start, t - .14);
     vec3 p = ro + rd * t;
     vec3 n = calcNormal(p);
+    if (pass == 1 && abs(dot(n, rd)) > .5) continue;
     vec3 local;
     vec3 foot = p - 3.05 * layer * n;
     if (layer > 0.) {
@@ -410,7 +413,7 @@ vec4 traceCoat(vec2 xy) {
       ? strands(fiberSample, foot, n, lean, fiberAltitude, socket, local.xy)
       : vec4(0.);
     // Farther strands occupy less area than the shorter backing fibers.
-    if (pass < 4) {
+    if (layer > 0.) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
         * (.54 + .27 * layer);
       alpha *= pile * smoothstep(.1, 1.2, socket) + (1. - pile) * fibers.x * .72;
