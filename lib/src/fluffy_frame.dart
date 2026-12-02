@@ -9,7 +9,7 @@ import 'fluffy_raster.dart';
 import 'fluffy_strands.dart';
 import 'motion.dart';
 
-/// Renders the depth-tested coat into a straight RGBA image.
+/// Renders the depth-tested coat into premultiplied RGBA bytes.
 class FluffyFrame {
   FluffyFrame(this.geometry);
 
@@ -319,9 +319,9 @@ class FluffyFrame {
         coverage += samples;
       }
       if (coverage == 0) continue;
-      pixelsRgba[pixel] = (255 * red / coverage).round();
-      pixelsRgba[pixel + 1] = (255 * green / coverage).round();
-      pixelsRgba[pixel + 2] = (255 * blue / coverage).round();
+      pixelsRgba[pixel] = (255 * red / 4).round();
+      pixelsRgba[pixel + 1] = (255 * green / 4).round();
+      pixelsRgba[pixel + 2] = (255 * blue / 4).round();
       pixelsRgba[pixel + 3] = (255 * coverage / 4).round();
     }
     return pixelsRgba;

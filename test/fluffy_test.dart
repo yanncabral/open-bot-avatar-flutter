@@ -308,6 +308,23 @@ void main() {
     expect(visible, greaterThan(100));
   });
 
+  test('fluffy coverage premultiplies the color channels at the edge', () {
+    final mesh = FluffyMesh.capsule(12, 0, cell: 3);
+    final frame = FluffyFrame(FluffyStrands.capsule(12, 0, mesh));
+    final pixels = frame.render((yaw: 0, pitch: 0), const Color(0xffff6a1a),
+        pixels: 32, radius: 25, scale: .5);
+    var partial = 0;
+    for (var i = 0; i < pixels.length; i += 4) {
+      final alpha = pixels[i + 3];
+      if (alpha == 0 || alpha == 255) continue;
+      partial++;
+      for (var channel = 0; channel < 3; channel++) {
+        expect(pixels[i + channel], lessThanOrEqualTo(alpha));
+      }
+    }
+    expect(partial, greaterThan(0));
+  });
+
   test('fluffy mesh shades a front eye and hides it on the back', () {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
