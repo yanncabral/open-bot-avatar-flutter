@@ -301,12 +301,16 @@ class _Profile {
         : null;
   }
 
-  double height(Offset point, double scale) {
-    final s = horizontal ? point.dx : point.dy;
-    final sideways = (horizontal ? point.dy : point.dx) - axis;
-    final t = ((s - start) / _step).clamp(0.0, radii.length - 1.0);
+  double _radius(double coordinate) {
+    final t = (coordinate - start) / _step;
+    if (t < 0 || t > radii.length - 1) return 0;
     final k = math.min(radii.length - 2, t.floor());
-    final r = radii[k] + (radii[k + 1] - radii[k]) * (t - k);
+    return radii[k] + (radii[k + 1] - radii[k]) * (t - k);
+  }
+
+  double height(Offset point, double scale) {
+    final r = _radius(horizontal ? point.dx : point.dy);
+    final sideways = (horizontal ? point.dy : point.dx) - axis;
     return scale * math.sqrt(math.max(0.0, r * r - sideways * sideways));
   }
 }
@@ -325,9 +329,9 @@ class _VolumePart {
       outline.addPath(hole.path, Offset.zero);
     }
     step = math.max(.25, math.min(.45, bounds.shortestSide / 24));
-    origin = bounds.topLeft - Offset(step, step);
-    columns = (bounds.width / step).ceil() + 3;
-    rows = (bounds.height / step).ceil() + 3;
+    origin = bounds.topLeft - const Offset(1, 1);
+    columns = ((bounds.width + 2) / step).ceil() + 1;
+    rows = ((bounds.height + 2) / step).ceil() + 1;
     final distances = Float64List(rows * columns);
     heights = Float64List(distances.length);
     final turned = profile;
@@ -379,6 +383,42 @@ class _VolumePart {
   late final Float64List heights;
   late final Float64List? signedDistances;
 
+  late final _outlineDistances = signedDistances ?? _sampleOutlineDistances();
+
+  Float64List _sampleOutlineDistances() {
+    final result = Float64List(rows * columns);
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < columns; x++) {
+        final point = origin + Offset(x * step, y * step);
+        final distance = _distance(point);
+        result[y * columns + x] =
+            outline.contains(point) ? distance : -distance;
+      }
+    }
+    return result;
+  }
+
+  /// Slice a lathe using a continuous field both inside and outside its rim.
+  /// The height field alone has a steep discontinuity at the outline.
+  Path _profileSlice(_Profile profile, double level) {
+    final distances = _outlineDistances;
+    final values = Float64List(distances.length);
+    final drop = level / math.max(scale, 1e-6);
+    for (var row = 0; row < rows; row++) {
+      final y = origin.dy + row * step;
+      for (var col = 0; col < columns; col++) {
+        final x = origin.dx + col * step;
+        final radius = profile._radius(profile.horizontal ? x : y);
+        final lateral = (profile.horizontal ? y : x) - profile.axis;
+        final d = (radius * radius - lateral * lateral - drop * drop) /
+            (2 * math.max(radius, .5));
+        final at = row * columns + col;
+        values[at] = math.min(d, distances[at]);
+      }
+    }
+    return _contour(values, 0);
+  }
+
   double _distance(Offset p) {
     var nearest = double.infinity;
     for (final edge in segments) {
@@ -424,7 +464,7 @@ class _VolumePart {
                   math.sqrt(math.max(
                       0, 1 - math.pow((level - wall) / filletDepth, 2))));
       final path = distances == null
-          ? _contour(heights, level)
+          ? _profileSlice(profile!, level)
           : box == null && inset <= .0001
               ? outline
               : _contour(distances, inset, box);
@@ -564,29 +604,60 @@ class _VolumePart {
     final stride =
         math.max(1, (math.max(1.1, bounds.width / 40) / step).round());
     final before = (stride - 1) ~/ 2;
+    final distances = _outlineDistances;
+    final rowDistances = Float64List(rows);
+    final rowHeights = Float64List(rows);
     for (var col = 1; col < columns - 1; col += stride) {
-      final path = Path();
-      final run = <Offset>[];
+      final first = math.max(0, col - before);
+      final last = math.min(columns - 1, col - before + stride - 1);
       for (var row = 0; row < rows; row++) {
-        var height = 0.0;
-        for (var i = math.max(0, col - before);
-            i < math.min(columns, col - before + stride);
-            i++) {
-          height = math.max(height, heights[row * columns + i]);
+        var signed = double.negativeInfinity, height = 0.0;
+        for (var i = first; i <= last; i++) {
+          final at = row * columns + i;
+          final distance = distances[at];
+          signed = math.max(signed, distance);
+          if (distance > 0) height = math.max(height, heights[at]);
         }
-        final y = origin.dy + row * step;
-        if (height > .001) {
-          run.add(Offset(height, y));
-        } else if (run.isNotEmpty) {
-          if (run.length > 1) {
-            path.addPolygon([
-              ...run,
-              for (final p in run.reversed) Offset(-p.dx, p.dy),
-            ], true);
-          }
-          run.clear();
-        }
+        rowDistances[row] = signed;
+        rowHeights[row] = height;
       }
+      Offset sample(int row) => Offset(rowHeights[row], origin.dy + row * step);
+      Offset rim(int inside, int outside) {
+        if (outside < 0 || outside >= rows) return sample(inside);
+        final insideDistance = rowDistances[inside];
+        final t = insideDistance / (insideDistance - rowDistances[outside]);
+        final y = origin.dy + (inside + (outside - inside) * t) * step;
+        var height = 0.0;
+        for (var i = first; i <= last; i++) {
+          final p = Offset(origin.dx + i * step, y);
+          height =
+              math.max(height, profile?.height(p, scale) ?? _inflatedHeight(0));
+        }
+        return Offset(math.min(height, rowHeights[inside]), y);
+      }
+
+      final path = Path()..fillType = PathFillType.evenOdd;
+      var row = 0;
+      while (row < rows) {
+        if (rowDistances[row] <= 0) {
+          row++;
+          continue;
+        }
+        final start = row;
+        while (row < rows && rowDistances[row] > 0) {
+          row++;
+        }
+        final end = row - 1;
+        final run = [
+          rim(start, start - 1),
+          for (var i = start; i <= end; i++) sample(i),
+          rim(end, end + 1),
+        ];
+        if (!run.any((p) => p.dx >= .05)) continue;
+        path.addPolygon(
+            [...run, for (final p in run.reversed) Offset(-p.dx, p.dy)], true);
+      }
+      if (path.getBounds().isEmpty) continue;
       yield (
         axis: VolumeAxis.horizontal,
         at: origin.dx + col * step,

@@ -88,4 +88,16 @@ void main() {
     expect(chat.depthSlices.first.at, lessThan(-10));
     expect(chat.depthSlices.last.at, greaterThan(10));
   });
+
+  test('side profile of the revolved mug reaches the source rim', () {
+    final mug = volume('mug');
+    final center = mug.horizontalSlices
+        .reduce((a, b) => (a.at - 42).abs() <= (b.at - 42).abs() ? a : b);
+    final bounds = center.outline.getBounds();
+    // Side slice of the mug's revolved body at x=41.8, upstream e10afe4.
+    expect(center.at, closeTo(41.8, .05));
+    expect(bounds.top, closeTo(20, .03));
+    expect(bounds.bottom, closeTo(86, .03));
+    expect(bounds.width, closeTo(55.99857, .03));
+  });
 }

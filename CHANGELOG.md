@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Interpolate side-profile rims and use continuous cross-sections for revolved bodies.
 - Refine volume cross-sections locally around thin appendages and their edges.
 - Cull hidden cross-sections and match the reference size-dependent slice selection.
 - Parse JSON v1 SVG paths directly in Dart, including implicit closes and strict arc flags, with no external runtime dependencies.
