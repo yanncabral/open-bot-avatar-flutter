@@ -14,6 +14,7 @@ part 'fluffy_webgl_bindings.dart';
 part 'fluffy_webgl_shaders.dart';
 
 _WebCoat? _renderer;
+({_Canvas canvas, _Gl gl})? _context;
 bool _unavailable = false;
 bool _fast = false;
 
@@ -39,16 +40,17 @@ Uint8List? renderWebFluffy(
 }) {
   if (_unavailable) return null;
   try {
-    final renderer = _renderer ??= _WebCoat.create();
-    if (renderer == null) {
+    final context = _context ??= _createContext();
+    if (context == null) {
       _unavailable = true;
       return null;
     }
-    if (renderer.gl.isContextLost()) {
+    if (context.gl.isContextLost()) {
       _renderer = null;
       _fast = false;
       return null;
     }
+    final renderer = _renderer ??= _WebCoat.create(context.canvas, context.gl);
     final watch = Stopwatch()..start();
     final bytes = renderer.render(
         geometry, sockets, fibers, view, color, ink, pixels, radius, density);
@@ -57,10 +59,27 @@ Uint8List? renderWebFluffy(
     return bytes;
   } catch (_) {
     _renderer = null;
-    _unavailable = true;
+    _unavailable = _context?.gl.isContextLost() != true;
+    if (_unavailable) _context = null;
     _fast = false;
     return null;
   }
+}
+
+({_Canvas canvas, _Gl gl})? _createContext() {
+  final canvas = document.createElement('canvas')
+    ..width = 32
+    ..height = 32;
+  final gl = canvas.getContext('webgl2');
+  if (gl == null) return null;
+  canvas.addEventListener(
+      'webglcontextlost',
+      ((_ContextLostEvent event) {
+        event.preventDefault();
+        _renderer = null;
+        _fast = false;
+      }).toJS);
+  return (canvas: canvas, gl: gl);
 }
 
 class _WebCoat {
@@ -83,12 +102,8 @@ class _WebCoat {
   static const _arrayBuffer = 34962;
   static const _elementArrayBuffer = 34963;
 
-  static _WebCoat? create() {
-    final canvas = document.createElement('canvas')
-      ..width = 32
-      ..height = 32;
-    final gl = canvas.getContext('webgl2');
-    if (gl == null) return null;
+  static _WebCoat create(_Canvas canvas, _Gl gl) {
+    canvas.width = canvas.height = 32;
     JSObject shader(int type, String source) {
       final handle = gl.createShader(type);
       gl.shaderSource(handle, source);

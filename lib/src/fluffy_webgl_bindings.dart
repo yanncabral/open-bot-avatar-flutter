@@ -9,6 +9,10 @@ extension type _Canvas(JSObject _) implements JSObject {
   external set width(int value);
   external set height(int value);
   external _Gl? getContext(String name);
+  external void addEventListener(String type, JSFunction callback);
+}
+extension type _ContextLostEvent(JSObject _) implements JSObject {
+  external void preventDefault();
 }
 extension type _Gl(JSObject _) implements JSObject {
   external JSObject createShader(int type);

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Restore fluffy GPU rendering after temporary WebGL context loss.
 - Follow system reduced-motion changes even outside a MediaQuery.
 - Expose mood transition easing and history pruning for custom animation loops.
 - Expose pointer coordinate mapping and gaze smoothing for custom renderers.
