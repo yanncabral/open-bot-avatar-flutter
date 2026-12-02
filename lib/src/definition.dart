@@ -173,18 +173,7 @@ void _validateOutline(
   if (bounds.longestSide < 40 || bounds.shortestSide < 14) {
     errors.add('The silhouette must be at least 40 by 14 units.');
   }
-  var area = 0;
-  for (var y = bounds.top.floor() + .5; y < bounds.bottom && area < 600; y++) {
-    final edges = _crossingsAt(polygons, y).toList()
-      ..sort((a, b) => a.x.compareTo(b.x));
-    var winding = 0, edge = 0;
-    for (var x = bounds.left.floor() + .5; x < bounds.right; x++) {
-      while (edge < edges.length && edges[edge].x < x) {
-        winding += edges[edge++].direction;
-      }
-      if (winding != 0) area++;
-    }
-  }
+  final area = sampledAvatarFillArea(polygons, limit: 600);
   if (area < 600) {
     errors.add('The silhouette needs at least 600 square units of fill.');
   }
@@ -209,6 +198,27 @@ void _validateOutline(
           'spacing or scale.');
     }
   }
+}
+
+/// Estimates nonzero fill on the reference's one-unit sample grid.
+int sampledAvatarFillArea(List<List<Offset>> polygons, {int? limit}) {
+  final bounds = _outlineBounds(polygons);
+  if (!bounds.isFinite) return 0;
+  var area = 0;
+  for (var y = bounds.top.floor() + .5;
+      y < bounds.bottom && (limit == null || area < limit);
+      y++) {
+    final edges = _crossingsAt(polygons, y).toList()
+      ..sort((a, b) => a.x.compareTo(b.x));
+    var winding = 0, edge = 0;
+    for (var x = bounds.left.floor() + .5; x < bounds.right; x++) {
+      while (edge < edges.length && edges[edge].x < x) {
+        winding += edges[edge++].direction;
+      }
+      if (winding != 0) area++;
+    }
+  }
+  return area;
 }
 
 Iterable<({double x, int direction})> _crossingsAt(

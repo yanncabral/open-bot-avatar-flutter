@@ -31,6 +31,17 @@ void main() {
     expect(volume.bounds.bottom, closeTo(83.9411, .001));
   });
 
+  test('curved SVG marks match the reference model stroke and bounds', () {
+    const source = 'M-20 0Q0 -20 20 0Q0 20 -20 0Z';
+    final mark = AvatarMarkPart.svg(source);
+    final volume = AvatarVolume.forMark(mark.outline!, svg: source)!;
+    expect(volume.markPlacement!.scale, closeTo(2.079983168913918, 1e-9));
+    expect(volume.bounds.left, closeTo(8.4, 1e-9));
+    expect(volume.bounds.top, closeTo(29.219100091827364, 1e-9));
+    expect(volume.bounds.right, closeTo(91.6, 1e-9));
+    expect(volume.bounds.bottom, closeTo(70.78089990817263, 1e-9));
+  });
+
   test('blend orders marks by ID and uses the destination definition', () {
     final other = AvatarMarkDefinition(id: 'diamond', builder: (_) => []);
     final first = AvatarPose()

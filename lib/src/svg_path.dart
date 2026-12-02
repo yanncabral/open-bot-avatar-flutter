@@ -25,8 +25,10 @@ Path parseAvatarPath(String data,
     StringBuffer? canonical,
     bool preserveCanonicalPrecision = false,
     bool splitContinuations = false,
+    bool generated = false,
+    ({Offset center, double scale})? canonicalModel,
     List<Path>? reversedContours}) {
-  if (data.length > 6000) {
+  if (!generated && data.length > 6000) {
     throw const FormatException(
         'An avatar path can have at most 6000 characters.');
   }
@@ -51,7 +53,12 @@ Path parseAvatarPath(String data,
 
   String number(double value) =>
       preserveCanonicalPrecision ? value.toString() : _pathNumber(value);
-  String coordinates(Offset point) => '${number(point.dx)} ${number(point.dy)}';
+  String coordinates(Offset point) {
+    if (canonicalModel case final model?) {
+      point = (point - model.center) * model.scale + const Offset(50, 50);
+    }
+    return '${number(point.dx)} ${number(point.dy)}';
+  }
 
   final path = Path();
   var command = '';
@@ -255,7 +262,9 @@ Path parseAvatarPath(String data,
         _appendArc(path, polygon, current, end, rx, ry, rotation, large == 1,
             sweep == 1, reversedContours == null ? null : reverse);
         current = end;
-        canonical?.write('A${number(rx)} ${number(ry)} ${number(rotation)} '
+        final scale = canonicalModel?.scale ?? 1;
+        canonical?.write('A${number(rx * scale)} ${number(ry * scale)} '
+            '${number(rotation)} '
             '${large.toInt()} ${sweep.toInt()} ${coordinates(end)}');
     }
     cubicControl = nextCubic;

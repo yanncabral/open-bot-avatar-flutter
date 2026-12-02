@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Use reference fill and perimeter sampling to scale SVG state marks for raster materials.
 - Keep geometric contours separate when explicit SVG drawing commands follow a close command.
 - Match the reference tessellation of rotated SVG arcs when their radii expand to fit the endpoints.
 - Validate canonical silhouette geometry and report the first eye sample that falls outside it.

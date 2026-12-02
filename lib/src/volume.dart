@@ -40,6 +40,7 @@ typedef EyePlane = ({Offset center, double height, Offset slope});
 class AvatarVolume {
   static AvatarVolume? forMark(Path outline, {String? svg}) {
     final bounds = outline.getBounds();
+    if (svg != null) return _svgMarkVolume(svg, bounds);
     final step = bounds.longestSide / 84;
     final perimeter = outline
         .computeMetrics(forceClosed: true)
@@ -80,25 +81,58 @@ class AvatarVolume {
       0,
       1,
     ]));
-    List<List<Offset>>? polygons;
-    if (svg != null) {
-      final source = <List<Offset>>[];
-      parseAvatarPath(svg, centered: true, polygons: source);
-      polygons = [
-        for (final contour in source)
-          [
-            for (final point in contour)
-              (point - center) * scale + const Offset(50, 50),
-          ],
-      ];
-    }
     return AvatarVolume(
       path,
       const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0),
       6,
       markPlacement: (center: center, scale: scale),
-      polygons: polygons,
     );
+  }
+
+  static AvatarVolume? _svgMarkVolume(String svg, Rect bounds) {
+    final fit = 84 / bounds.longestSide;
+    if (!bounds.isFinite || bounds.isEmpty || !fit.isFinite || fit <= 0) {
+      return null;
+    }
+
+    String modelPath(double scale, {bool exact = false}) {
+      final result = StringBuffer();
+      parseAvatarPath(svg,
+          centered: true,
+          canonical: result,
+          canonicalModel: (center: bounds.center, scale: scale),
+          preserveCanonicalPrecision: exact);
+      return result.toString();
+    }
+
+    try {
+      final sampled = <List<Offset>>[];
+      parseAvatarPath(modelPath(fit, exact: true),
+          centered: true, polygons: sampled, generated: true);
+      final polygons = sampled.where((contour) => contour.length >= 3).toList();
+      var perimeter = 0.0;
+      for (final contour in polygons) {
+        for (var i = 0; i < contour.length; i++) {
+          perimeter +=
+              (contour[(i + 1) % contour.length] - contour[i]).distance;
+        }
+      }
+      final stroke = 2 * sampledAvatarFillArea(polygons) / perimeter;
+      if (!stroke.isFinite || stroke <= 0) return null;
+      final scale = fit * math.min(1.0, 24 / stroke);
+      final geometry = <List<Offset>>[];
+      final path =
+          parseAvatarPath(modelPath(scale), centered: true, polygons: geometry);
+      return AvatarVolume(
+        path,
+        const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0),
+        6,
+        markPlacement: (center: bounds.center, scale: scale),
+        polygons: geometry,
+      );
+    } on FormatException {
+      return null;
+    }
   }
 
   final ({Offset center, double scale})? markPlacement;
