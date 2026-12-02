@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Convert wide-gamut colors to sRGB before deriving ribbon gradients.
 - Match reference ribbon path and gradient coordinate precision in SVG and CSS scene markup.
 
 ## 0.6.1

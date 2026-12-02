@@ -111,6 +111,32 @@ void main() {
     expect(await alphaAtRight(), idle);
   });
 
+  test('ribbon palettes interpret Display P3 in sRGB coordinates', () {
+    const p3 = Color.from(
+        alpha: .6,
+        red: .75,
+        green: .2,
+        blue: .5,
+        colorSpace: ColorSpace.displayP3);
+    // Equivalent sRGB channels after the linear Display P3 matrix.
+    const srgb = Color.from(
+        alpha: .6,
+        red: 0.816751635887,
+        green: 0.115062329491,
+        blue: 0.508733677795);
+    final seed = avatarSeed('mug');
+    List<int> shades(Color color) => ribbonPalette(color, seed)
+        .expand((lane) => lane)
+        .map((stop) => stop.toARGB32())
+        .toList();
+
+    expect(shades(p3), shades(srgb));
+    expect(
+        shades(p3),
+        isNot(shades(
+            Color.from(alpha: p3.a, red: p3.r, green: p3.g, blue: p3.b))));
+  });
+
   test('ribbon gradients keep the source alpha across all lanes', () {
     final palette = ribbonPalette(const Color(0x80ff6a1a), avatarSeed('mug'));
     expect(palette, hasLength(9));
