@@ -49,6 +49,20 @@ void main() {
     expect(cutout.maxDepth, lessThan(22));
   });
 
+  test('subpixel cutout participates in solid classification', () {
+    const body = 'M5 40H55V60H5Z M65 45H95V55H65Z';
+    const eyes = AvatarEyes(x: 30, y: 45, spacing: 10, scale: 1);
+    final solid = AvatarVolume(parseAvatarPath(body), eyes, 6);
+    final cutout = AvatarVolume(
+      parseAvatarPath('$body M15 49.6V50.4H45V49.6Z'),
+      eyes,
+      6,
+    );
+
+    expect(solid.maxDepth, closeTo(20, .01));
+    expect(cutout.maxDepth, lessThan(19));
+  });
+
   test('zero depth keeps the silhouette in the source plane', () {
     final flat = volume('mug', 0);
     expect(flat.horizontalSlices, isEmpty);

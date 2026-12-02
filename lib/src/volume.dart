@@ -47,8 +47,13 @@ class AvatarVolume {
       var empty = 0;
       Offset? probe;
       final box = contour.bounds;
-      for (var y = box.top + .5; y < box.bottom; y++) {
-        for (var x = box.left + .5; x < box.right; x++) {
+      final probeStep = box.width * box.height < 900 ? .5 : 1.0;
+      for (var y = box.top.floor() + probeStep / 2;
+          y < box.bottom;
+          y += probeStep) {
+        for (var x = box.left.floor() + probeStep / 2;
+            x < box.right;
+            x += probeStep) {
           final p = Offset(x, y);
           if (!contour.path.contains(p)) continue;
           if (outline.contains(p)) {
