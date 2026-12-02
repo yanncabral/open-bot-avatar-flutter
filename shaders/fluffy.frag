@@ -8,6 +8,9 @@ uniform sampler2D rootVolume;
 uniform sampler2D dyeRamp;
 uniform float yellow;
 
+const float hitTolerance = .055;
+const float pixelHalfDiagonal = .70710678;
+
 float hash(vec3 p) {
   p = fract(p * 0.1031);
   p += dot(p, p.yzx + 33.33);
@@ -191,7 +194,7 @@ float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer,
   float t = start;
   for (int i = 0; i < 56; i++) {
     float d = mapSDF(ro + rd * t) - layer;
-    if (d < .055) return t;
+    if (d < hitTolerance) return t;
     if (d < nearest) {
       nearest = d;
       nearestT = t;
@@ -199,9 +202,20 @@ float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer,
     t += max(.07, d * .76);
     if (t > stop) break;
   }
-  // Preserve subpixel silhouettes when the ray narrowly misses this layer.
-  if (nearest < .5 * rasterFootprint()) {
-    coverage = .5 * (1. - smoothstep(.055, .5 * rasterFootprint(), nearest));
+  // Integrate the tangent half-plane over the square pixel. A diagonal
+  // edge can cover a corner even when its center is more than half a
+  // pixel from the surface.
+  float footprint = rasterFootprint();
+  if (nearest < hitTolerance + pixelHalfDiagonal * footprint) {
+    vec3 normal = calcNormal(ro + rd * nearestT);
+    vec2 projected = abs((mat3(viewX, viewY, viewZ) * normal).xy);
+    float major = max(projected.x, projected.y) * footprint;
+    float minor = min(projected.x, projected.y) * footprint;
+    float span = .5 * (major + minor) - (nearest - hitTolerance);
+    if (span <= 0.) return -1.;
+    coverage = span < minor
+      ? span * span / (2. * major * minor)
+      : (span - .5 * minor) / major;
     return nearestT;
   }
   return -1.;
@@ -362,7 +376,7 @@ vec4 traceCoat(vec2 xy) {
   float start = radius - span, stop = radius + span;
   // Outside the packed field, mapSDF is bounded below by distance to
   // its box. Include the outer layer and its antialiasing in that bound.
-  float padding = 3.05 + max(.055, .5 * rasterFootprint());
+  float padding = 3.05 + hitTolerance + pixelHalfDiagonal * rasterFootprint();
   vec3 low = boxMin - padding, high = boxMin + boxSpan + padding;
   if (isCapsule > .5) {
     vec3 extent = vec3(capsuleDims.x, capsuleDims.x + capsuleDims.y, capsuleDims.x);
@@ -436,6 +450,8 @@ vec4 traceCoat(vec2 xy) {
     float alpha = layerCoverage * wispCoverage;
     // Keep the lateral component after recomputing the normal at the root.
     float fiberAltitude = max(0., dot(p - foot, n));
+    // A partially covered pixel still samples fibers on the actual shell.
+    if (layerCoverage < 1.) fiberAltitude = min(altitude, fiberAltitude);
     vec3 fiberSample = p - n * fiberAltitude;
     vec4 fibers = socket > .02
       ? strands(fiberSample, foot, n, lean, fiberAltitude, socket, local.xy)
