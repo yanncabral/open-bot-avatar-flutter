@@ -95,8 +95,15 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
                  surface == 21. ? direction.xz : direction.xy;
     vec2 center = root + density * fiberLength * progress * along;
     float width = (.073 + .11 * lengthSeed) * (1. - .94 * progress) * widthScale;
-    float aa = min(.19, pixelSize * .28);
-    float crossDistance = length(position - center) / density;
+    vec2 delta = (position - center) / density;
+    float crossDistance = length(delta);
+    vec3 lateral = surface == 11. ? vec3(0., delta.y, delta.x) :
+                   surface == 21. ? vec3(delta.x, 0., delta.y) :
+                                    vec3(delta, 0.);
+    vec2 screenDelta = (mat3(viewX, viewY, viewZ) * lateral).xy;
+    // A grazing view compresses a model-space section into fewer pixels.
+    float foreshortening = length(screenDelta) / max(.001, crossDistance);
+    float aa = min(.19, pixelSize * .28 / max(.5, foreshortening));
     float strand = 1. - smoothstep(max(0., width - aa), width + aa, crossDistance);
     strand *= 1. - smoothstep(.89, 1., progress);
     float contribution = (1. - coverage) * strand;
