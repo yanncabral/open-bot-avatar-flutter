@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, mergeSort;
 
 import 'definition.dart';
 
@@ -200,9 +200,14 @@ class AvatarVolume {
           windingOutline: null
         )
       ],
-    for (final part in _parts)
-      part.depthSlices().toList()..sort((a, b) => a.at.compareTo(b.at)),
+    for (final part in _parts) _orderedDepthSlices(part),
   ];
+  static List<VolumeSlice> _orderedDepthSlices(_VolumePart part) {
+    final slices = part.depthSlices().toList();
+    mergeSort(slices, compare: (a, b) => a.at.compareTo(b.at));
+    return slices;
+  }
+
   late final _horizontalStacks = <List<VolumeSlice>>[
     for (final part in _parts) part.horizontalSlices().toList(),
   ];
@@ -793,6 +798,7 @@ class _VolumePart {
   }
 
   Iterable<VolumeSlice> horizontalSlices() sync* {
+    if (halfDepth <= .05) return;
     final stride =
         math.max(1, (math.max(1.1, bounds.width / 40) / step).round());
     final before = (stride - 1) ~/ 2;

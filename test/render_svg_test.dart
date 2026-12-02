@@ -49,6 +49,37 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final definition = getAvatarExample('mug')!;
 
+  test('flat frame selects the upstream stack by viewing angle', () {
+    final controller = getAvatarExample('controller')!;
+    const eyeColor = Color(0xff151515);
+    // The reference's avatarFrame at the same view angles and depths.
+    const orientations = [
+      (yaw: .3, sheets: 1, solids: 11, eyes: 2),
+      (yaw: 1.57, sheets: 0, solids: 38, eyes: 2),
+      (yaw: 2.35, sheets: 0, solids: 38, eyes: 0),
+      (yaw: 3.14, sheets: 1, solids: 17, eyes: 0),
+    ];
+    for (final depth in [0.0, .01, 6.0]) {
+      for (final view in orientations) {
+        final frame = buildAvatarFrame(
+          definition: controller,
+          depth: depth,
+          reducedMotion: true,
+          view: (yaw: view.yaw, pitch: 0),
+          eyeColor: eyeColor,
+        );
+        final paths = frame.commands.whereType<AvatarPathCommand>();
+        final eyes = paths
+            .where((path) => path.color?.toARGB32() == eyeColor.toARGB32())
+            .length;
+        final slices = paths.length - eyes;
+        expect(eyes, view.eyes, reason: 'depth $depth, yaw ${view.yaw}');
+        expect(slices, depth == 6 ? view.solids : view.sheets,
+            reason: 'depth $depth, yaw ${view.yaw}');
+      }
+    }
+  });
+
   test('captured vector frames replay gradients and opacity layers', () async {
     final pose = computeAvatarPose(
         avatarId: definition.id, state: AvatarState.working, time: 2.8);

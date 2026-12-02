@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference slice selection at shallow depths and preserve the order of slices at equal depths.
 - Match upstream volume sampling by using the tessellated outline for both fill and distance.
 - Use the explicit look target in still mode, matching upstream thumbnails.
 - Share the current pointer position among avatars in the same Flutter view.

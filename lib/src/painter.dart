@@ -298,8 +298,7 @@ class AvatarPainter extends CustomPainter {
 
   void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
       AvatarPose pose, double? logicalSize) {
-    final side = project.cy.abs() < project.sy.abs() &&
-        volume.horizontalSlices.isNotEmpty;
+    final side = project.cy.abs() < project.sy.abs();
     final slices = volume.projectedSlices(
       axis: side ? VolumeAxis.horizontal : VolumeAxis.depth,
       sweep: Offset(project.sy, project.cy * project.sp).distance,
@@ -351,7 +350,7 @@ class AvatarPainter extends CustomPainter {
         eye: true
       ));
     }
-    objects.sort((a, b) => a.depth.compareTo(b.depth));
+    mergeSort(objects, compare: (a, b) => a.depth.compareTo(b.depth));
     final colorAlpha = color.a;
     final bodyPaint = Paint()..color = color.withValues(alpha: 1);
     final eyePaint = Paint()..color = eyeColor;
