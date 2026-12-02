@@ -161,7 +161,8 @@ vec4 traceRay(vec2 screenXY, mat3 invView, vec3 jewelTint, vec3 absorbSigma) {
         vec3 beadRefl = reflect(rdS, beadN);
         float beadSpec = softbox(beadRefl, vec3(-0.52, -0.68, 0.52), vec2(0.22, 0.28), 0.10, -0.35);
         eyeColor = ink * 0.12 + vec3(1.0) * (beadSpec * 1.45);
-        float aa = max(0.10, pixelSize * 1.2);
+        float opticalPixel = min(pixelSize, 2.0 * radius / 32.0);
+        float aa = max(0.10, opticalPixel * 1.2);
         eyeMask = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, dEye);
       }
     }
@@ -316,10 +317,21 @@ void main() {
   vec3 probePos = pivot + invView * vec3(screenXY, 0.0);
   float edgeDist = abs(mapSDF(probePos));
 
-  // The reference draws at least a 32-pixel material square and downsamples
-  // it. Supersample tiny avatars to retain subpixel glass and reflections.
-  if (2.0 * radius < 32.0 * pixelSize ||
-      (pixelSize < 0.85 && edgeDist < max(2.2, pixelSize * 3.0))) {
+  // Reconstruct the reference minimum 32-pixel bitmap directly on the
+  // destination canvas, with bilinear filtering of premultiplied samples.
+  if (2.0 * radius < 32.0 * pixelSize) {
+    float rasterPixel = 2.0 * radius / 32.0;
+    vec2 uv = screenXY / rasterPixel - .5;
+    vec2 base = (floor(uv) + .5) * rasterPixel;
+    vec2 amount = fract(uv);
+    vec2 dx = vec2(rasterPixel, 0.0);
+    vec2 dy = vec2(0.0, rasterPixel);
+    vec4 top = mix(traceRay(base, invView, jewelTint, absorbSigma),
+                   traceRay(base + dx, invView, jewelTint, absorbSigma), amount.x);
+    vec4 bottom = mix(traceRay(base + dy, invView, jewelTint, absorbSigma),
+                      traceRay(base + dx + dy, invView, jewelTint, absorbSigma), amount.x);
+    result = mix(top, bottom, amount.y);
+  } else if (pixelSize < 0.85 && edgeDist < max(2.2, pixelSize * 3.0)) {
     vec2 o1 = vec2( 0.375,  0.125) * pixelSize;
     vec2 o2 = vec2(-0.125,  0.375) * pixelSize;
     vec2 o3 = vec2(-0.375, -0.125) * pixelSize;
