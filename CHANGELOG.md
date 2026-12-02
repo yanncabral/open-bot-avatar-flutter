@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Honor explicitly sampled blends under reduced motion and preserve ribbon placement when a custom pose hides them.
 - Support the legacy idle, thinking, and happy motion presets in widget, controller, pose, and export APIs.
 - Retain more glass distance precision in the existing RGBA atlas.
 - Match the reference glass distance field’s half-precision truncation before uploading the atlas.

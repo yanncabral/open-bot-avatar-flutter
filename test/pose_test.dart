@@ -82,6 +82,24 @@ void main() {
     expect(source.gaze.dy, .5);
   });
 
+  test('explicit pose blends also work with motion reduced', () {
+    final outgoing = AvatarStateDefinition(
+      id: 'outgoing',
+      builder: (context) => context.pose(yaw: context.live == 0 ? .2 : .9),
+    );
+    final incoming = AvatarStateDefinition(
+      id: 'incoming',
+      builder: (context) => context.pose(yaw: context.live == 0 ? .6 : 1.4),
+    );
+    final pose = computeAvatarPose(
+      avatarId: 'mug',
+      state: incoming,
+      reducedMotion: true,
+      motionBlend: AvatarMotionBlend(state: outgoing, progress: .25),
+    );
+    expect(pose.yaw, closeTo(.3, 1e-10));
+  });
+
   test('pose blend preserves reference yaw interpolation and ribbon direction',
       () {
     final active = AvatarPose(yaw: -3, sweep: 30, ribbons: 1, cage: 1);
@@ -92,6 +110,11 @@ void main() {
     expect(mid.sweep, 30);
     expect(mid.cage, 1);
     expect(AvatarPose.blend(active, idle, 2).yaw, 3);
+
+    final hidden = AvatarPose(ribbons: -.2, sweep: -5, cage: .4);
+    final fading = AvatarPose.blend(active, hidden, .5);
+    expect(fading.sweep, active.sweep);
+    expect(fading.cage, active.cage);
   });
 }
 

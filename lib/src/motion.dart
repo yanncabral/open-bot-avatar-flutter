@@ -85,8 +85,7 @@ AvatarPose computeAvatarPose({
     pose.yaw += view.yaw;
     pose.pitch += view.pitch;
   }
-  if (reducedMotion ||
-      motionBlend == null ||
+  if (motionBlend == null ||
       !motionBlend.progress.isFinite ||
       motionBlend.progress >= 1) {
     return pose;
@@ -100,6 +99,7 @@ AvatarPose computeAvatarPose({
     motionBlend: motionBlend.previous,
     lookAt: lookAt,
     gazeWeight: gazeWeight,
+    reducedMotion: reducedMotion,
     view: view,
   );
   return AvatarPose.blend(previous, pose, motionBlend.progress);
@@ -236,9 +236,9 @@ class AvatarPose {
   static AvatarPose blend(AvatarPose a, AvatarPose b, double t) {
     final progress = t.isFinite ? unit(t) : 1.0;
     double mix(double x, double y) => x + (y - x) * progress;
-    double ribbon(double x, double y) => a.ribbons == 0
+    double ribbon(double x, double y) => a.ribbons <= 0
         ? y
-        : b.ribbons == 0
+        : b.ribbons <= 0
             ? x
             : mix(x, y);
     final result = AvatarPose(
