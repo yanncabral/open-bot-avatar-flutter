@@ -1,0 +1,16 @@
+name: open_bot_avatar_example
+description: Interactive material and state demo for Open Bot Avatar.
+publish_to: none
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.27.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  open_bot_avatar:
+    path: ..
+
+flutter:
+  uses-material-design: true

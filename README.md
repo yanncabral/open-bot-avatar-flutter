@@ -93,4 +93,14 @@ Use `renderAvatarSvg(definition: definition, pose: pose)` for a standalone
 vector export in the flat material. SVG output includes the pose's eyes, marks
 and ribbon gradients. Use `renderAvatarImage` to capture fluffy or glass.
 
+## Run the example
+
+From a checkout, run the demo in Chrome to try the materials, states, gallery
+and pointer tracking.
+
+```sh
+cd example
+flutter run -d chrome
+```
+
 The upstream starter silhouettes, gallery and animation model originate in Open Bot Avatar by Dominik Scholz, licensed under MIT.

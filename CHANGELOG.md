@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Make the gallery and controller example runnable as a Flutter web app.
 - Share identical avatar geometry and distance textures across live widgets without sharing mutable shaders.
 - Sample the fluffy volume on the reference 1.05-unit lattice, including both sides of depth.
 - Match the reference 40-point eye morph and its depth ordering on turning bodies.
