@@ -20,7 +20,8 @@ import 'volume.dart';
 /// from [avatarExtent] to fit the full animation envelope inside the image.
 /// The view box is clipped and centered in the square output. [size] is the
 /// logical side length. [pixelRatio] scales the output pixels and material
-/// density while preserving the logical slice selection.
+/// density while preserving the logical slice selection. Fractional output
+/// dimensions round up, as in a Flutter repaint boundary capture.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -45,19 +46,18 @@ Future<Image> renderAvatarImage({
 }) async {
   if (size < 1) throw ArgumentError.value(size, 'size', 'Must be positive.');
   final scaledSize = size * pixelRatio;
-  if (!scaledSize.isFinite || scaledSize < .5) {
+  if (!scaledSize.isFinite || scaledSize <= 0) {
     throw ArgumentError.value(pixelRatio, 'pixelRatio',
         'Must produce a finite, positive image size.');
   }
-  final pixelSize = scaledSize.round();
-  final ratio = pixelSize / size;
+  final pixelSize = scaledSize.ceil();
   final box = viewBox ?? const Rect.fromLTWH(0, 0, 100, 100);
   if (box.isEmpty || !box.isFinite)
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final scale = size / box.longestSide;
   final logicalSize = 100 * scale;
-  final density = scale * ratio;
+  final density = scale * pixelRatio;
   depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
@@ -91,7 +91,7 @@ Future<Image> renderAvatarImage({
         material != AvatarMaterial.flat &&
         (depth > 0 || marks.isNotEmpty)) {
       final fluffy = material == AvatarMaterial.fluffy;
-      final highQuality = logicalSize * ratio >= 140;
+      final highQuality = logicalSize * pixelRatio >= 140;
       Future<SurfaceRenderer?> prepare(
           AvatarVolume volume, bool highQuality) async {
         try {
@@ -166,7 +166,7 @@ Future<Image> renderAvatarImage({
     final recorder = PictureRecorder();
     final outputCenter = Offset(size / 2, size / 2);
     final canvas = Canvas(recorder)
-      ..scale(ratio)
+      ..scale(pixelRatio)
       ..clipRect(Rect.fromCenter(
         center: outputCenter,
         width: box.width * scale,
@@ -189,7 +189,7 @@ Future<Image> renderAvatarImage({
           bodyImage: bodyImage,
           markSurfaces: markSurfaces,
           markImages: markImages,
-          devicePixelRatio: ratio,
+          devicePixelRatio: pixelRatio,
         ),
         logicalSize);
     try {

@@ -219,12 +219,14 @@ void main() {
     expect(notifications, 4);
   });
 
-  for (final material in AvatarMaterial.values) {
+  for (final (material, pixelRatio) in [
+    for (final material in AvatarMaterial.values)
+      for (final pixelRatio in [2.0, 2.335]) (material, pixelRatio),
+  ]) {
     testWidgets(
-        'high-density ${material.name} export matches the widget capture',
+        'high-density ${material.name} export matches capture at ${pixelRatio}x',
         (tester) async {
       const logicalSize = 60.0;
-      const pixelRatio = 2.0;
       const view = (yaw: .43, pitch: -.15);
       final definition = getAvatarExample('sprout')!;
       final key = GlobalKey();
@@ -274,7 +276,21 @@ void main() {
           final liveBytes = (await live.toByteData())!.buffer.asUint8List();
           final exportBytes =
               (await exported.toByteData())!.buffer.asUint8List();
-          expect(exportBytes, orderedEquals(liveBytes));
+          var peak = 0;
+          var error = 0;
+          for (var i = 0; i < liveBytes.length; i++) {
+            final delta = (exportBytes[i] - liveBytes[i]).abs();
+            error += delta;
+            if (delta > peak) peak = delta;
+          }
+          // Flutter's scene capture and Picture.toImage can round coverage
+          // differently when their transforms include fractional pixels.
+          if (pixelRatio == 2) {
+            expect(error, 0);
+          } else {
+            expect(peak, lessThanOrEqualTo(6));
+            expect(error / liveBytes.length, lessThan(.005));
+          }
           return true;
         } finally {
           live.dispose();

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match Flutter widget captures at fractional image pixel ratios.
 - Match the reference arc precision for built-in flat mark outlines.
 - Keep standalone SVG ribbon gradient IDs stable across unrelated pose changes.
 - Retain nonzero mark scales during the first moments of their growth.
