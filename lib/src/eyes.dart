@@ -13,7 +13,7 @@ double eyeOpening(double width, double height, double blink, double squint) =>
 // Sample all three outlines from the top, clockwise, so their contours
 // interpolate even when the aspect ratios are very different.
 Path eyeShape(double w, double h, double open, double arc, double slit,
-    {StringBuffer? svg, Offset svgOrigin = Offset.zero}) {
+    {StringBuffer? svg, Offset svgOrigin = Offset.zero, Offset? socketOrigin}) {
   String coordinates(Offset point) {
     final p = point + svgOrigin;
     return '${p.dx} ${p.dy}';
@@ -28,19 +28,36 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
     return Path()..addRRect(rect);
   }
 
+  // Material sockets use the geometry of the serialized reference path
+  // before the gaze translation is applied.
+  Offset socketPoint(Offset point) {
+    final origin = socketOrigin;
+    if (origin == null) return point;
+    final absolute = point + origin;
+    return Offset(
+            eyePathCoordinate(absolute.dx), eyePathCoordinate(absolute.dy)) -
+        origin;
+  }
+
   final outline = eyeContour(w, h, open, arc, slit);
   final start = (outline.last + outline.first) / 2;
-  final result = Path()..moveTo(start.dx, start.dy);
+  final first = socketPoint(start);
+  final result = Path()..moveTo(first.dx, first.dy);
   svg?.write('M${coordinates(start)}');
   for (var i = 0; i < outline.length; i++) {
     final p = outline[i];
     final mid = (p + outline[(i + 1) % outline.length]) / 2;
-    result.quadraticBezierTo(p.dx, p.dy, mid.dx, mid.dy);
+    final control = socketPoint(p);
+    final end = socketPoint(mid);
+    result.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
     svg?.write('Q${coordinates(p)} ${coordinates(mid)}');
   }
   svg?.write('Z');
   return result..close();
 }
+
+// Match the reference SVG coordinate precision and rounding.
+double eyePathCoordinate(double value) => (100 * value + .5).floor() / 100;
 
 /// Writes the four corner arcs using the same scaled radii as Canvas.
 String roundedRectSvgPath(RRect rect) {

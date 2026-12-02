@@ -205,26 +205,31 @@ class AvatarGeometry {
     final gaze = eyeOffset(pose.gaze);
     final stroke = w * .6;
     // Canvas derives the control hull from coordinates serialized to .01.
-    double coordinate(double value) => (100 * value + .5).floor() / 100;
     return [
       for (final x in [eyes.x - eyes.spacing / 2, eyes.x + eyes.spacing / 2])
-        Rect.fromLTRB(coordinate(x - w * .72), coordinate(eyes.y - h * .42),
-                coordinate(x + w * .72), coordinate(eyes.y + h * .1))
+        Rect.fromLTRB(
+                eyePathCoordinate(x - w * .72),
+                eyePathCoordinate(eyes.y - h * .42),
+                eyePathCoordinate(x + w * .72),
+                eyePathCoordinate(eyes.y + h * .1))
             .inflate(stroke)
             .shift(gaze),
     ];
   }
 
-  Iterable<Path> eyeShapes(AvatarPose pose, {List<String>? svgPaths}) sync* {
+  Iterable<Path> eyeShapes(AvatarPose pose,
+      {List<String>? svgPaths, bool materialSockets = false}) sync* {
     final inputs = eyeShapeInputs(pose);
     for (final side in [-1, 1]) {
-      final center =
-          Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + inputs.gaze;
+      final origin = Offset(eyes.x + side * eyes.spacing / 2, eyes.y);
+      final center = origin + inputs.gaze;
       final open = side < 0 ? inputs.left : inputs.right;
       final svg = svgPaths == null ? null : StringBuffer();
       final shape = eyeShape(
               4 * eyeScale, 11 * eyeScale, open, inputs.arc, inputs.slit,
-              svg: svg, svgOrigin: center)
+              svg: svg,
+              svgOrigin: center,
+              socketOrigin: materialSockets && inputs.arc < 1 ? origin : null)
           .shift(center);
       if (svg != null) svgPaths!.add(svg.toString());
       yield shape;
@@ -333,7 +338,10 @@ class AvatarPainter extends CustomPainter {
         _drawMaterialImage(canvas, image, opacity: color.a);
       } else if (renderedSurface != null) {
         renderedSurface.body(canvas,
-            eyes: geometry.eyeShapes(pose).toList(),
+            eyes: geometry
+                .eyeShapes(pose,
+                    materialSockets: material == AvatarMaterial.glass)
+                .toList(),
             socketBounds: material == AvatarMaterial.glass
                 ? geometry.happySocketBounds(pose)
                 : null,

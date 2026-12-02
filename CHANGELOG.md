@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Use the reference socket bounds for happy eyes in fluffy and glass finishes.
+- Use the reference socket bounds for happy eyes and rounded contours for eye morphs in fluffy and glass finishes.
 
 ## 0.6.0
 

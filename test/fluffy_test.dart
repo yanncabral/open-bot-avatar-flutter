@@ -40,6 +40,32 @@ void main() {
     expect(geometry.happySocketBounds(AvatarPose(arc: .99)), isNull);
   });
 
+  test('morph socket hulls match the reference before gaze translation', () {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final pose = AvatarPose(
+        arc: .43,
+        slit: .29,
+        blink: .37,
+        squintRight: .45,
+        gaze: const Offset(.4, -.3));
+    final paths = geometry.eyeShapes(pose, materialSockets: true).toList();
+    final gaze = geometry.eyeOffset(pose.gaze);
+
+    // Upstream eyeBox applied to the serialized eyePath for each eye.
+    const expected = [
+      Rect.fromLTRB(28.35, 45.30, 39.65, 52.28),
+      Rect.fromLTRB(44.35, 45.75, 55.65, 52.20),
+    ];
+    expect(paths, hasLength(expected.length));
+    for (final (index, path) in paths.indexed) {
+      final bounds = path.getBounds().shift(-gaze);
+      expect(bounds.topLeft,
+          within(distance: 1e-5, from: expected[index].topLeft));
+      expect(bounds.bottomRight,
+          within(distance: 1e-5, from: expected[index].bottomRight));
+    }
+  });
+
   test('capsule sprites stay at the lower density at an exact boundary',
       () async {
     const capsule = Rect.fromLTWH(-5.5, -5.5, 11, 11);
