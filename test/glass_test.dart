@@ -108,6 +108,55 @@ void main() {
     picture.dispose();
   }, timeout: const Timeout(Duration(seconds: 60)));
 
+  test('glass reuses its eye tiles across gaze and replaces them on blink',
+      () async {
+    final mug = getAvatarExample('mug')!;
+    final volume = AvatarGeometry(mug).volume(6);
+    final renderer = await SurfaceRenderer.load(volume, highQuality: false);
+    addTearDown(renderer.dispose);
+
+    void paintEyes(double dx, double height) {
+      final recorder = PictureRecorder();
+      renderer.body(Canvas(recorder),
+          eyes: [
+            for (final plane in volume.eyePlanes)
+              Path()
+                ..addRRect(RRect.fromRectAndRadius(
+                    Rect.fromCenter(
+                        center: plane.center + Offset(dx, 0),
+                        width: 6,
+                        height: height),
+                    const Radius.circular(3))),
+          ],
+          eyeScale: 1.45,
+          color: const Color(0xffff6a1a),
+          ink: const Color(0xff151515),
+          pixelSize: 2,
+          cy: 1,
+          sy: 0,
+          cp: 1,
+          sp: 0);
+      recorder.endRecording().dispose();
+    }
+
+    var atlases = 0;
+    final previous = Image.onCreate;
+    Image.onCreate = (image) {
+      if (image.width == 192 && image.height == 96) atlases++;
+      previous?.call(image);
+    };
+    try {
+      paintEyes(0, 14);
+      expect(atlases, 1);
+      paintEyes(1, 14);
+      expect(atlases, 1);
+      paintEyes(1, 5);
+      expect(atlases, 2);
+    } finally {
+      Image.onCreate = previous;
+    }
+  });
+
   test('glass state marks keep separate centers in a recorded frame', () async {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);

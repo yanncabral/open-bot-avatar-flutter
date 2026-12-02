@@ -2,7 +2,7 @@
 #include <flutter/runtime_effect.glsl>
 out vec4 result;
 
-#define EYE_OUTLINE_POINTS 40
+// Sample the seated eye distance tiles in the shared surface code.
 #define GLASS_FIELD_24_BIT
 #include "surface.glsl"
 

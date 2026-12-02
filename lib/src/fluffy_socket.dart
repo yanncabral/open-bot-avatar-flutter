@@ -14,7 +14,7 @@ class FluffySocket {
     if (metric == null || width <= 0) return;
     final bounds = path.getBounds();
     final ratio = bounds.height / width;
-    final exposure = .8 - .175 * (ratio - 1).clamp(0.0, 1.0);
+    final exposure = FluffySocket.exposure(bounds.size);
     height = bounds.height * exposure;
     final t = ((height / width - .35) / 1.15).clamp(0.0, 1.0);
     openness = t * t * (3 - 2 * t);
@@ -33,12 +33,12 @@ class FluffySocket {
 
     // Rasterize the warped contour, then propagate its subpixel boundary
     // distances. The atlas is small enough to rebuild as the eyelids move.
-    final coverage = Float32List(_side * _side);
-    final unit = span / _side;
+    final coverage = Float32List(tileSide * tileSide);
+    final unit = span / tileSide;
     final cap = math.min(1.0, width / bounds.height);
     final crossings = Float64List(outline.length);
-    for (var y = 0; y < _side; y++) {
-      final py = (y + .5 - _side / 2) * unit;
+    for (var y = 0; y < tileSide; y++) {
+      final py = (y + .5 - tileSide / 2) * unit;
       if (py.abs() > height / 2 + unit) continue;
       final v = math.min(.9999, (2 * py / height).abs());
       final capY = math.max(0.0, (v - 1 + cap) / cap);
@@ -56,8 +56,8 @@ class FluffySocket {
         }
         start = end;
       }
-      for (var x = 0; x < _side; x++) {
-        final px = (x + .5 - _side / 2) * unit;
+      for (var x = 0; x < tileSide; x++) {
+        final px = (x + .5 - tileSide / 2) * unit;
         if (px.abs() > width / 2 + 2 * unit + cant.abs()) continue;
         final point = Offset((px - cant) / taper, py);
         var inside = false;
@@ -77,32 +77,32 @@ class FluffySocket {
           a = b;
         }
         final distance = math.sqrt(nearest) * (inside ? 1 : -1);
-        coverage[y * _side + x] = (.5 + distance / unit).clamp(0.0, 1.0);
+        coverage[y * tileSide + x] = (.5 + distance / unit).clamp(0.0, 1.0);
       }
     }
     final distance = Float32List(coverage.length)
-      ..fillRange(0, coverage.length, _side.toDouble());
-    for (var y = 1; y < _side - 1; y++) {
-      for (var x = 1; x < _side - 1; x++) {
-        final i = y * _side + x;
+      ..fillRange(0, coverage.length, tileSide.toDouble());
+    for (var y = 1; y < tileSide - 1; y++) {
+      for (var x = 1; x < tileSide - 1; x++) {
+        final i = y * tileSide + x;
         final a = coverage[i];
         final inside = a >= .5;
         if ((a > 0 && a < 1) ||
             (coverage[i - 1] >= .5) != inside ||
             (coverage[i + 1] >= .5) != inside ||
-            (coverage[i - _side] >= .5) != inside ||
-            (coverage[i + _side] >= .5) != inside) {
+            (coverage[i - tileSide] >= .5) != inside ||
+            (coverage[i + tileSide] >= .5) != inside) {
           distance[i] = (a - .5).abs();
         }
       }
     }
     for (final step in [1, -1]) {
-      for (var y = 1; y < _side - 1; y++) {
-        for (var x = 1; x < _side - 1; x++) {
+      for (var y = 1; y < tileSide - 1; y++) {
+        for (var x = 1; x < tileSide - 1; x++) {
           final i = step > 0
-              ? y * _side + x
-              : (_side - 1 - y) * _side + _side - 1 - x;
-          final row = i - step * _side;
+              ? y * tileSide + x
+              : (tileSide - 1 - y) * tileSide + tileSide - 1 - x;
+          final row = i - step * tileSide;
           distance[i] = math.min(
               math.min(distance[i], distance[i - step] + 1),
               math.min(distance[row] + 1,
@@ -117,7 +117,9 @@ class FluffySocket {
     }
   }
 
-  static const _side = 96;
+  static const tileSide = 96;
+  static double exposure(Size size) =>
+      .8 - .175 * (size.height / size.width - 1).clamp(0.0, 1.0);
   static const _pad = 3.8;
   final Offset center;
   final double hostDepth, width, span;
@@ -128,10 +130,10 @@ class FluffySocket {
   void copyTileTo(Uint8List atlas, int slot) {
     final tile = _tile;
     if (tile == null) return;
-    final stride = 2 * _side;
-    for (var row = 0; row < _side; row++) {
-      final start = row * stride + slot * _side;
-      atlas.setRange(start, start + _side, tile, row * _side);
+    final stride = 2 * tileSide;
+    for (var row = 0; row < tileSide; row++) {
+      final start = row * stride + slot * tileSide;
+      atlas.setRange(start, start + tileSide, tile, row * tileSide);
     }
   }
 
@@ -143,15 +145,15 @@ class FluffySocket {
     }
     final q = point - center;
     if (math.max(q.dx.abs(), q.dy.abs()) >= span * .49) return null;
-    final x = (q.dx / span + .5) * _side - .5;
-    final y = (q.dy / span + .5) * _side - .5;
+    final x = (q.dx / span + .5) * tileSide - .5;
+    final y = (q.dy / span + .5) * tileSide - .5;
     double read(double x, double y) {
       final ix = x.floor(), iy = y.floor();
       final tx = x - ix, ty = y - iy;
-      final left = ix.clamp(0, _side - 1);
-      final right = (ix + 1).clamp(0, _side - 1);
-      final top = iy.clamp(0, _side - 1) * _side;
-      final bottom = (iy + 1).clamp(0, _side - 1) * _side;
+      final left = ix.clamp(0, tileSide - 1);
+      final right = (ix + 1).clamp(0, tileSide - 1);
+      final top = iy.clamp(0, tileSide - 1) * tileSide;
+      final bottom = (iy + 1).clamp(0, tileSide - 1) * tileSide;
       return (tile[top + left] * (1 - tx) + tile[top + right] * tx) * (1 - ty) +
           (tile[bottom + left] * (1 - tx) + tile[bottom + right] * tx) * ty;
     }

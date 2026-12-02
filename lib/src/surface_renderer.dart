@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'volume.dart';
 import 'render_resources.dart';
 import 'fiber_texture.dart';
+import 'fluffy_socket.dart';
 import 'dye_ramp.dart';
 
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
@@ -63,6 +65,8 @@ class SurfaceRenderer {
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
   _SurfaceRaster? _bodyRaster;
+  Image? _glassSockets;
+  List<int>? _glassSocketShape;
   // Capsules have an analytic field, independent of their avatar's atlas.
   static final _capsuleImages = <_CapsuleKey, Image>{};
   DyeRamp? _dye;
@@ -231,6 +235,8 @@ class SurfaceRenderer {
       for (var i = 0; i < boxes.length; i++)
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
     ];
+    final usesGlassSockets = _fibers == null && boxes.isNotEmpty;
+    final newSockets = usesGlassSockets && _prepareGlassSockets(eyes, boxes);
     final pigment = color.withValues(alpha: 1);
     if (_fibers != null && _dyeColor != pigment) {
       final dye = DyeRamp(pigment);
@@ -287,16 +293,17 @@ class SurfaceRenderer {
       for (var i = 0; i < 2; i++)
         if (i < boxes.length) ...[
           boxes[i].width,
-          boxes[i].height
+          _fibers == null
+              ? boxes[i].height * FluffySocket.exposure(boxes[i].size)
+              : boxes[i].height
         ] else ...[
           0,
           0
         ],
-      for (var i = 0; i < 2; i++)
-        ..._outline(
-            i < boxes.length ? eyes[i] : null,
-            i < boxes.length ? boxes[i].center : Offset.zero,
-            _fibers == null ? 40 : 24),
+      if (_fibers != null)
+        for (var i = 0; i < 2; i++)
+          ..._outline(i < boxes.length ? eyes[i] : null,
+              i < boxes.length ? boxes[i].center : Offset.zero, 24),
       ink.a,
       if (_dye case final dye?) dye.yellow,
     ];
@@ -310,7 +317,9 @@ class SurfaceRenderer {
       _capsuleImages[capsuleKey] = image;
     } else {
       final cached = _bodyRaster;
-      if (cached != null && listEquals(cached.uniforms, values)) {
+      if (!newSockets &&
+          cached != null &&
+          listEquals(cached.uniforms, values)) {
         image = cached.image;
       } else {
         image = _rasterize(shader, values, bounds, pixels);
@@ -344,6 +353,8 @@ class SurfaceRenderer {
     if (fibers != null) {
       shader.setImageSampler(1, fibers);
       shader.setImageSampler(2, _dye!.image);
+    } else {
+      shader.setImageSampler(1, _glassSockets ?? _image);
     }
     final recorder = PictureRecorder();
     final raster = Canvas(recorder)
@@ -353,6 +364,55 @@ class SurfaceRenderer {
     final picture = recorder.endRecording();
     try {
       return picture.toImageSync(pixels, pixels);
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  bool _prepareGlassSockets(List<Path> eyes, List<Rect> boxes) {
+    final key = <int>[
+      for (var i = 0; i < boxes.length; i++) ...[
+        (boxes[i].width * 10000).round(),
+        (boxes[i].height * 10000).round(),
+        for (final value in _outline(eyes[i], boxes[i].center, 40))
+          (value * 10000).round(),
+      ],
+    ];
+    if (listEquals(_glassSocketShape, key)) return false;
+    const side = FluffySocket.tileSide;
+    const width = 2 * side;
+    final atlas = Uint8List(width * side)..fillRange(0, width * side, 255);
+    for (var i = 0; i < eyes.length; i++) {
+      FluffySocket(eyes[i].shift(-boxes[i].center), 0).copyTileTo(atlas, i);
+    }
+    // Record one draw per gray value so the updated mask is available to
+    // the runtime effect in this paint, including when exporting one frame.
+    final shades = List.generate(255, (_) => <double>[]);
+    for (var i = 0; i < atlas.length; i++) {
+      final shade = atlas[i];
+      if (shade == 255) continue;
+      shades[shade].addAll([i % width + .5, i ~/ width + .5]);
+    }
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..drawColor(const Color(0xffffffff), BlendMode.src);
+    final paint = Paint()
+      ..strokeWidth = 1
+      ..isAntiAlias = false;
+    for (var shade = 0; shade < shades.length; shade++) {
+      if (shades[shade].isEmpty) continue;
+      canvas.drawRawPoints(
+          PointMode.points,
+          Float32List.fromList(shades[shade]),
+          paint..color = Color.fromARGB(255, shade, shade, shade));
+    }
+    final picture = recorder.endRecording();
+    try {
+      final image = picture.toImageSync(width, side);
+      _glassSockets?.dispose();
+      _glassSockets = image;
+      _glassSocketShape = key;
+      return true;
     } finally {
       picture.dispose();
     }
@@ -372,6 +432,7 @@ class SurfaceRenderer {
   void dispose() {
     _dye?.image.dispose();
     _bodyRaster?.image.dispose();
+    _glassSockets?.dispose();
     _body.dispose();
     _capsule.dispose();
     _atlas.release();

@@ -21,7 +21,11 @@ uniform vec2 eyeSize[2];
 #ifndef EYE_OUTLINE_POINTS
 #define EYE_OUTLINE_POINTS 24
 #endif
+#ifdef GLASS_FIELD_24_BIT
+uniform sampler2D glassSockets;
+#else
 uniform vec2 eyeOutline[2 * EYE_OUTLINE_POINTS];
+#endif
 uniform float inkAlpha;
 
 const float FAR = 3.8;
@@ -110,6 +114,22 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local, out vec2 outward) {
     if (region.z <= 0. || p.z > region.w + 2.5 ||
         max(abs(delta.x), abs(delta.y)) >= region.z * 0.49) continue;
     vec2 size = eyeSize[i];
+#ifdef GLASS_FIELD_24_BIT
+    vec2 uv = (delta / region.z + 0.5) * 96.0 - 0.5;
+    vec2 lo = floor(uv);
+    vec2 hi = lo + 1.0;
+    vec2 t = fract(uv);
+    vec2 shift = vec2(float(i) * 96.0 + 0.5, 0.5);
+    vec2 atlasSize = vec2(192.0, 96.0);
+    float a = texture(glassSockets, (shift + lo) / atlasSize).r;
+    float b = texture(glassSockets, (shift + vec2(hi.x, lo.y)) / atlasSize).r;
+    float c = texture(glassSockets, (shift + vec2(lo.x, hi.y)) / atlasSize).r;
+    float d = texture(glassSockets, (shift + hi) / atlasSize).r;
+    float distance = (mix(mix(a, b, t.x), mix(c, d, t.x), t.y) - 0.5) * 7.6;
+    if (distance >= 3.6) continue;
+    local.xy = 2.0 * delta / max(size, vec2(0.01));
+    local.z = smoothstep(.35, 1.5, size.y / max(.01, size.x));
+#else
     float exposure = 0.8 - 0.175 * clamp(size.y / size.x - 1., 0., 1.);
     float cap = min(1., size.x / size.y);
     float v = min(0.9999, abs(2. * delta.y / (size.y * exposure)));
@@ -144,6 +164,7 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local, out vec2 outward) {
     local.xy = 2. * delta / max(size * vec2(1., exposure), vec2(0.01));
     outward = (inside ? -1. : 1.) * nearestDelta / max(sqrt(near2), .001);
     local.z = smoothstep(.35, 1.5, size.y * exposure / size.x);
+#endif
     return distance;
   }
   return FAR;
