@@ -125,6 +125,7 @@ float socketDistance(vec3 p, vec3 normal, out vec3 local) {
     float distance = (inside ? -1. : 1.) * sqrt(near2);
     if (distance >= 3.6) continue;
     local.xy = 2. * delta / max(size * vec2(1., exposure), vec2(0.01));
+    local.z = smoothstep(.35, 1.5, size.y * exposure / size.x);
     return distance;
   }
   return FAR;

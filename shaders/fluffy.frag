@@ -148,6 +148,35 @@ float surfaceHit(vec3 ro, vec3 rd, float start, float stop, float layer) {
   return -1.;
 }
 
+// The bead sits below the coat. Trace the local relief instead of painting
+// the eye on the first unmodified hit, so the nearer rim can hide it in profile.
+float socketRelief(float distance, vec3 local, float depth) {
+  float seat = min(1.55, max(0., depth) * .40);
+  float dome = sqrt(max(0., 1. - dot(local.xy, local.xy)));
+  float cap = mix(smoothstep(0., 1.3, -distance), dome, local.z)
+      * smoothstep(-.15, .38, -distance);
+  float floorDepth = 1. - smoothstep(-.15, 1.65, distance);
+  float lip = smoothstep(-.10, 1., distance) * (1. - smoothstep(1., 2.85, distance));
+  return seat * (.56 * cap - .98 * floorDepth + .15 * lip);
+}
+
+float seatedHit(vec3 ro, vec3 rd, vec3 n, float hit, float stop) {
+  float t = max(0., hit - .72);
+  stop = min(stop, hit + 6.);
+  for (int i = 0; i < 24; i++) {
+    vec3 point = ro + rd * t;
+    vec3 local;
+    float d = socketDistance(point, n, local);
+    float offset = socketRelief(d, local, point.z);
+    float distance = mapSDF(point - vec3(0., 0., offset));
+    if (distance < .04) return t;
+    t += clamp(.70 * distance, .09, .60);
+    if (t > stop) break;
+  }
+  // A nearly tangent ray can leave the body through a recessed corner.
+  return surfaceHit(ro, rd, min(t, stop), stop, 0.);
+}
+
 vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local) {
   vec3 extent = max(vec3((boxSpan.xy - 9.) * .5, halfDepth), vec3(1.));
   if (isCapsule > .5) extent = vec3(capsuleDims.x, capsuleDims.x + capsuleDims.y, capsuleDims.x);
@@ -209,12 +238,19 @@ void main() {
     vec3 p = ro + rd * t;
     vec3 n = calcNormal(p);
     vec3 local;
-    float socket = socketDistance(p, n, local);
+    vec3 foot = p - 3.05 * layer * n;
+    float socket = socketDistance(foot, n, local);
+    if (layer <= 0. && socket < 3.6) {
+      t = seatedHit(ro, rd, n, t, stop);
+      if (t < 0.) continue;
+      p = ro + rd * t;
+      foot = p;
+      socket = socketDistance(p, n, local);
+    }
     float wave = .21 * sin(dot(p, vec3(.11,.045,.08))) + .14 * sin(.13 * p.y - .07 * p.z);
     float angle = .22 + .94 * (view * n).x + wave;
     vec3 sweep = inv * vec3(sin(angle),cos(angle),.18);
     vec3 lean = sweep - n * dot(n,sweep);
-    vec3 foot = p - 3.05 * layer * n;
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
     float alpha = 1.;
