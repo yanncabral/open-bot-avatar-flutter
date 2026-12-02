@@ -41,7 +41,11 @@ export 'src/painter.dart'
         AvatarLinearGradient,
         AvatarOpacityLayer,
         AvatarPathCommand,
+        AvatarSceneEye,
+        AvatarSceneFrame,
         AvatarVectorFrame,
         avatarExtent,
         buildAvatarFrame,
+        buildAvatarSceneFrame,
+        renderAvatarScene,
         renderAvatarSvg;

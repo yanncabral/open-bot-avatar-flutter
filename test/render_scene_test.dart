@@ -1,0 +1,76 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('CSS scene carries both volume stacks and separate eye layers', () {
+    final definition = getAvatarExample('controller')!;
+    final scene = renderAvatarScene(definition: definition);
+    String stack(String axis) =>
+        RegExp('<div data-stack="$axis"[^>]*>(.*?)</div>')
+            .firstMatch(scene)![1]!;
+
+    // Full stack lengths from the reference buildVolume at natural depth.
+    expect('<svg '.allMatches(stack('z')), hasLength(29));
+    expect('<svg '.allMatches(stack('x')), hasLength(38));
+    expect(stack('z'), contains('translateZ('));
+    expect(stack('x'), contains('rotateY(90deg)'));
+    expect('data-eye='.allMatches(scene), hasLength(2));
+    expect('data-morph'.allMatches(scene), hasLength(2));
+    expect(
+        scene.indexOf('data-fx="back"'), lessThan(scene.indexOf('data-view')));
+    expect(scene.indexOf('data-fx="front"'),
+        greaterThan(scene.indexOf('data-view')));
+    expect(scene, renderAvatarScene(definition: definition));
+  });
+
+  test('scene frames track the reference visibility at different sizes', () {
+    final definition = getAvatarExample('controller')!;
+    final scene = renderAvatarScene(definition: definition);
+    for (final (yaw, size, axis, mask, eyes) in [
+      (.3, 32.0, 'z', '00000000001010101010000000000', true),
+      (.3, 100.0, 'z', '00000000011111111111000000000', true),
+      (1.57, 32.0, 'x', '10101010101010101010101010101010101011', true),
+      (2.35, 100.0, 'x', '11111111111111111111111111111111111111', false),
+    ]) {
+      final frame = buildAvatarSceneFrame(
+        definition: definition,
+        view: (yaw: yaw, pitch: 0),
+        size: size,
+        reducedMotion: true,
+      );
+      expect(scene, contains('data-avatar-scene="${frame.scene}"'));
+      expect(frame.stack, axis);
+      expect(frame.slices.map((shown) => shown ? '1' : '0').join(), mask);
+      expect(frame.eyes.map((eye) => eye.visible), [eyes, eyes]);
+    }
+  });
+
+  test('scene frames preserve eye morphs, ribbons, and replacing marks', () {
+    final definition = getAvatarExample('mug')!;
+    final custom = buildAvatarSceneFrame(
+      definition: definition,
+      pose: AvatarPose(arc: .5, ribbons: 1, sweep: 4),
+    );
+    expect(custom.eyes.every((eye) => eye.d.contains('Q')), isTrue);
+    expect(custom.back + custom.front, contains('<linearGradient'));
+    final thinking = buildAvatarSceneFrame(
+      definition: definition,
+      state: AvatarState.thinking,
+      reducedMotion: true,
+    );
+    expect(thinking.body, 0);
+    expect('<use '.allMatches(thinking.front), hasLength(3));
+    expect(thinking.back, isEmpty);
+  });
+
+  test('a zero-depth scene has only its authored front plane', () {
+    final definition = getAvatarExample('mug')!;
+    final scene = renderAvatarScene(definition: definition, depth: 0);
+    expect(RegExp(r'data-stack="x"[^>]*></div>').hasMatch(scene), isTrue);
+    expect(scene, contains(RegExp(r'd="M22(?:\.0)? 20(?:\.0)?L[^"]+C')));
+    expect(() => renderAvatarScene(definition: definition, depth: double.nan),
+        throwsArgumentError);
+  });
+}

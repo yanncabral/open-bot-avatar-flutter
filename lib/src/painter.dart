@@ -14,6 +14,7 @@ import 'ribbons.dart';
 import 'volume.dart';
 
 part 'render_svg.dart';
+part 'render_scene.dart';
 
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }

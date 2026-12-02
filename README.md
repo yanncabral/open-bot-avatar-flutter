@@ -113,6 +113,13 @@ and ribbon gradients. Use `buildAvatarFrame(definition: definition, pose: pose)`
 Pass `motionBlend: AvatarMotionBlend(state: AvatarState.working, stateAge: 2, progress: .5)`
 to export a frame halfway through a transition from `working` into the chosen state.
 
+For a host that uses CSS 3D, `renderAvatarScene` provides the HTML layer
+structure and `buildAvatarSceneFrame` samples its transforms and SVG effects.
+The host applies `motion` and `view` to the corresponding layers, shows the
+selected `stack` and visible `slices`, updates the eye layers, and puts `back`
+and `front` inside the two `data-fx` SVGs. Both calls must use the same
+definition and depth. The CSS scene uses the flat material.
+
 Pass `viewBox: avatarExtent(definition, depth: depth)` to either export to
 include room for wide turns and ribbons. For raster exports, also pass the
 finish as `avatarExtent`'s `material` to include its drawing margin. The default

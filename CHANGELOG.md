@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Export flat CSS 3D scene markup and the corresponding per-frame animation data.
 - Honor explicitly sampled blends under reduced motion and preserve ribbon placement when a custom pose hides them.
 - Support the legacy idle, thinking, and happy motion presets in widget, controller, pose, transition, and export APIs.
 - Retain more glass distance precision in the existing RGBA atlas.

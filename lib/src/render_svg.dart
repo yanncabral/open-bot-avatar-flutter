@@ -412,12 +412,17 @@ class _SvgCanvas implements Canvas {
         : null;
     final dims =
         dimension == null ? '' : ' width="$dimension" height="$dimension"';
-    final content = '<defs>$_defs</defs>$_draws';
-    final prefix = 'oba-${avatarSeed(content).toRadixString(36)}-';
     final viewBox =
         [box.left, box.top, box.width, box.height].map(_svgNumber).join(' ');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$viewBox"$dims $semantics overflow="visible">'
-        '$title${content.replaceAll('@@', prefix)}</svg>';
+        '$title${finishContent()}</svg>';
+  }
+
+  String finishContent() {
+    if (_draws.isEmpty) return '';
+    final content = '<defs>$_defs</defs>$_draws';
+    final prefix = 'oba-${avatarSeed(content).toRadixString(36)}-';
+    return content.replaceAll('@@', prefix);
   }
 
   @override

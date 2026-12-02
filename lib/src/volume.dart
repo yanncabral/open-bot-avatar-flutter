@@ -243,6 +243,7 @@ class AvatarVolume {
     required double sweep,
     required double insetScale,
     double? logicalSize,
+    bool screenSpacing = true,
   }) sync* {
     final size =
         logicalSize == null || !logicalSize.isFinite ? 0 : logicalSize.round();
@@ -253,12 +254,15 @@ class AvatarVolume {
       final gap = size > 0 ? 75 / size : 0.0;
       return [for (final stack in paths) _trimStack(stack, gap)];
     });
-    final screenShift =
-        axis == VolumeAxis.depth && logicalSize != null && logicalSize > 0
-            ? sweep > 1e-4
-                ? 55 / (logicalSize * sweep)
-                : double.infinity
-            : 0.0;
+    final screenShift = screenSpacing &&
+            axis == VolumeAxis.depth &&
+            logicalSize != null &&
+            logicalSize.isFinite &&
+            logicalSize > 0
+        ? sweep > 1e-4
+            ? 55 / (logicalSize * sweep)
+            : double.infinity
+        : 0.0;
     for (final stack in stacks) {
       var last = double.negativeInfinity;
       for (var i = 0; i < stack.length; i++) {
