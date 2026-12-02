@@ -155,6 +155,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   AvatarPose? _coatPose;
   double _coatChangedAt = 0;
   double _lastCoatStart = 0;
+  double _liveCoatInterval = .15;
   bool _coatPending = false;
   bool _coatAttempted = false;
   static bool _liveCoatRunning = false;
@@ -252,7 +253,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool get _canRenderCoat =>
       _still ||
       _time - _coatChangedAt >= .15 ||
-      (!kIsWeb && !_liveCoatRunning && _time - _lastCoatStart >= .15);
+      (!kIsWeb &&
+          !_liveCoatRunning &&
+          _time - _lastCoatStart >= _liveCoatInterval);
 
   bool _withinCoatTolerance(AvatarView a, AvatarView b, _CoatStyle style) {
     final volume = style.geometry.volume(style.depth);
@@ -290,6 +293,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       if (live) _liveCoatRunning = true;
       final style = request.style;
       final geometry = style.geometry;
+      final rasterTime = Stopwatch()..start();
       FluffyBodyImage? coat;
       try {
         coat = await Zone.root.run(() async {
@@ -327,6 +331,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         // pose window, even when the worker has finished successfully.
         coat?.image.dispose();
         if (mounted) {
+          _liveCoatInterval = .15;
           _prepareCoat();
           if (_coatPending) WidgetsBinding.instance.ensureVisualUpdate();
         }
@@ -335,6 +340,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       if (_coat != null) {
         coat?.image.dispose();
         return;
+      }
+      // Leave time for other work between native jobs. Use the last accepted
+      // frame's turnaround so small coats can refresh sooner than large ones.
+      if (!kIsWeb) {
+        _liveCoatInterval = coat == null
+            ? .15
+            : (rasterTime.elapsedMicroseconds * .000002).clamp(.05, .25);
       }
       _coat = coat;
       _repaintMaterial();
