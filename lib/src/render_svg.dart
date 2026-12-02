@@ -385,9 +385,18 @@ class _SvgCanvas implements Canvas {
       drawPath(Path()..addRRect(rect), paint,
           pathData: () => roundedRectSvgPath(rect));
 
-  void drawEyePill(Rect rect, Color color) {
+  String _matrixText() {
     final m = _matrix;
-    final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    if (_themeFills) {
+      return '${_sceneRounded(m.a, 10000)} ${_sceneRounded(m.b, 10000)} '
+          '${_sceneRounded(m.c, 10000)} ${_sceneRounded(m.d, 10000)} '
+          '${_sceneRounded(m.x)} ${_sceneRounded(m.y)}';
+    }
+    return [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+  }
+
+  void drawEyePill(Rect rect, Color color) {
+    final matrix = _matrixText();
     _draws.write('<rect x="${_sceneRounded(rect.left)}" '
         'y="${_sceneRounded(rect.top)}" width="${_sceneRounded(rect.width)}" '
         'height="${_sceneRounded(rect.height)}" '
@@ -397,8 +406,7 @@ class _SvgCanvas implements Canvas {
   }
 
   void drawEyeArc(String data, double width, Color color) {
-    final m = _matrix;
-    final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    final matrix = _matrixText();
     _draws.write('<path d="$data" fill="none" stroke="${_svgColor(color)}" '
         'stroke-width="${_sceneRounded(width)}" stroke-linecap="round" '
         'stroke-opacity="${_svgNumber(color.a)}" transform="matrix($matrix)"/>');
@@ -463,8 +471,7 @@ class _SvgCanvas implements Canvas {
           () => define(
               '@@p${_paths.length}', pathData?.call() ?? _svgPath(path)));
     }
-    final m = _matrix;
-    final matrix = [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    final matrix = _matrixText();
     final alpha = opacity < 1 ? ' opacity="${_svgNumber(opacity)}"' : '';
     _draws.write(
         '<use href="#$id" fill="$fill"$alpha transform="matrix($matrix)"/>');

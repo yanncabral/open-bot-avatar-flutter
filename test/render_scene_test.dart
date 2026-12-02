@@ -52,6 +52,20 @@ void main() {
     }
   });
 
+  test('CSS mark transforms use reference matrix precision', () {
+    final mark = AvatarMarkDefinition(
+        id: 'rotated-dot',
+        builder: (_) => [
+              AvatarMarkPart.capsule(
+                  width: 4, height: 4, scale: 1.234567, turn: .123456),
+            ]);
+    final frame = buildAvatarSceneFrame(
+        definition: getAvatarExample('mug')!,
+        pose: AvatarPose()..showMark(mark));
+    expect(frame.front,
+        contains('transform="matrix(1.2252 0.152 -0.152 1.2252 50.5 53)"'));
+  });
+
   test('scene frames preserve eye morphs, ribbons, and replacing marks', () {
     final definition = getAvatarExample('mug')!;
     final custom = buildAvatarSceneFrame(
