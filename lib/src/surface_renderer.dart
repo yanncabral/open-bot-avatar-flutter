@@ -66,7 +66,8 @@ class SurfaceRenderer {
   DyeRamp? _dye;
   Color? _dyeColor;
 
-  static final _programs = <bool, Future<FragmentProgram>>{};
+  static final _programs =
+      <bool, Future<(FragmentProgram?, Object?, StackTrace?)>>{};
 
   static Future<FragmentProgram> _loadProgram(bool fluffy) async {
     final asset = fluffy ? 'shaders/fluffy.frag' : 'shaders/glass.frag';
@@ -80,14 +81,20 @@ class SurfaceRenderer {
   static Future<SurfaceRenderer> load(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) async {
     // Shared engine callbacks must outlive the first caller's async zone.
-    final pending = _programs.putIfAbsent(
-        fluffy, () => Zone.root.run(() => _loadProgram(fluffy)));
-    final FragmentProgram program;
-    try {
-      program = await pending;
-    } catch (_) {
+    final pending = _programs.putIfAbsent(fluffy, () {
+      // Errors crossing async error zones would bypass the caller's fallback.
+      return Zone.root.run(() async {
+        try {
+          return (await _loadProgram(fluffy), null, null);
+        } catch (error, stack) {
+          return (null, error, stack);
+        }
+      });
+    });
+    final (program, error, stack) = await pending;
+    if (program == null) {
       if (identical(_programs[fluffy], pending)) _programs.remove(fluffy);
-      rethrow;
+      Error.throwWithStackTrace(error!, stack!);
     }
     final fibers = fluffy ? await FiberTexture.image : null;
     final atlas =
