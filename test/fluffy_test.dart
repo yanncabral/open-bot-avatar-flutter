@@ -506,16 +506,25 @@ void main() {
             const Radius.circular(2.9),
           )),
     ];
-    Future<({List<int> coat, List<int> face, int corner, int fringe, int dark})>
+    Future<
+            ({
+              List<int> coat,
+              List<int> face,
+              int corner,
+              int fringe,
+              int dark,
+              Uint8List pixels
+            })>
         sample(double yawCos, double yawSin,
             {Color ink = const Color(0xff151515),
+            Color pigment = const Color(0xffff6a1a),
             bool hideEyes = false}) async {
       final recorder = PictureRecorder();
       final canvas = Canvas(recorder)..scale(.8);
       renderer.body(canvas,
           eyes: hideEyes ? const [] : eyes,
           eyeScale: 1.45,
-          color: const Color(0xffff6a1a),
+          color: pigment,
           ink: ink,
           pixelSize: 1.25,
           cy: yawCos,
@@ -542,7 +551,8 @@ void main() {
           face: rgba(27, 39),
           corner: rgba(1, 1)[3],
           fringe: fringe,
-          dark: dark
+          dark: dark,
+          pixels: data.buffer.asUint8List(),
         );
       } finally {
         image.dispose();
@@ -558,6 +568,13 @@ void main() {
     expect(front.coat[3], 255);
     expect(front.coat[0], greaterThan(120));
     expect(front.face[0], lessThan(100));
+    final translucent = await sample(1, 0, pigment: const Color(0x80ff6a1a));
+    var largestOpacityError = 0.0;
+    for (var i = 0; i < front.pixels.length; i++) {
+      largestOpacityError = math.max(largestOpacityError,
+          (translucent.pixels[i] - front.pixels[i] * 128 / 255).abs());
+    }
+    expect(largestOpacityError, lessThanOrEqualTo(2));
     expect(side.coat[3], 255);
     expect(front.dark, greaterThan(20));
     expect(side.dark, lessThan(front.dark));

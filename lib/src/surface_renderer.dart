@@ -272,7 +272,7 @@ class SurfaceRenderer {
           0
         ],
       for (var i = 0; i < 2; i++)
-        ..._outline(i < eyes.length ? eyes[i] : null,
+        ..._outline(i < boxes.length ? eyes[i] : null,
             i < boxes.length ? boxes[i].center : Offset.zero),
       ink.a,
       if (_dye case final dye?) dye.yellow,
