@@ -276,7 +276,7 @@ void main() {
       alpha = (pile + (1. - pile) * fibers.x * .72) * smoothstep(.1, 1.2, socket);
     }
     if (alpha < .001) continue;
-    vec3 shade = coat(p,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.),socket,local);
+    vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.),socket,local);
     acc += (1. - acc.a) * vec4(shade * alpha, alpha);
   }
   result = acc * tintAlpha;
