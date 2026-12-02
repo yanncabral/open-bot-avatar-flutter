@@ -5,6 +5,82 @@ import 'marks.dart';
 
 enum AvatarMood { neutral, happy }
 
+/// Yaw and pitch offsets in radians, applied over the animated pose.
+typedef AvatarView = ({double yaw, double pitch});
+
+/// Evaluates an avatar pose at a fixed time. Time and state age are in seconds.
+/// A working pose with no explicit age uses [time]. A completed pose without
+/// an age starts after the first celebration.
+AvatarPose computeAvatarPose({
+  required String avatarId,
+  AvatarBehavior state = AvatarState.idle,
+  AvatarMood mood = AvatarMood.neutral,
+  double time = 0,
+  double? stateAge,
+  Offset? lookAt,
+  double gazeWeight = 1,
+  bool reducedMotion = false,
+  AvatarView? view,
+}) {
+  final clock = time.isFinite ? time : 0.0;
+  final fallbackAge = state == AvatarState.working ? clock : state.startAge;
+  final age = stateAge != null && stateAge.isFinite ? stateAge : fallbackAge;
+  final target = lookAt != null && lookAt.isFinite
+      ? Offset(lookAt.dx.clamp(-1.0, 1.0), lookAt.dy.clamp(-1.0, 1.0))
+      : null;
+  final weight = target == null
+      ? 0.0
+      : gazeWeight.isFinite
+          ? unit(gazeWeight)
+          : 1.0;
+  final context = AvatarStateContext(
+    seed: avatarSeed(avatarId),
+    time: clock,
+    stateAge: age.isFinite ? math.max(0.0, age) : 0,
+    mood: mood,
+    reducedMotion: reducedMotion,
+    sway: 1 - .7 * weight,
+  );
+  final raw = state.pose(context);
+  final pose = state is AvatarState ? raw : _finitePose(raw, context.base);
+  if (target != null && weight > 0) {
+    final share = reducedMotion ? 1.0 : .7;
+    pose.gaze =
+        Offset.lerp(pose.gaze, target * share, weight * (1 - unit(pose.arc)))!;
+    if (!reducedMotion) {
+      pose.yaw += weight * (target.dx * .32 + .3);
+      pose.pitch += weight * (-target.dy * .18 - .1);
+    }
+  }
+  if (view != null && view.yaw.isFinite && view.pitch.isFinite) {
+    pose.yaw += view.yaw;
+    pose.pitch += view.pitch;
+  }
+  return pose;
+}
+
+AvatarPose _finitePose(AvatarPose pose, AvatarPose base) {
+  double or(double value, double fallback) => value.isFinite ? value : fallback;
+  return AvatarPose(
+    yaw: or(pose.yaw, base.yaw),
+    pitch: or(pose.pitch, base.pitch),
+    roll: or(pose.roll, base.roll),
+    lift: or(pose.lift, base.lift),
+    sx: or(pose.sx, base.sx),
+    sy: or(pose.sy, base.sy),
+    gaze:
+        Offset(or(pose.gaze.dx, base.gaze.dx), or(pose.gaze.dy, base.gaze.dy)),
+    blink: or(pose.blink, base.blink),
+    squintLeft: or(pose.squintLeft, base.squintLeft),
+    squintRight: or(pose.squintRight, base.squintRight),
+    arc: or(pose.arc, base.arc),
+    slit: or(pose.slit, base.slit),
+    ribbons: or(pose.ribbons, base.ribbons),
+    cage: or(pose.cage, base.cage),
+    sweep: or(pose.sweep, base.sweep),
+  ).._copyMarks(pose);
+}
+
 abstract interface class AvatarBehavior {
   String get id;
   double get startAge;
@@ -105,22 +181,28 @@ class AvatarPose {
       ..sort((a, b) => a.mark.id.compareTo(b.mark.id));
   }
 
+  void _copyMarks(AvatarPose source) {
+    for (final entry in source.marks) {
+      showMark(entry.mark, entry.weight);
+    }
+  }
+
   static AvatarPose blend(AvatarPose a, AvatarPose b, double t) {
-    double mix(double x, double y) => x + (y - x) * t;
+    final progress = t.isFinite ? unit(t) : 1.0;
+    double mix(double x, double y) => x + (y - x) * progress;
     double ribbon(double x, double y) => a.ribbons == 0
         ? y
         : b.ribbons == 0
             ? x
             : mix(x, y);
-    final turn = b.yaw - a.yaw;
     final result = AvatarPose(
-      yaw: a.yaw + (turn - tau * (turn / tau).round()) * t,
+      yaw: mix(a.yaw, b.yaw),
       pitch: mix(a.pitch, b.pitch),
       roll: mix(a.roll, b.roll),
       lift: mix(a.lift, b.lift),
       sx: mix(a.sx, b.sx),
       sy: mix(a.sy, b.sy),
-      gaze: Offset.lerp(a.gaze, b.gaze, t)!,
+      gaze: Offset.lerp(a.gaze, b.gaze, progress)!,
       blink: mix(a.blink, b.blink),
       squintLeft: mix(a.squintLeft, b.squintLeft),
       squintRight: mix(a.squintRight, b.squintRight),
@@ -315,8 +397,9 @@ AvatarPose _builtIn(AvatarState state, AvatarStateContext c) {
       final swell = math.sin(math.pi * since / 3.87);
       final way = cycle.isOdd ? -1 : 1;
       final sweep = _celebration(since);
+      final yaw = sweep * way / 3;
       return rest
-        ..yaw += sweep * way / 3
+        ..yaw += yaw - tau * (yaw / tau + .5).floor()
         ..lift -= 2.2 * swell
         ..sy += .04 * swell
         ..ribbons = unit(since / .1) * unit((3.87 - since) / .5)

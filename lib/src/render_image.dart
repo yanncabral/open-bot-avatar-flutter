@@ -1,0 +1,112 @@
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+
+import 'definition.dart';
+import 'motion.dart';
+import 'painter.dart';
+import 'surface_renderer.dart';
+import 'volume.dart';
+
+/// Rasterizes a frame with the same painter as the OpenBotAvatar widget.
+///
+/// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
+/// animation. [time] is in seconds and controls the mark layout. The caller
+/// owns the resulting image and should dispose it after use.
+Future<Image> renderAvatarImage({
+  required AvatarDefinition definition,
+  AvatarPose? pose,
+  AvatarMaterial material = AvatarMaterial.flat,
+  Color color = const Color(0xffff6a1a),
+  Color eyeColor = const Color(0xff151515),
+  int size = 100,
+  double depth = 6,
+  double time = 0,
+  bool reducedMotion = false,
+}) async {
+  if (size < 1) throw ArgumentError.value(size, 'size', 'Must be positive.');
+  if (!depth.isFinite || depth < 0 || depth > 14) {
+    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
+  }
+  final clock = time.isFinite ? time : 0.0;
+  final geometry = AvatarGeometry(definition);
+  final current = AvatarFrame(
+    pose ??
+        computeAvatarPose(
+            avatarId: definition.id, time: clock, reducedMotion: reducedMotion),
+    clock,
+    reducedMotion,
+  );
+  final volume = geometry.volume(depth);
+  final marks = current.layoutMarks(volume.bounds, geometry.seed);
+  final frame = ValueNotifier(
+      AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
+  SurfaceRenderer? surface;
+  final markSurfaces = <String, SurfaceRenderer>{};
+  try {
+    if (material != AvatarMaterial.flat && depth > 0) {
+      final fluffy = material == AvatarMaterial.fluffy;
+      final highQuality = size >= 140;
+      Future<SurfaceRenderer?> prepare(AvatarVolume volume) async {
+        try {
+          return await SurfaceRenderer.load(volume,
+              highQuality: highQuality, fluffy: fluffy);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      surface = await prepare(volume);
+      if (surface != null) {
+        for (final (:part, growth: _) in marks) {
+          final key = part.svg;
+          final path = part.outline;
+          if (key == null ||
+              path == null ||
+              path.getBounds().isEmpty ||
+              markSurfaces.containsKey(key)) continue;
+          final renderer = await prepare(AvatarVolume.forMark(path, depth));
+          if (renderer != null) markSurfaces[key] = renderer;
+        }
+      }
+    }
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final picture = _paintFrame(
+        canvas,
+        recorder,
+        AvatarPainter(
+          geometry: geometry,
+          frame: frame,
+          depth: depth,
+          material: material,
+          color: color,
+          eyeColor: eyeColor,
+          surface: surface,
+          markSurfaces: markSurfaces,
+        ),
+        size);
+    try {
+      return await picture.toImage(size, size);
+    } finally {
+      picture.dispose();
+    }
+  } finally {
+    surface?.dispose();
+    for (final renderer in markSurfaces.values) {
+      renderer.dispose();
+    }
+    frame.dispose();
+  }
+}
+
+Picture _paintFrame(
+    Canvas canvas, PictureRecorder recorder, AvatarPainter painter, int size) {
+  try {
+    painter.paint(canvas, Size.square(size.toDouble()));
+  } catch (_) {
+    recorder.endRecording().dispose();
+    rethrow;
+  }
+  return recorder.endRecording();
+}

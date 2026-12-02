@@ -19,4 +19,7 @@ export 'src/motion.dart'
         AvatarBehavior,
         AvatarStateDefinition,
         AvatarPose,
-        AvatarStateContext;
+        AvatarStateContext,
+        AvatarView,
+        computeAvatarPose;
+export 'src/render_image.dart' show renderAvatarImage;

@@ -14,6 +14,10 @@ typedef EyePlane = ({Offset center, double height, Offset slope});
 /// The implied volume is symmetric in depth. Its front is a height field
 /// built from the distance to the outline or from a profile of revolution.
 class AvatarVolume {
+  AvatarVolume.forMark(Path outline, double depth)
+      : this(
+            outline, const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0), depth);
+
   AvatarVolume(Path outline, AvatarEyes eyes, double depth) {
     final contours = [
       for (final metric in outline.computeMetrics())

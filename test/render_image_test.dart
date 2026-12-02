@@ -1,0 +1,50 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:open_bot_avatar/open_bot_avatar.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('captures a deterministic working frame at a chosen resolution',
+      () async {
+    final definition = getAvatarExample('mug')!;
+    const time = 2.8;
+    final pose = computeAvatarPose(
+        avatarId: definition.id, state: AvatarState.working, time: time);
+    expect(pose.ribbons, greaterThan(0));
+    final first = await renderAvatarImage(
+        definition: definition, pose: pose, time: time, size: 64);
+    addTearDown(first.dispose);
+    final second = await renderAvatarImage(
+        definition: definition, pose: pose, time: time, size: 64);
+    addTearDown(second.dispose);
+    expect(first.width, 64);
+    expect(first.height, 64);
+    final firstBytes = (await first.toByteData())!.buffer.asUint8List();
+    final secondBytes = (await second.toByteData())!.buffer.asUint8List();
+    expect(firstBytes, orderedEquals(secondBytes));
+    expect(firstBytes.any((value) => value != 0), isTrue);
+  });
+
+  test('captures a glass mark with no mounted widget or controller', () async {
+    final definition = getAvatarExample('mug')!;
+    final pose = computeAvatarPose(
+        avatarId: definition.id,
+        state: AvatarState.blocked,
+        reducedMotion: true);
+    final image = await renderAvatarImage(
+      definition: definition,
+      pose: pose,
+      reducedMotion: true,
+      material: AvatarMaterial.glass,
+      size: 64,
+    );
+    addTearDown(image.dispose);
+    final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+    int alpha(int x, int y) => data.getUint8((y * 64 + x) * 4 + 3);
+    expect(alpha(0, 0), 0);
+    expect(alpha(32, 25), inInclusiveRange(30, 245));
+    expect(alpha(32, 46), inInclusiveRange(30, 245));
+  });
+}

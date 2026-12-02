@@ -13,9 +13,6 @@ import 'painter.dart';
 
 export 'painter.dart' show AvatarMaterial;
 
-/// Yaw and pitch offsets in radians, applied over the animated pose.
-typedef AvatarView = ({double yaw, double pitch});
-
 /// Owns the live behavior, mood and gaze of one or more avatar widgets.
 /// The caller owns its lifecycle and should call [dispose].
 class AvatarController extends ChangeNotifier {
@@ -319,8 +316,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _markSurfaces.remove(evicted)?.dispose();
       }
       _markSurfaces[svg] = null;
-      final volume = AvatarVolume(outline,
-          const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0), request.depth);
+      final volume = AvatarVolume.forMark(outline, request.depth);
       SurfaceRenderer.load(volume,
               highQuality: request.highQuality, fluffy: request.fluffy)
           .then((renderer) {
@@ -357,38 +353,30 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         : null;
     final wanted = target ?? Offset.zero;
     double ease(double tau) =>
-        _still ? 1 : 1 - math.exp(-math.min(dt, .1) / tau);
-    _gaze = Offset.lerp(_gaze, wanted, ease(target == null ? .3 : .12))!;
-    _attention += ((target == null ? 0 : 1) - _attention) * ease(.3);
-    if ((_gaze - wanted).distance < .002) _gaze = wanted;
-    if (target == null && _attention < .002) _attention = 0;
-    if (target != null && _attention > .998) _attention = 1;
+        _still ? 1 : 1 - math.exp(-dt.clamp(0.0, .1) / tau);
+    final next = Offset.lerp(_gaze, wanted, ease(target == null ? .3 : .12))!;
+    final wantedAttention = target == null ? 0.0 : 1.0;
+    final attention = _attention + (wantedAttention - _attention) * ease(.3);
+    final moving = (next.dx - wanted.dx).abs() > .002 ||
+        (next.dy - wanted.dy).abs() > .002 ||
+        (attention - wantedAttention).abs() > .002;
+    _gaze = moving ? next : wanted;
+    _attention = moving ? attention : wantedAttention;
   }
 
   AvatarPose _look(
-      AvatarBehavior state, AvatarMood mood, double time, double age) {
-    final weight = smooth(_attention);
-    final pose = state.pose(AvatarStateContext(
-        seed: _geometry.seed,
-        time: time,
-        stateAge: math.max(0.0, age),
+          AvatarBehavior state, AvatarMood mood, double time, double age) =>
+      computeAvatarPose(
+        avatarId: widget.definition.id,
+        state: state,
         mood: mood,
+        time: time,
+        stateAge: age,
+        lookAt: _gaze,
+        gazeWeight: smooth(_attention),
         reducedMotion: _still,
-        sway: 1 - .7 * weight));
-    final share = _still ? 1.0 : .7;
-    pose.gaze =
-        Offset.lerp(pose.gaze, _gaze * share, weight * (1 - unit(pose.arc)))!;
-    if (!_still) {
-      pose.yaw += weight * (_gaze.dx * .32 + .3);
-      pose.pitch += weight * (-_gaze.dy * .18 - .1);
-    }
-    final view = widget.controller?.view;
-    if (view != null && view.yaw.isFinite && view.pitch.isFinite) {
-      pose.yaw += view.yaw;
-      pose.pitch += view.pitch;
-    }
-    return pose;
-  }
+        view: widget.controller?.view,
+      );
 
   AvatarPose _pose() {
     final current = _look(_state, _mood, _time, _time - _began);

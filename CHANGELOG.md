@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Evaluate poses and rasterize individual frames without mounting a widget.
+- Match reference pose interpolation and celebration yaw.
 - Let custom states replace the body with animated SVG and capsule marks in any material.
 - Match working and celebration ribbon orbits, lane timing, gradients and front/back ordering.
 - Render fluffy bodies and state marks as layered, lit 3D pile with seated eyes.

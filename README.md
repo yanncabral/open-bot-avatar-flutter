@@ -69,4 +69,24 @@ Use `AvatarMarkPart.capsule` for circles and rounded bars. Keep an SVG outline
 stable and animate its offset, rotation or scale in the layout callback so the
 renderer can reuse its volume.
 
+## Capture a frame
+
+Evaluate a pose at a fixed time and capture it as a Flutter image without
+mounting a widget. Dispose the returned image after using it.
+
+```dart
+final definition = getAvatarExample('mug')!;
+final pose = computeAvatarPose(
+  avatarId: definition.id,
+  state: AvatarState.working,
+  time: 2.8,
+);
+final image = await renderAvatarImage(
+  definition: definition,
+  pose: pose,
+  time: 2.8,
+  size: 256,
+);
+```
+
 The upstream starter silhouettes, gallery and animation model originate in Open Bot Avatar by Dominik Scholz, licensed under MIT.
