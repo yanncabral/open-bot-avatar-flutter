@@ -113,7 +113,8 @@ class SurfaceField {
         nx: xy,
         ny: xy,
         nz: nz,
-        halfDepth: halfDepth);
+        halfDepth: halfDepth,
+        precise: true);
   }
 
   static final _pendingFluffyGrids =
@@ -253,6 +254,7 @@ class SurfaceField {
     required int ny,
     required int nz,
     required double halfDepth,
+    bool precise = false,
   }) {
     final columns = math.sqrt(nz * ny / nx).ceil().clamp(1, nz);
     final width = columns * nx;
@@ -265,11 +267,19 @@ class SurfaceField {
       for (var y = 0; y < ny; y++) {
         for (var x = 0; x < nx; x++) {
           final index = ((tileY + y) * width + tileX + x) * 4;
-          final value = ((field[z * plane + y * nx + x].clamp(-32, 32) + 32) *
-                  (65535 / 64))
-              .round();
-          bytes[index] = value >> 8;
-          bytes[index + 1] = value & 255;
+          final distance = field[z * plane + y * nx + x].clamp(-32, 32);
+          if (precise) {
+            // Use the otherwise unused blue channel to retain the reference
+            // precision near the surface without a shader-side exponent.
+            final code = ((distance + 32) * 262144).round().clamp(0, 0xffffff);
+            bytes[index] = code >> 16;
+            bytes[index + 1] = (code >> 8) & 255;
+            bytes[index + 2] = code & 255;
+          } else {
+            final code = ((distance + 32) * (65535 / 64)).round();
+            bytes[index] = code >> 8;
+            bytes[index + 1] = code & 255;
+          }
           bytes[index + 3] = 255;
         }
       }

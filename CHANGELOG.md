@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Retain more glass distance precision in the existing RGBA atlas.
 - Match the reference glass distance field’s half-precision truncation before uploading the atlas.
 - Refine the sampled eye contours in the glass shader.
 - Sample glass edges and eye antialiasing with the actual raster pixel spacing.

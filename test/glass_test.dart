@@ -51,8 +51,10 @@ void main() {
       final offset =
           ((z ~/ columns * n + j) * field.textureWidth + z % columns * n + i) *
               4;
-      final code = field.bytes[offset] * 256 + field.bytes[offset + 1];
-      return code * (64 / 65535) - 32;
+      final code = (field.bytes[offset] << 16) |
+          (field.bytes[offset + 1] << 8) |
+          field.bytes[offset + 2];
+      return code / 262144 - 32;
     }
 
     expect(sample(42, 49, 1), greaterThan(0));

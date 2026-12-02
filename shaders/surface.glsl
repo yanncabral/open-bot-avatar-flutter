@@ -28,8 +28,12 @@ const float FAR = 3.8;
 
 float readTexel(vec2 xy, float z) {
   vec2 tile = vec2(mod(z, atlas.w), floor(z / atlas.w)) * atlas.xy;
-  vec2 channels = texture(volumeField, (tile + xy + 0.5) / atlasSize).rg;
-  return dot(channels, vec2(256., 1.)) * (255. * 64. / 65535.) - 32.;
+  vec3 channels = texture(volumeField, (tile + xy + 0.5) / atlasSize).rgb;
+#ifdef GLASS_FIELD_24_BIT
+  return dot(channels, vec3(65536., 256., 1.)) * (255. / 262144.) - 32.;
+#else
+  return dot(channels.rg, vec2(256., 1.)) * (255. * 64. / 65535.) - 32.;
+#endif
 }
 
 float readPlane(vec2 pos, float z) {

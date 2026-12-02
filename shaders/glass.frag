@@ -3,6 +3,7 @@
 out vec4 result;
 
 #define EYE_OUTLINE_POINTS 40
+#define GLASS_FIELD_24_BIT
 #include "surface.glsl"
 
 const float IOR = 1.50;
