@@ -263,13 +263,19 @@ void main() {
 
   testWidgets('fluffy widget caches the material images for state marks',
       (tester) async {
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var scale = .25;
     final mark = AvatarMarkDefinition(
         id: 'paired',
         builder: (_) => [
               AvatarMarkPart.capsule(
-                  width: 10, height: 18, offset: const Offset(-12, 0)),
+                  width: 10,
+                  height: 18,
+                  scale: scale,
+                  offset: const Offset(-12, 0)),
               AvatarMarkPart.svg('M0 -8L8 0L0 8L-8 0Z',
-                  offset: const Offset(12, 0)),
+                  scale: scale, offset: const Offset(12, 0)),
             ]);
     final state = AvatarStateDefinition(
       id: 'marks',
@@ -298,8 +304,13 @@ void main() {
       final images =
           painter().markImages.values.map((entry) => entry.image).toList();
       expect(images, hasLength(2));
+      final capsuleImage =
+          painter().markImages[const Rect.fromLTWH(-5, -9, 10, 18)]!.image;
+      expect(capsuleImage.width, 64);
+      scale = 2;
       controller.mood = AvatarMood.happy;
       await tester.pump();
+      expect(painter().frame.value.placedMarks!.first.part.scale, 2);
       expect(painter().markImages.values.map((entry) => entry.image),
           orderedEquals(images));
       await tester.pumpWidget(const SizedBox());

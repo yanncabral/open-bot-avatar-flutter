@@ -91,12 +91,11 @@ Future<Image> renderAvatarImage({
         surface = await prepare(volume, highQuality);
       }
       if (surface != null || fluffy) {
-        final outlines = <String, ({Path path, double pixelsPerUnit})>{};
-        final capsules = <Rect, double>{};
+        final outlines = <String, Path>{};
+        final capsules = <Rect>{};
         for (final (:part, :growth) in marks) {
           final partScale = part.scale.isFinite ? part.scale : 1.0;
-          final pixelsPerUnit = scale * (partScale * growth).abs();
-          if (!pixelsPerUnit.isFinite || pixelsPerUnit <= 0) continue;
+          if ((partScale * growth).abs() <= .0001) continue;
           final capsule = part.capsule;
           if (fluffy &&
               capsule != null &&
@@ -106,32 +105,26 @@ Future<Image> renderAvatarImage({
               surface ??= await prepare(volume, highQuality);
               continue;
             }
-            if (pixelsPerUnit > (capsules[capsule] ?? 0)) {
-              capsules[capsule] = pixelsPerUnit;
-            }
+            capsules.add(capsule);
             continue;
           }
           final key = part.svg;
           final path = part.outline;
           if (key == null || path == null || path.getBounds().isEmpty) continue;
-          if (pixelsPerUnit > (outlines[key]?.pixelsPerUnit ?? 0)) {
-            outlines[key] = (path: path, pixelsPerUnit: pixelsPerUnit);
-          }
+          outlines[key] = path;
         }
-        for (final MapEntry(key: capsule, value: density) in capsules.entries) {
+        for (final capsule in capsules) {
           markImages[capsule] =
-              await renderFluffyCapsule(capsule, color, density);
+              await renderFluffyCapsule(capsule, color, scale);
         }
-        for (final MapEntry(key: svg, value: (:path, :pixelsPerUnit))
-            in outlines.entries) {
+        for (final MapEntry(key: svg, value: path) in outlines.entries) {
           final model = AvatarVolume.forMark(path, svg: svg);
           if (model == null) continue;
           if (fluffy) {
-            markImages[svg] =
-                await renderFluffyMark(model, color, pixelsPerUnit);
+            markImages[svg] = await renderFluffyMark(model, color, scale);
           } else {
             final renderer = await prepare(
-                model, SurfaceRenderer.markHighQuality(model, pixelsPerUnit));
+                model, SurfaceRenderer.markHighQuality(model, scale));
             if (renderer != null) markSurfaces[svg] = renderer;
           }
         }

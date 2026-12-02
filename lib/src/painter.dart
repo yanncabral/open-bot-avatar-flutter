@@ -387,7 +387,6 @@ class AvatarPainter extends CustomPainter {
       canvas.rotate(turn);
       canvas.translate(offset.dx * growth, offset.dy * growth);
       canvas.scale(scale);
-      final localPixelSize = pixelSize / scale.abs();
       final capsule = part.capsule;
       final outline = part.outline;
       final image = markImages[capsule ?? part.svg];
@@ -401,14 +400,14 @@ class AvatarPainter extends CustomPainter {
                   capsule, Radius.circular(capsule.width / 2)),
               Paint()..color = color);
         } else {
-          renderer.capsule(canvas, capsule, color, localPixelSize);
+          renderer.capsule(canvas, capsule, color, pixelSize);
         }
       } else if (outline != null) {
         final renderer = markSurfaces[part.svg];
         if (renderer == null) {
           canvas.drawPath(outline, Paint()..color = color);
         } else {
-          renderer.outlineMark(canvas, color, localPixelSize);
+          renderer.outlineMark(canvas, color, pixelSize);
         }
       }
       canvas.restore();

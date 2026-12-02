@@ -490,8 +490,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       final volume = _markModels.putIfAbsent(
           svg, () => AvatarVolume.forMark(outline, svg: svg));
       if (volume == null) continue;
-      final pixelsPerUnit =
-          _surfacePixelsPerUnit * (entry.part.scale * entry.growth).abs();
+      final pixelsPerUnit = _surfacePixelsPerUnit;
       final highQuality = !request.fluffy &&
           pixelsPerUnit.isFinite &&
           pixelsPerUnit > 0 &&
@@ -533,10 +532,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final generation = _markImageGeneration;
     for (final (:part, :growth) in marks) {
       final scale = part.scale.isFinite ? part.scale : 1.0;
-      final pixelsPerUnit = _surfacePixelsPerUnit * (scale * growth).abs();
+      final pixelsPerUnit = _surfacePixelsPerUnit;
       final key = part.capsule ?? part.svg;
-      if (key == null || !pixelsPerUnit.isFinite || pixelsPerUnit <= 0)
-        continue;
+      if (key == null ||
+          (scale * growth).abs() <= .0001 ||
+          !pixelsPerUnit.isFinite ||
+          pixelsPerUnit <= 0) continue;
       if (!_markImageDensity.containsKey(key) &&
           _markImageDensity.length >= 12) {
         final evicted = _markImageDensity.keys
