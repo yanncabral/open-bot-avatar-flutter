@@ -181,10 +181,14 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
     // loop between stages while retaining the same visibility buffers.
     final steps = _renderSteps(
         job.geometry, job.sockets, job.fibers, job.frame, mips, 0, pixels);
+    final slice = Stopwatch()..start();
     late Uint8List rendered;
     for (final step in steps) {
       if (step == null) {
-        await Future<void>.delayed(Duration.zero);
+        if (slice.elapsedMicroseconds >= 8000) {
+          await Future<void>.delayed(Duration.zero);
+          slice.reset();
+        }
       } else {
         rendered = step;
       }
