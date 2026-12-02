@@ -282,7 +282,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   final _markSurfaces = <String, SurfaceRenderer?>{};
   final _markModels = <String, AvatarVolume?>{};
-  final _highQualityMarks = <String>{};
+  final _markSurfaceRequests = <String, ({bool highQuality, Object token})>{};
   double _surfacePixelsPerUnit = 1;
   ({
     AvatarGeometry geometry,
@@ -484,34 +484,32 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             _markModels.keys.where((key) => !active.contains(key)).firstOrNull;
         if (evicted == null) continue;
         _markModels.remove(evicted);
-        _highQualityMarks.remove(evicted);
+        _markSurfaceRequests.remove(evicted);
         _markSurfaces.remove(evicted)?.dispose();
       }
       final volume = _markModels.putIfAbsent(
           svg, () => AvatarVolume.forMark(outline, svg: svg));
       if (volume == null) continue;
       final pixelsPerUnit = _surfacePixelsPerUnit;
-      final highQuality = !request.fluffy &&
-          pixelsPerUnit.isFinite &&
+      final highQuality = pixelsPerUnit.isFinite &&
           pixelsPerUnit > 0 &&
           SurfaceRenderer.markHighQuality(volume, pixelsPerUnit);
-      if (known && (!highQuality || _highQualityMarks.contains(svg))) continue;
-      if (highQuality) _highQualityMarks.add(svg);
-      SurfaceRenderer.load(volume,
-              highQuality: highQuality, fluffy: request.fluffy)
+      if (_markSurfaceRequests[svg]?.highQuality == highQuality) continue;
+      final markRequest = (highQuality: highQuality, token: Object());
+      _markSurfaceRequests[svg] = markRequest;
+      if (_markSurfaces[svg]?.highQuality == highQuality) continue;
+      SurfaceRenderer.load(volume, highQuality: highQuality, fluffy: false)
           .then((renderer) {
         if (!mounted ||
             generation != _surfaceGeneration ||
             !identical(_markModels[svg], volume) ||
-            (!highQuality && _markSurfaces[svg]?.highQuality == true)) {
+            _markSurfaceRequests[svg] != markRequest) {
           renderer.dispose();
           return;
         }
         _markSurfaces[svg]?.dispose();
         _markSurfaces[svg] = renderer;
-        _frame.value = AvatarFrame(
-            _frame.value.pose, _frame.value.time, _frame.value.still,
-            placedMarks: _frame.value.placedMarks);
+        _repaintMaterial();
       }, onError: (Object error, StackTrace stack) {
         // The Canvas outline remains available while the shader is unavailable.
       });
@@ -627,7 +625,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     _markSurfaces.clear();
     _markModels.clear();
-    _highQualityMarks.clear();
+    _markSurfaceRequests.clear();
   }
 
   ({AvatarPose pose, bool moving}) _advance() {

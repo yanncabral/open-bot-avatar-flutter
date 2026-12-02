@@ -8,12 +8,11 @@ class FiberTexture {
   FiberTexture._();
 
   static const side = 512;
-  static Future<Image>? _image;
   // The tile is process-wide. Keep its engine callback independent of the
   // zone of whichever widget or offscreen export requests it first.
   static final Future<SocketFibers> socket = Zone.root.run(_buildSocketTile);
 
-  static Future<Image> get image => _image ??= _decode();
+  static final Future<Image> image = Zone.root.run(_decode);
 
   static Future<Image> _decode() async {
     final pixels = atlas();

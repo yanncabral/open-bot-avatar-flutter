@@ -17,7 +17,7 @@ class _SurfaceAtlas {
 
   static final _live = <_AtlasKey, _SurfaceAtlas>{};
   final _AtlasKey key;
-  late final Future<_AtlasData> data = _upload();
+  late final Future<_AtlasData> data = Zone.root.run(_upload);
   Image? _image;
   int _users = 0;
 
@@ -78,8 +78,9 @@ class SurfaceRenderer {
 
   static Future<SurfaceRenderer> load(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) async {
-    final program =
-        await _programs.putIfAbsent(fluffy, () => _loadProgram(fluffy));
+    // Shared engine callbacks must outlive the first caller's async zone.
+    final program = await _programs.putIfAbsent(
+        fluffy, () => Zone.root.run(() => _loadProgram(fluffy)));
     final fibers = fluffy ? await FiberTexture.image : null;
     final atlas =
         _SurfaceAtlas.acquire((volume, !fluffy && highQuality, fluffy));

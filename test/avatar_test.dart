@@ -327,6 +327,54 @@ void main() {
     });
   });
 
+  testWidgets('glass marks follow pixel density in both directions',
+      (tester) async {
+    const outline = 'M-30 -30H30V30H-30Z';
+    final mark = AvatarMarkDefinition(
+      id: 'square',
+      builder: (_) => [AvatarMarkPart.svg(outline)],
+    );
+    final state = AvatarStateDefinition(
+      id: 'glass-mark',
+      builder: (context) => context.base..showMark(mark),
+    );
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.runAsync(() async {
+      tester.view.devicePixelRatio = 2;
+      await tester.pumpWidget(Center(
+        child: OpenBotAvatar(
+          definition: getAvatarExample('mug')!,
+          material: AvatarMaterial.glass,
+          size: 64,
+          state: state,
+          still: true,
+        ),
+      ));
+      bool? quality() =>
+          (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+                  as AvatarPainter)
+              .markSurfaces[outline]
+              ?.highQuality;
+      Future<void> expectQuality(bool expected) async {
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (quality() != expected && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+        expect(quality(), expected);
+      }
+
+      await expectQuality(true);
+      tester.view.devicePixelRatio = 1;
+      await tester.pump();
+      await expectQuality(false);
+      tester.view.devicePixelRatio = 2;
+      await tester.pump();
+      await expectQuality(true);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('still mode uses static custom poses and updates from controller',
       (tester) async {
     final controller = AvatarController();
