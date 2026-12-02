@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -16,8 +17,7 @@ import 'volume.dart';
 
 typedef FluffyBodyImage = ({Image image, Rect bounds});
 
-typedef _CoatJob = ({
-  FluffyStrands geometry,
+typedef _CoatFrame = ({
   AvatarView view,
   Color color,
   Color ink,
@@ -27,6 +27,8 @@ typedef _CoatJob = ({
   List<FluffySocket> sockets,
   SocketFibers? fibers,
 });
+
+typedef _CoatJob = ({FluffyStrands geometry, _CoatFrame frame});
 
 final _meshes = Expando<Map<double, Future<FluffyStrands>>>();
 
@@ -78,15 +80,18 @@ Future<FluffyBodyImage?> renderFluffyBody(
   }
   return _renderImage((
     geometry: mesh,
-    view: (yaw: pose.yaw, pitch: pose.pitch),
-    color: color,
-    ink: ink,
-    pixels: pixels,
-    radius: radius,
-    density: density,
-    sockets: sockets,
-    fibers: sockets.isEmpty ? null : await FiberTexture.socket,
-  ), Rect.fromCircle(center: volume.bounds.center, radius: radius));
+    frame: (
+      view: (yaw: pose.yaw, pitch: pose.pitch),
+      color: color,
+      ink: ink,
+      pixels: pixels,
+      radius: radius,
+      density: density,
+      sockets: sockets,
+      fibers: sockets.isEmpty ? null : await FiberTexture.socket,
+    ),
+  ), Rect.fromCircle(center: volume.bounds.center, radius: radius),
+      reuseWorker: true);
 }
 
 Future<FluffyBodyImage> renderFluffyMark(
@@ -138,33 +143,35 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
         double density, Color color, Rect bounds) =>
     _renderImage((
       geometry: mesh,
-      view: (yaw: 0, pitch: 0),
-      color: color,
-      ink: const Color(0),
-      pixels: (2 * radius * density).ceil().clamp(32, 1024),
-      radius: radius,
-      density: density,
-      sockets: const [],
-      fibers: null,
+      frame: (
+        view: (yaw: 0, pitch: 0),
+        color: color,
+        ink: const Color(0),
+        pixels: (2 * radius * density).ceil().clamp(32, 1024),
+        radius: radius,
+        density: density,
+        sockets: const [],
+        fibers: null,
+      ),
     ), bounds);
 
-Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds) async {
+Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
+    {bool reuseWorker = false}) async {
+  final pixels = job.frame.pixels;
   final Uint8List bytes;
   final mips = FiberTexture.rootMips;
-  final bands = kIsWeb || job.pixels < 160 ? 1 : 4;
-  if (bands == 1) {
-    bytes = await compute(_renderBand, (job, mips, 0, job.pixels));
+  final bands = kIsWeb || pixels < 160 ? 1 : 4;
+  if (!kIsWeb && reuseWorker && bands == 1) {
+    bytes = await _CoatWorker.render(job, mips);
+  } else if (bands == 1) {
+    bytes = await compute(_renderBand, (job, mips, 0, pixels));
   } else {
     final tiles = await Future.wait([
       for (var i = 0; i < bands; i++)
-        compute(_renderBand, (
-          job,
-          mips,
-          i * job.pixels ~/ bands,
-          (i + 1) * job.pixels ~/ bands
-        )),
+        compute(_renderBand,
+            (job, mips, i * pixels ~/ bands, (i + 1) * pixels ~/ bands)),
     ]);
-    bytes = Uint8List(job.pixels * job.pixels * 4);
+    bytes = Uint8List(pixels * pixels * 4);
     var at = 0;
     for (final tile in tiles) {
       bytes.setRange(at, at + tile.length, tile);
@@ -173,31 +180,150 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds) async {
   }
   final decoder = Completer<Image>();
   decodeImageFromPixels(
-      bytes, job.pixels, job.pixels, PixelFormat.rgba8888, decoder.complete);
+      bytes, pixels, pixels, PixelFormat.rgba8888, decoder.complete);
   return (image: await decoder.future, bounds: bounds);
 }
 
 Uint8List _renderBand((_CoatJob, List<Uint8List>, int, int) band) {
   final (job, mips, startRow, endRow) = band;
-  return FluffyFrame(job.geometry, rootMips: mips).render(
-    job.view,
-    job.color,
-    pixels: job.pixels,
+  return _renderPixels(job.geometry, job.frame, mips, startRow, endRow);
+}
+
+Uint8List _renderPixels(FluffyStrands geometry, _CoatFrame frame,
+    List<Uint8List> mips, int startRow, int endRow) {
+  return FluffyFrame(geometry, rootMips: mips).render(
+    frame.view,
+    frame.color,
+    pixels: frame.pixels,
     startRow: startRow,
     endRow: endRow,
-    radius: job.radius,
-    scale: job.density,
-    fineSockets: job.density > 2.56 * .75,
-    ink: job.ink,
-    socketFibers: job.fibers,
-    socket: job.sockets.isEmpty
+    radius: frame.radius,
+    scale: frame.density,
+    fineSockets: frame.density > 2.56 * .75,
+    ink: frame.ink,
+    socketFibers: frame.fibers,
+    socket: frame.sockets.isEmpty
         ? null
         : (point, z, normalZ) {
-            for (final socket in job.sockets) {
+            for (final socket in frame.sockets) {
               final sample = socket.sample(point, z, normalZ);
               if (sample != null) return sample;
             }
             return null;
           },
   );
+}
+
+typedef _WorkerRequest = (int, FluffyStrands?, _CoatFrame);
+
+/// Retains one mesh for consecutive small body frames. Larger frames still
+/// draw independent row bands so they can use several cores.
+class _CoatWorker {
+  _CoatWorker(List<Uint8List> mips) {
+    _start(mips);
+  }
+
+  static _CoatWorker? _active;
+  final _responses = ReceivePort();
+  final _ready = Completer<SendPort>();
+  final _pending = <int, Completer<Uint8List>>{};
+  Isolate? _isolate;
+  Timer? _idle;
+  FluffyStrands? _geometry;
+  int _nextId = 0;
+  bool _closed = false;
+
+  static Future<Uint8List> render(_CoatJob job, List<Uint8List> mips) =>
+      Zone.root.run(() {
+        final worker = _active ??= _CoatWorker(mips);
+        return worker._submit(job);
+      });
+
+  void _start(List<Uint8List> mips) {
+    _responses.listen(_receive);
+    Isolate.spawn(_run, (_responses.sendPort, mips),
+            onExit: _responses.sendPort, onError: _responses.sendPort)
+        .then(
+      (isolate) {
+        if (_closed) {
+          isolate.kill();
+        } else {
+          _isolate = isolate;
+        }
+      },
+      onError: (Object error, StackTrace trace) => _close(error, trace),
+    );
+  }
+
+  Future<Uint8List> _submit(_CoatJob job) {
+    _idle?.cancel();
+    final output = Completer<Uint8List>();
+    final id = ++_nextId;
+    _pending[id] = output;
+    _ready.future.then((port) {
+      if (!_closed) {
+        final geometry =
+            identical(_geometry, job.geometry) ? null : job.geometry;
+        try {
+          port.send((id, geometry, job.frame));
+          _geometry = job.geometry;
+        } catch (error, trace) {
+          _pending.remove(id)?.completeError(error, trace);
+        }
+      }
+    }, onError: (Object _, StackTrace __) {
+      // Closing the worker completes every submitted frame.
+    });
+    return output.future;
+  }
+
+  void _receive(Object? message) {
+    switch (message) {
+      case SendPort port:
+        _ready.complete(port);
+      case (int id, TransferableTypedData bytes):
+        _pending.remove(id)?.complete(bytes.materialize().asUint8List());
+      case (int id, String error, String trace):
+        _pending.remove(id)?.completeError(RemoteError(error, trace));
+      case _:
+        _close(StateError('Fluffy raster worker stopped.'), StackTrace.current);
+    }
+    if (_pending.isEmpty && !_closed) {
+      _idle?.cancel();
+      _idle = Timer(
+          const Duration(seconds: 5),
+          () => _close(
+              StateError('Fluffy raster worker expired.'), StackTrace.current));
+    }
+  }
+
+  void _close(Object error, StackTrace trace) {
+    _closed = true;
+    if (identical(_active, this)) _active = null;
+    _idle?.cancel();
+    _responses.close();
+    _isolate?.kill();
+    if (!_ready.isCompleted) _ready.completeError(error, trace);
+    for (final output in _pending.values) {
+      output.completeError(error, trace);
+    }
+    _pending.clear();
+  }
+
+  static void _run((SendPort, List<Uint8List>) config) {
+    final (responses, mips) = config;
+    final requests = ReceivePort();
+    responses.send(requests.sendPort);
+    FluffyStrands? cached;
+    requests.listen((message) {
+      final (id, mesh, frame) = message as _WorkerRequest;
+      if (mesh != null) cached = mesh;
+      try {
+        final bytes = _renderPixels(cached!, frame, mips, 0, frame.pixels);
+        responses.send((id, TransferableTypedData.fromList([bytes])));
+      } catch (error, trace) {
+        responses.send((id, error.toString(), trace.toString()));
+      }
+    });
+  }
 }
