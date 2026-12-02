@@ -3,12 +3,19 @@ part of 'painter.dart';
 /// Renders a flat avatar frame as standalone SVG with a 100 × 100 viewBox.
 ///
 /// Pass a [pose] from [computeAvatarPose] to freeze a particular moment.
+/// Without a [pose], the state, mood, and view options compute the frame.
 /// [time] is in seconds and controls animated marks. A null [label] uses the
 /// avatar's name. Pass an empty label for decorative output. Use [avatarExtent]
 /// as [viewBox] to include the full built-in animation envelope.
 String renderAvatarSvg({
   required AvatarDefinition definition,
   AvatarPose? pose,
+  AvatarBehavior state = AvatarState.idle,
+  AvatarMood mood = AvatarMood.neutral,
+  AvatarView? view,
+  double? stateAge,
+  Offset? lookAt,
+  double gazeWeight = 1,
   Color color = const Color(0xffff6a1a),
   Color eyeColor = const Color(0xff151515),
   double depth = 6,
@@ -30,7 +37,15 @@ String renderAvatarSvg({
   final frame = ValueNotifier(AvatarFrame(
     pose ??
         computeAvatarPose(
-            avatarId: definition.id, time: clock, reducedMotion: reducedMotion),
+            avatarId: definition.id,
+            state: state,
+            mood: mood,
+            view: view,
+            stateAge: stateAge,
+            lookAt: lookAt,
+            gazeWeight: gazeWeight,
+            time: clock,
+            reducedMotion: reducedMotion),
     clock,
     reducedMotion,
   ));
