@@ -314,30 +314,19 @@ void main() {
 
   float rasterSize = clamp(ceil(2.0 * radius / pixelSize), 32.0, 1024.0);
   float rasterPixel = 2.0 * radius / rasterSize;
-  vec2 uv = screenXY / rasterPixel + (rasterSize - 1.0) * .5;
-  vec2 base = (floor(uv) - (rasterSize - 1.0) * .5) * rasterPixel;
-  vec2 amount = fract(uv);
-  result = vec4(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec2 corner = vec2(i == 1 || i == 3 ? 1.0 : 0.0, i >= 2 ? 1.0 : 0.0);
-    vec2 weight = mix(1.0 - amount, amount, corner);
-    if (weight.x * weight.y < .0001) continue;
-    vec2 sampleXY = base + corner * rasterPixel;
-    vec3 probe = pivot + invView * vec3(sampleXY, 0.0);
-    float edgeDist = abs(mapSDF(probe));
-    vec4 rgba = vec4(0.0);
-    if (rasterPixel < .85 && edgeDist < max(2.2, rasterPixel * 3.0)) {
-      for (int j = 0; j < 4; j++) {
-        vec2 offset = j == 0 ? vec2(.375, .125) :
-                      j == 1 ? vec2(-.125, .375) :
-                      j == 2 ? vec2(-.375, -.125) : vec2(.125, -.375);
-        rgba += .25 * traceRay(sampleXY + offset * rasterPixel, invView,
-                              jewelTint, absorbSigma, rasterPixel);
-      }
-    } else {
-      rgba = traceRay(sampleXY, invView, jewelTint, absorbSigma, rasterPixel);
+  vec3 probe = pivot + invView * vec3(screenXY, 0.0);
+  float edgeDist = abs(mapSDF(probe));
+  vec4 rgba = vec4(0.0);
+  if (rasterPixel < .85 && edgeDist < max(2.2, rasterPixel * 3.0)) {
+    for (int j = 0; j < 4; j++) {
+      vec2 offset = j == 0 ? vec2(.375, .125) :
+                    j == 1 ? vec2(-.125, .375) :
+                    j == 2 ? vec2(-.375, -.125) : vec2(.125, -.375);
+      rgba += .25 * traceRay(screenXY + offset * rasterPixel, invView,
+                            jewelTint, absorbSigma, rasterPixel);
     }
-    result += rgba * weight.x * weight.y;
+  } else {
+    rgba = traceRay(screenXY, invView, jewelTint, absorbSigma, rasterPixel);
   }
-  result *= tintAlpha;
+  result = rgba * tintAlpha;
 }

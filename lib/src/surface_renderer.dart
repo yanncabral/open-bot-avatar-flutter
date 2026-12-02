@@ -226,11 +226,6 @@ class SurfaceRenderer {
     if (fibers != null) shader.setImageSampler(1, fibers);
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final paint = Paint()..shader = shader;
-    if (_fibers == null) {
-      canvas.drawRect(bounds, paint);
-      return;
-    }
-
     final pixels = (2 * radius / pixelSize).ceil().clamp(32, 1024);
     final recorder = PictureRecorder();
     final raster = Canvas(recorder)
