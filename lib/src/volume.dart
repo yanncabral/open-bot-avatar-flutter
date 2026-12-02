@@ -491,7 +491,9 @@ class _VolumePart {
               ? outline
               : _contour(distances, inset, box);
       if (path.getBounds().isEmpty) return;
-      final gap = distances == null || box != null ? _sliceInset(path) : inset;
+      // Cull with the clearance of the generated slice, which can differ
+      // from the requested inset when a contour runs between grid samples.
+      final gap = identical(path, outline) ? 0.0 : _sliceInset(path);
       yield (axis: axis, at: -level, inset: gap, outline: path);
       yield (axis: axis, at: level, inset: gap, outline: path);
     }
