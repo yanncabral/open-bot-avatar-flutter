@@ -109,14 +109,14 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   return vec4(coverage, samples);
 }
 
-vec4 strands(vec3 point, vec3 normal, vec3 lean, float altitude, float socket, vec2 local) {
+vec4 strands(vec3 point, vec3 foot, vec3 normal, vec3 lean, float altitude, float socket, vec2 local) {
   vec3 weights = pow(abs(normal), vec3(5.));
   weights /= max(.001, dot(weights, vec3(1.)));
   vec3 tangent = normalize(cross(normal,
     abs(normal.y) < .93 ? vec3(0., 1., 0.) : vec3(1., 0., 0.)));
   vec3 bitangent = cross(normal, tangent);
-  float flow = 2.3 * sin(.24 * point.x + .13 * point.z + sin(.22 * point.y))
-    + 1.3 * sin(.32 * point.y - .15 * point.x);
+  float flow = 2.3 * sin(.24 * foot.x + .13 * foot.z + sin(.22 * foot.y))
+    + 1.3 * sin(.32 * foot.y - .15 * foot.x);
   vec2 radial = local * vec2(1.7, 1.) + vec2(.001);
   vec2 edge = vec2(-radial.y, radial.x) / max(length(radial), .001);
   float edgePull = .88 * (1. - smoothstep(.4, 3.5, socket));
@@ -338,9 +338,11 @@ void main() {
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
     float alpha = bodyCoverage;
+    // Keep the lateral component after recomputing the normal at the root.
     float fiberAltitude = max(0., dot(p - foot, n));
+    vec3 fiberSample = p - n * fiberAltitude;
     vec4 fibers = socket > .02
-      ? strands(foot, n, lean, fiberAltitude, socket, local.xy)
+      ? strands(fiberSample, foot, n, lean, fiberAltitude, socket, local.xy)
       : vec4(0.);
     // Farther strands occupy less area than the shorter backing fibers.
     if (pass < 4) {
