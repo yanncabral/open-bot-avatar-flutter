@@ -208,15 +208,19 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final reuse = _mayReuseCoat(frame);
     var key = _desiredCoat(pose, reuse);
     final previous = _coatKey;
-    if (key != null && previous != null && _matchesCoat(previous, key, reuse)) {
+    final saved = _previousCoat;
+    final restored =
+        saved != null && key != null && _matchesCoat(saved.key, key, reuse)
+            ? saved
+            : null;
+    if (_coat == null && restored != null) {
+      key = restored.key;
+    } else if (key != null &&
+        previous != null &&
+        _matchesCoat(previous, key, reuse)) {
       key = previous;
     }
     if (previous != key) {
-      final saved = _previousCoat;
-      final restored =
-          saved != null && key != null && _matchesCoat(saved.key, key, reuse)
-              ? saved
-              : null;
       if (restored != null) {
         _previousCoat = null;
       } else if (saved != null &&
@@ -339,7 +343,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         }
         if (mounted) {
           _liveCoatInterval = .15;
+          final displayed = _coat;
           _prepareCoat();
+          if (_coat != displayed) _repaintMaterial();
           if (_coatPending) WidgetsBinding.instance.ensureVisualUpdate();
         }
         return;
