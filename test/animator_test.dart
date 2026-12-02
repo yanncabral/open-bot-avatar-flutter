@@ -133,7 +133,13 @@ void main() {
       }
     }
     expect(poses.last.moving, isFalse);
+    expect(poses.last.motionBlend, isNull);
+    expect(poses.last.reducedMotion, isTrue);
     expect(poses.last.gaze, const Offset(.5, .7));
+    final interrupted = poses[5];
+    expect(interrupted.state, AvatarState.blocked);
+    expect(interrupted.motionBlend?.state, AvatarState.thinking);
+    expect(interrupted.motionBlend?.previous?.state, AvatarState.working);
     animator.reset();
     final replay = animator.step(now: 0, state: AvatarState.done);
     expect(replay.stateAge, poses.first.stateAge);

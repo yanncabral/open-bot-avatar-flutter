@@ -7,7 +7,7 @@ import 'motion.dart';
 /// A frame of state, gaze and transition timing. Evaluate it at an animation
 /// time with [poseAt], independently of the clock used to ease transitions.
 class AvatarAnimationStep {
-  const AvatarAnimationStep._(
+  AvatarAnimationStep._(
     this._look,
     this.gaze,
     this.gazeWeight,
@@ -22,33 +22,41 @@ class AvatarAnimationStep {
   final double gazeWeight;
   final bool moving;
 
+  AvatarBehavior get state => _look.state;
+  AvatarMood get mood => _look.mood;
+  bool get reducedMotion => _reduced;
   double get stateAge => _look.age;
   double get transition => _look.blend?.progress ?? 1;
 
+  /// The outgoing transition history for deterministic rendering or export.
+  late final AvatarMotionBlend? motionBlend = _snapshot(_look.blend);
+
+  static AvatarMotionBlend? _snapshot(_Blend? blend) {
+    if (blend == null) return null;
+    final before = blend.from;
+    return AvatarMotionBlend(
+      state: before.state,
+      mood: before.mood,
+      stateAge: before.age,
+      progress: blend.progress,
+      previous: _snapshot(before.blend),
+    );
+  }
+
   AvatarPose poseAt(
-      {required String avatarId, double time = 0, AvatarView? view}) {
-    AvatarPose evaluate(_Look look, double age) {
-      final pose = computeAvatarPose(
+          {required String avatarId, double time = 0, AvatarView? view}) =>
+      computeAvatarPose(
         avatarId: avatarId,
-        state: look.state,
-        mood: look.mood,
+        state: state,
+        mood: mood,
         time: time,
-        stateAge: age,
+        stateAge: stateAge,
+        motionBlend: motionBlend,
         lookAt: gaze,
         gazeWeight: gazeWeight,
-        reducedMotion: _reduced,
+        reducedMotion: reducedMotion,
         view: view,
       );
-      final blend = look.blend;
-      if (blend == null) return pose;
-      final before = blend.from;
-      final previousAge = before.state.id == look.state.id ? age : before.age;
-      return AvatarPose.blend(
-          evaluate(before, previousAge), pose, blend.progress);
-    }
-
-    return evaluate(_look, _look.age);
-  }
 }
 
 /// Maintains gaze and state transitions for one avatar. Use a monotonic
