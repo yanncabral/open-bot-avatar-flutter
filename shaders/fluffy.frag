@@ -123,7 +123,7 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
     coverage += contribution;
     float edge = min(1., crossDistance / width);
     float glint = smoothstep(.08, .82, progress) * (1. - .32 * edge * edge);
-    samples += contribution * vec3(variation - .5, .11 * variation + .035 * progress,
+    samples += contribution * vec3(variation - .5, progress,
                              (.012 + .20 * glint) * (.44 + .56 * variation));
   }
   return vec4(coverage, samples);
@@ -275,7 +275,7 @@ float socketFibers(vec3 p, vec3 normal) {
 }
 
 vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, vec3 local, vec2 outward,
-          bool fiberOnly, vec2 fiberLightData, float pocketDepth) {
+          bool fiberOnly, vec3 fiberLightData, float pocketDepth) {
   vec3 normal = view * roundedNormal(p, n);
   float diffuse = dot(normal, normalize(vec3(-.52, -.83, .62)));
   float wrap = clamp((diffuse + .65) / 1.65, 0., 1.);
@@ -284,8 +284,10 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   float sheen = .014 * wrap * wrap + (.012 + .13 * smoothstep(.41,.86,height) + .022 * layer) * facingLight;
   float rimExposure = .80 + .34 * layer;
   if (fiberOnly) {
-    diffuseLevel = (.87 + .13 * wrap) * (.935 + fiberLightData.x);
-    sheen = .014 * wrap * wrap + fiberLightData.y * facingLight;
+    float variation = .5 + fiberLightData.x;
+    float tip = fiberLightData.y;
+    diffuseLevel = (.87 + .13 * wrap) * (.935 + .11 * variation + .035 * tip);
+    sheen = .014 * wrap * wrap + fiberLightData.z * facingLight;
     rimExposure = 1.;
   }
   float grazing = 1. - smoothstep(.09, .83, abs(normal.z));
@@ -300,7 +302,12 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   float gathered = clamp(.22 - .52 * outward.x + 1.14 * outward.y, 0., 1.22);
   float fiberLight = (sheen + .46 * grazing * backlit * rimExposure) * (1. - crease)
     + lip * (.14 + .22 * fibers) * gathered * mix(.40, 1., local.z);
-  diffuseLevel *= (1. - .48 * crease * (.76 + .18 * upper)) * (1. - (.36 + .04 * upper) * contact);
+  float pileRelief = fiberOnly
+    ? ((fiberLightData.y - .46) * .16 + (fibers - .48) * .11)
+        * (1. - smoothstep(1.5, 3.65, socket))
+    : 0.;
+  diffuseLevel = (diffuseLevel * (1. - .48 * crease * (.76 + .18 * upper)) + pileRelief)
+    * (1. - (.36 + .04 * upper) * contact);
   float fill = .925 + .075 * smoothstep(.22, .81, height);
   float backing = diffuseLevel * fill;
   float exposure = backing * backing * (.72 + .39 * wrap) + 1.45 * fiberLight * fill;
@@ -399,7 +406,7 @@ void main() {
     float seat = min(1.55, max(0., unseated.z) * .40);
     float pocketDepth = dot(unseated - p, n) / max(.01, seat);
     vec3 shade = coat(foot,n,view,layer,clamp(height + .28 * fibers.y, 0., 1.), socket, local, outward,
-                      fiberOnly, fibers.zw / max(.001, fibers.x), pocketDepth);
+                      fiberOnly, fibers.yzw / max(.001, fibers.x), pocketDepth);
     acc += (1. - acc.a) * vec4(shade * alpha, alpha);
   }
   result = acc * tintAlpha;
