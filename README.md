@@ -45,6 +45,8 @@ Create the controller in your owning widget's state and call `controller.dispose
 
 Set `controller.lookAt` to an `Offset` with axes between −1 and 1. Clear it with `null` to allow pointer following or idle gaze again. `followPointer` follows input across the same Flutter view. Use `controller.holdGaze` to freeze the current target and `controller.view` to add yaw and pitch offsets in radians.
 
+When building without a controller, set `lookAt`, `holdGaze`, and `view` directly on `OpenBotAvatar`.
+
 Use `still: true` for a fixed pose. By default the widget respects Flutter's system animation preference. Override it with `reducedMotion`. The avatar's name is its default accessibility label. Pass an empty label to make the image decorative.
 
 Custom behavior uses `AvatarStateDefinition` with a stable ID and a pose builder. The builder receives the animation time, state age, mood, and reduced-motion preference. Start with `context.base` or `context.rest()` and set the fields you want to change.

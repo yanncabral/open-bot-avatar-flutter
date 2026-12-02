@@ -7,6 +7,36 @@ import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 void main() {
+  testWidgets('applies declarative gaze and view without a controller',
+      (tester) async {
+    final definition = getAvatarExample('mug')!;
+    Widget avatar(Offset lookAt, double yaw, {bool holdGaze = false}) => Center(
+          child: OpenBotAvatar(
+            definition: definition,
+            still: true,
+            lookAt: lookAt,
+            holdGaze: holdGaze,
+            view: (yaw: yaw, pitch: 0),
+          ),
+        );
+    AvatarPose pose() =>
+        (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+                as AvatarPainter)
+            .frame
+            .value
+            .pose;
+    await tester.pumpWidget(avatar(const Offset(.8, .3), .1));
+    final initial = pose();
+    expect(initial.gaze.dx, greaterThan(0));
+
+    await tester.pumpWidget(avatar(const Offset(-.8, .3), .4, holdGaze: true));
+    expect(pose().gaze, initial.gaze);
+    expect(pose().yaw - initial.yaw, closeTo(.3, 1e-8));
+
+    await tester.pumpWidget(avatar(const Offset(-.8, .3), .4));
+    expect(pose().gaze.dx, lessThan(0));
+  });
+
   testWidgets('updates pixel density when the view metrics change',
       (tester) async {
     tester.view.devicePixelRatio = 1;

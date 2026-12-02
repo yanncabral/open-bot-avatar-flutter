@@ -98,6 +98,9 @@ class OpenBotAvatar extends StatefulWidget {
     this.size = 100,
     this.depth = 6,
     this.followPointer = false,
+    this.lookAt,
+    this.holdGaze = false,
+    this.view = (yaw: 0, pitch: 0),
     this.still = false,
     this.reducedMotion,
     this.label,
@@ -114,6 +117,15 @@ class OpenBotAvatar extends StatefulWidget {
 
   /// Follows mouse or touch input in the same Flutter view. A controller target wins.
   final bool followPointer;
+
+  /// Fixed look target in normalized coordinates when no controller is set.
+  final Offset? lookAt;
+
+  /// Freezes the current look when no controller is set.
+  final bool holdGaze;
+
+  /// Extra yaw and pitch in radians when no controller is set.
+  final AvatarView view;
 
   /// Paints a fixed pose. Controller changes still update it.
   final bool still;
@@ -766,17 +778,20 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   ({AvatarPose pose, bool moving}) _advance() {
     final controller = widget.controller;
+    final lookAt = controller == null ? widget.lookAt : controller.lookAt;
     final step = _animator.step(
       now: _time,
       state: _targetState,
       mood: _targetMood,
-      target: controller?.lookAt ?? _pointerTarget(),
-      holdGaze: controller?.holdGaze ?? false,
+      target: lookAt ?? _pointerTarget(),
+      holdGaze: controller?.holdGaze ?? widget.holdGaze,
       reducedMotion: _still,
     );
     return (
       pose: step.poseAt(
-          avatarId: widget.definition.id, time: _time, view: controller?.view),
+          avatarId: widget.definition.id,
+          time: _time,
+          view: controller?.view ?? widget.view),
       moving: step.moving
     );
   }
