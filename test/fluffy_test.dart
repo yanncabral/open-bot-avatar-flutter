@@ -24,7 +24,7 @@ void main() {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final happy = AvatarPose(arc: 1, gaze: const Offset(.4, -.3));
     final reference = geometry.happySocketBounds(happy)!;
-    final path = geometry.eyeShapes(happy).first;
+    final path = geometry.eyeShapes(happy, materialSockets: true).first;
     final socket = FluffySocket(path, 4, bounds: reference.first);
 
     expect(reference, hasLength(2));
@@ -33,6 +33,9 @@ void main() {
     expect(socket.span, closeTo(reference.first.longestSide + 7.6, 1e-8));
     expect(socket.center, reference.first.center);
     expect(reference.first.height, greaterThan(path.getBounds().height));
+    // Midpoint of the original quadratic less half its stroke width.
+    expect(path.getBounds().top - geometry.eyeOffset(happy.gaze).dy,
+        closeTo((50.83 + 41.30) / 2 - 2.001, .00001));
     expect(
         reference.first.center -
             geometry.happySocketBounds(AvatarPose(arc: 1))!.first.center,

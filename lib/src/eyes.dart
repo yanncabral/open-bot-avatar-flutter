@@ -132,34 +132,63 @@ List<Offset> eyeContour(
     ]);
   }
   if (arc > 0) {
-    final half = w * .72;
-    final base = h * .1;
-    final peak = -h * .42;
-    final r = w * .3;
-    ({Offset point, Offset normal}) at(double t) {
-      final m = 1 - t;
-      final normal = Offset(2 * (2 * t - 1) * (base - peak), -2 * half);
-      return (
-        point: Offset(
-            half * (2 * t - 1), (m * m + t * t) * base + 2 * m * t * peak),
-        normal: normal / normal.distance
-      );
-    }
-
-    Offset edge(double t, double side) {
-      final p = at(t);
-      return p.point + p.normal * (r * side);
-    }
-
-    final left = at(0);
-    final right = at(1);
-    mix(arc, [
-      for (var i = 0; i <= 8; i++) edge(.5 + i / 16, 1),
-      ...sweep(right.point, r, right.normal.direction, math.pi, 8),
-      for (var i = 0; i <= 8; i++) edge(1 - i / 8, -1),
-      ...sweep(left.point, r, left.normal.direction + math.pi, math.pi, 8),
-      for (var i = 0; i <= 8; i++) edge(i / 16, 1),
-    ]);
+    mix(
+        arc,
+        _arcOutline(-w * .72, w * .72, h * .1, -h * .42, w * .3,
+            sideSteps: 16, capSteps: 8));
   }
   return outline;
+}
+
+List<Offset> _arcOutline(
+    double leftX, double rightX, double base, double peak, double radius,
+    {required int sideSteps, required int capSteps}) {
+  final width = rightX - leftX;
+  ({Offset point, Offset normal}) at(double t) {
+    final m = 1 - t;
+    final normal = Offset(2 * (2 * t - 1) * (base - peak), -width);
+    return (
+      point:
+          Offset(leftX + width * t, (m * m + t * t) * base + 2 * m * t * peak),
+      normal: normal / normal.distance,
+    );
+  }
+
+  Offset edge(double t, double side) {
+    final p = at(t);
+    return p.point + p.normal * (radius * side);
+  }
+
+  Iterable<Offset> cap(double t, double turn) sync* {
+    final p = at(t);
+    for (var i = 0; i <= capSteps; i++) {
+      yield p.point +
+          Offset.fromDirection(
+              p.normal.direction + turn + math.pi * i / capSteps, radius);
+    }
+  }
+
+  return [
+    for (var i = 0; i <= sideSteps ~/ 2; i++) edge(.5 + i / sideSteps, 1),
+    ...cap(1, 0),
+    for (var i = 0; i <= sideSteps ~/ 2; i++) edge(1 - 2 * i / sideSteps, -1),
+    ...cap(0, math.pi),
+    for (var i = 0; i <= sideSteps ~/ 2; i++) edge(i / sideSteps, 1),
+  ];
+}
+
+/// Filled approximation of the round-capped stroke for material socket tiles.
+Path happySocketOutline(Offset center, double width, double height) {
+  final half = width * .72;
+  return Path()
+    ..addPolygon(
+        _arcOutline(
+            eyePathCoordinate(center.dx - half),
+            eyePathCoordinate(center.dx + half),
+            eyePathCoordinate(center.dy + height * .1),
+            eyePathCoordinate(center.dy - height * .42),
+            width * .3,
+            sideSteps: 64,
+            capSteps: 24),
+        true);
 }

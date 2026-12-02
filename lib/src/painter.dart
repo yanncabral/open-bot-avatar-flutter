@@ -223,6 +223,11 @@ class AvatarGeometry {
     final inputs = eyeShapeInputs(pose);
     for (final side in [-1, 1]) {
       final origin = Offset(eyes.x + side * eyes.spacing / 2, eyes.y);
+      if (materialSockets && inputs.arc == 1) {
+        yield happySocketOutline(origin, 4 * eyeScale, 11 * eyeScale)
+            .shift(inputs.gaze);
+        continue;
+      }
       final center = origin + inputs.gaze;
       final open = side < 0 ? inputs.left : inputs.right;
       final svg = svgPaths == null ? null : StringBuffer();
@@ -231,7 +236,7 @@ class AvatarGeometry {
               svg: svg,
               svgOrigin: center,
               svgCoordinate: _sceneRounded,
-              socketOrigin: materialSockets && inputs.arc < 1 ? origin : null)
+              socketOrigin: materialSockets ? origin : null)
           .shift(center);
       if (svg != null) svgPaths!.add(svg.toString());
       yield shape;
