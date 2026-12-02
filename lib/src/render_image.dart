@@ -89,7 +89,9 @@ Future<Image> renderAvatarImage({
               path == null ||
               path.getBounds().isEmpty ||
               markSurfaces.containsKey(key)) continue;
-          final renderer = await prepare(AvatarVolume.forMark(path, depth));
+          final model = AvatarVolume.forMark(path);
+          if (model == null) continue;
+          final renderer = await prepare(model);
           if (renderer != null) markSurfaces[key] = renderer;
         }
       }

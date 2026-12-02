@@ -79,8 +79,7 @@ void main() {
       final geometry = AvatarGeometry(definition);
       final part = diamond.parts((unit: 50, time: 0, still: true)).single;
       final renderer = await SurfaceRenderer.load(
-        AvatarVolume(part.outline!,
-            const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0), 6),
+        AvatarVolume.forMark(part.outline!)!,
         highQuality: false,
         fluffy: material == AvatarMaterial.fluffy,
       );

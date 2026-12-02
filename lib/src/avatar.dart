@@ -323,7 +323,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _markSurfaces.remove(evicted)?.dispose();
       }
       _markSurfaces[svg] = null;
-      final volume = AvatarVolume.forMark(outline, request.depth);
+      final volume = AvatarVolume.forMark(outline);
+      if (volume == null) continue;
       SurfaceRenderer.load(volume,
               highQuality: request.highQuality, fluffy: request.fluffy)
           .then((renderer) {

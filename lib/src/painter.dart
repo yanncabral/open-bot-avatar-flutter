@@ -369,16 +369,7 @@ class AvatarPainter extends CustomPainter {
         if (renderer == null) {
           canvas.drawPath(outline, Paint()..color = color);
         } else {
-          renderer.body(canvas,
-              eyes: const [],
-              eyeScale: 1,
-              color: color,
-              ink: const Color(0),
-              pixelSize: localPixelSize,
-              cy: 1,
-              sy: 0,
-              cp: 1,
-              sp: 0);
+          renderer.outlineMark(canvas, color, localPixelSize);
         }
       }
       canvas.restore();

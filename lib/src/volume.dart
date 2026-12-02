@@ -20,11 +20,59 @@ typedef EyePlane = ({Offset center, double height, Offset slope});
 /// The implied volume is symmetric in depth. Its front is a height field
 /// built from the distance to the outline or from a profile of revolution.
 class AvatarVolume {
-  AvatarVolume.forMark(Path outline, double depth)
-      : this(
-            outline, const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0), depth);
+  static AvatarVolume? forMark(Path outline) {
+    final bounds = outline.getBounds();
+    final step = bounds.longestSide / 84;
+    final perimeter = outline
+        .computeMetrics(forceClosed: true)
+        .fold(0.0, (sum, metric) => sum + metric.length);
+    if (step <= 0 || !step.isFinite || perimeter <= 0) {
+      return null;
+    }
+    var filled = 0;
+    final rows = (bounds.height / step).round();
+    final columns = (bounds.width / step).round();
+    for (var row = 0; row < rows; row++) {
+      final y = bounds.top + (row + .5) * step;
+      for (var col = 0; col < columns; col++) {
+        final x = bounds.left + (col + .5) * step;
+        if (outline.contains(Offset(x, y))) filled++;
+      }
+    }
+    final stroke = 2 * filled * step * step / perimeter;
+    if (stroke <= 0 || !stroke.isFinite) return null;
+    final scale = math.min(1 / step, 24 / stroke);
+    final center = bounds.center;
+    final path = outline.transform(Float64List.fromList([
+      scale,
+      0,
+      0,
+      0,
+      0,
+      scale,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      50 - center.dx * scale,
+      50 - center.dy * scale,
+      0,
+      1,
+    ]));
+    return AvatarVolume(
+      path,
+      const AvatarEyes(x: 0, y: 0, spacing: 0, scale: 0),
+      6,
+      markPlacement: (center: center, scale: scale),
+    );
+  }
 
-  AvatarVolume(Path outline, AvatarEyes eyes, double depth) {
+  final ({Offset center, double scale})? markPlacement;
+
+  AvatarVolume(Path outline, AvatarEyes eyes, double depth,
+      {this.markPlacement}) {
     final contours = [
       for (final metric in outline.computeMetrics())
         if (metric.length > .01) _Contour(metric),

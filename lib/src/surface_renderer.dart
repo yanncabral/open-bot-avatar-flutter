@@ -119,6 +119,33 @@ class SurfaceRenderer {
     );
   }
 
+  void outlineMark(Canvas canvas, Color color, double pixelSize) {
+    final placement = _volume.markPlacement!;
+    canvas.save();
+    canvas.translate(placement.center.dx, placement.center.dy);
+    canvas.scale(1 / placement.scale);
+    canvas.translate(-50, -50);
+    try {
+      body(canvas,
+          eyes: const [],
+          eyeScale: 1,
+          color: color,
+          ink: const Color(0),
+          pixelSize: 1 / _markDensity(pixelSize * placement.scale),
+          cy: 1,
+          sy: 0,
+          cp: 1,
+          sp: 0);
+    } finally {
+      canvas.restore();
+    }
+  }
+
+  static double _markDensity(double pixelSize) => math
+      .pow(2, (math.log(1.12 / pixelSize) / math.ln2).ceil())
+      .clamp(.5, 8.0)
+      .toDouble();
+
   void capsule(Canvas canvas, Rect bounds, Color color, double pixelSize) {
     // Use the same model-space capsule for marks at every display size.
     const r = 12.0;
@@ -126,9 +153,7 @@ class SurfaceRenderer {
     final halfHeight = r * aspect;
     final h = math.max(0.0, halfHeight - r);
     final unit = bounds.width / (2 * r);
-    final density = math
-        .pow(2, (math.log(1.12 * unit / pixelSize) / math.ln2).ceil())
-        .clamp(.5, 8.0);
+    final density = _markDensity(pixelSize / unit);
     final radius =
         (math.sqrt(2 * r * r + halfHeight * halfHeight) + 4).ceilToDouble();
     canvas.save();
