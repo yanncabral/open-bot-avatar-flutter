@@ -363,6 +363,26 @@ vec4 traceCoat(vec2 xy) {
   vec3 ro = pivot + inv * vec3(xy, radius);
   vec3 rd = inv * vec3(0.,0.,-1.);
   float start = radius - span, stop = radius + span;
+  // Outside the packed field, mapSDF is bounded below by distance to
+  // its box. Include the outer layer and its antialiasing in that bound.
+  float padding = 3.05 + max(.055, .5 * pixelSize);
+  vec3 low = boxMin - padding, high = boxMin + boxSpan + padding;
+  if (isCapsule > .5) {
+    vec3 extent = vec3(capsuleDims.x, capsuleDims.x + capsuleDims.y, capsuleDims.x);
+    low = pivot - extent - padding;
+    high = pivot + extent + padding;
+  }
+  for (int axis = 0; axis < 3; axis++) {
+    if (abs(rd[axis]) < .00001) {
+      if (ro[axis] < low[axis] || ro[axis] > high[axis]) return vec4(0.);
+    } else {
+      float a = (low[axis] - ro[axis]) / rd[axis];
+      float b = (high[axis] - ro[axis]) / rd[axis];
+      start = max(start, min(a, b));
+      stop = min(stop, max(a, b));
+    }
+  }
+  if (start > stop) return vec4(0.);
   vec4 acc = vec4(0.);
   for (int pass = 0; pass < 5; pass++) {
     // Sample the longer strands between the middle pile layers. At the
