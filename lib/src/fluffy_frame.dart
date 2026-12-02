@@ -106,13 +106,30 @@ class FluffyFrame {
           socket(model, rootDepth, facing, withGradient: positions != null);
       if (eye == null) return null;
       if (positions == null) return (eye: eye, pocket: 0, fibers: null);
-      final modelZ = sy * point.dx - cy * sp * point.dy + cy * cp * z;
-      final seat =
-          math.max(.01, math.min(1.55, math.max(0.0, rootDepth) * .40));
-      final pocket = ((modelAttribute(0) - model.dx) * nx +
-              (modelAttribute(1) - model.dy) * ny +
-              (rootDepth - modelZ) * normalZ) /
-          (norm * seat);
+      // The shader computes pocket depth at each vertex, then interpolates
+      // it. Taking the dot product after interpolating changes the crease
+      // where a triangle crosses the curved lip of the socket.
+      double pocketAt(int vertex) {
+        final rootIndex = strand ? root : 6 * vertex;
+        final source = strand ? mesh.roots : mesh.vertices;
+        final x = positions[3 * vertex];
+        final y = positions[3 * vertex + 1];
+        final z = positions[3 * vertex + 2];
+        final dx = source[rootIndex] -
+            (geometry.center.dx + cy * x + sy * (sp * y - cp * z));
+        final dy =
+            source[rootIndex + 1] - (geometry.center.dy + cp * y + sp * z);
+        final depth = source[rootIndex + 2];
+        final dz = depth - (sy * x - cy * sp * y + cy * cp * z);
+        final nx = source[rootIndex + 3];
+        final ny = source[rootIndex + 4];
+        final nz = source[rootIndex + 5];
+        final length = math.max(.001, math.sqrt(nx * nx + ny * ny + nz * nz));
+        final seat = math.max(.01, math.min(1.55, math.max(0.0, depth) * .40));
+        return (dx * nx + dy * ny + dz * nz) / (length * seat);
+      }
+
+      final pocket = wa * pocketAt(a) + wb * pocketAt(b) + wc * pocketAt(c);
       double? fibers;
       if (socketFibers != null) {
         final ax = positions[a * 3], ay = positions[a * 3 + 1];
