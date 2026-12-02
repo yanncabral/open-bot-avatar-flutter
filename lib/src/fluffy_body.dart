@@ -67,7 +67,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
       () => Zone.root.run(() async {
             final mesh = await FluffyMesh.bakeOffThread(volume,
                 cell: cell, eyeScale: cell <= 2 ? geometry.eyeScale : null);
-            return FluffyStrands(volume, mesh)..prepareRoots();
+            return FluffyStrands(volume, mesh)..prepareGeometry();
           }));
   final FluffyStrands mesh;
   try {

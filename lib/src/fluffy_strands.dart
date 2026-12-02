@@ -71,9 +71,31 @@ class FluffyStrands {
   late final Float64List _rootGeometry = _sharedRootGeometry[mesh.roots] ??=
       _bakeRootGeometry().asUnmodifiableView();
 
-  void prepareRoots() {
+  late final Float64List _surfaceGeometry = _bakeSurfaceGeometry();
+
+  void prepareGeometry() {
     // Initialize once on the mesh owner before sending it to a worker.
     _rootGeometry;
+    _surfaceGeometry;
+  }
+
+  Float64List _bakeSurfaceGeometry() {
+    final vertices = mesh.vertices;
+    final geometry = Float64List(vertices.length ~/ 6 * 7);
+    for (var at = 0, out = 0; at < vertices.length; at += 6, out += 7) {
+      final p = _vector(vertices[at], vertices[at + 1], vertices[at + 2]);
+      final n =
+          _vector(vertices[at + 3], vertices[at + 4], vertices[at + 5]).unit;
+      final shading = _shadingNormal(p, n);
+      geometry[out] = n.x;
+      geometry[out + 1] = n.y;
+      geometry[out + 2] = n.z;
+      geometry[out + 3] = shading.x;
+      geometry[out + 4] = shading.y;
+      geometry[out + 5] = shading.z;
+      geometry[out + 6] = _wave(p);
+    }
+    return geometry;
   }
 
   Float64List _bakeRootGeometry() {
@@ -208,6 +230,7 @@ class FluffyStrands {
       CoatVertex? shellVertex}) {
     final basis = _ViewBasis(view);
     final source = mesh.vertices;
+    final surface = _surfaceGeometry;
     final count = fineSockets ? source.length ~/ 6 : mesh.coarseVertices;
     final output = [
       Float32List(count * 3),
@@ -216,9 +239,14 @@ class FluffyStrands {
     for (var i = 0; i < count; i++) {
       final at = i * 6;
       final position = _vector(source[at], source[at + 1], source[at + 2]);
-      final n = _vector(source[at + 3], source[at + 4], source[at + 5]).unit;
-      final (:p, :lean, :loft, eye: _, :shading, :body) =
-          _deform(position, n, basis, socket);
+      final vertex = i * 7;
+      final n =
+          _vector(surface[vertex], surface[vertex + 1], surface[vertex + 2]);
+      final shade = _vector(
+          surface[vertex + 3], surface[vertex + 4], surface[vertex + 5]);
+      final (:p, :lean, :loft, eye: _, :shading, :body) = _deform(
+          position, n, basis, socket,
+          normal: shade, wave: surface[vertex + 6]);
       final normal = basis.turn(shading);
       final j = i * 3;
       void put(Float32List layer, _Vector vertex) {
