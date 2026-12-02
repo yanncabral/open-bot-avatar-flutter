@@ -329,8 +329,10 @@ Color _fromOklch(double light, double chroma, double hue, double alpha) {
     }
     rgb = linear(low);
   }
+  // Gamut fitting permits a small overshoot. Keep it through interpolation,
+  // as the reference clamps and rounds only the final gradient stops.
   double encode(double v) =>
-      unit(v <= .0031308 ? 12.92 * v : 1.055 * math.pow(v, 1 / 2.4) - .055);
+      v <= .0031308 ? 12.92 * v : 1.055 * math.pow(v, 1 / 2.4) - .055;
   return Color.from(
       alpha: alpha,
       red: encode(rgb[0]),

@@ -431,7 +431,13 @@ class AvatarPainter extends CustomPainter {
       Color colorAt(double t) {
         final x = t * (run.length - 1);
         final i = math.min(x.floor(), run.length - 2);
-        return Color.lerp(run[i], run[i + 1], x - i)!;
+        final mixed = Color.lerp(run[i], run[i + 1], x - i)!;
+        double channel(double value) => (255 * value).round() / 255;
+        return Color.from(
+            alpha: mixed.a,
+            red: channel(mixed.r),
+            green: channel(mixed.g),
+            blue: channel(mixed.b));
       }
 
       final middle = colorAt((piece.from + piece.to) / 2);
