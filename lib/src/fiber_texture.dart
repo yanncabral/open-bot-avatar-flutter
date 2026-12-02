@@ -190,11 +190,34 @@ class SocketFibers {
 
   final List<Uint8List> levels;
 
-  double sample(double x, double y, double z, double nx, double ny, double nz,
-      double lod) {
-    final low = lod.floor();
-    final fraction = lod - low;
-    double read(double a, double b) {
+  double sample(
+      double x,
+      double y,
+      double z,
+      double nx,
+      double ny,
+      double nz,
+      ({double x, double y, double z}) dx,
+      ({double x, double y, double z}) dy) {
+    double read(
+        double a, double b, double ax, double bx, double ay, double by) {
+      // The tile repeats every 16 model units, or eight texels per unit.
+      final footprint = 64 * math.max(ax * ax + bx * bx, ay * ay + by * by);
+      if (footprint <= 1) {
+        const side = 128;
+        final tx = a * 8 - .5, ty = b * 8 - .5;
+        final ix = tx.floor(), iy = ty.floor();
+        final fx = tx - ix, fy = ty - iy;
+        double texel(int x, int y) =>
+            levels.first[(y & (side - 1)) * side + (x & (side - 1))] / 255;
+        final top = texel(ix, iy) * (1 - fx) + texel(ix + 1, iy) * fx;
+        final bottom =
+            texel(ix, iy + 1) * (1 - fx) + texel(ix + 1, iy + 1) * fx;
+        return top * (1 - fy) + bottom * fy;
+      }
+      final lod = (math.log(footprint) / (2 * math.ln2)).clamp(0.0, 7.0);
+      final low = lod.floor();
+      final fraction = lod - low;
       double nearest(int level) {
         final side = 128 >> level;
         final tx = (a * side / 16).floor() & (side - 1);
@@ -212,7 +235,9 @@ class SocketFibers {
     }
 
     final wx = weight(nx), wy = weight(ny), wz = weight(nz);
-    return (wx * read(z, y) + wy * read(x, z) + wz * read(x, y)) /
+    return (wx * read(z, y, dx.z, dx.y, dy.z, dy.y) +
+            wy * read(x, z, dx.x, dx.z, dy.x, dy.z) +
+            wz * read(x, y, dx.x, dx.y, dy.x, dy.y)) /
         math.max(.00001, wx + wy + wz);
   }
 }

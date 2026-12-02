@@ -78,11 +78,10 @@ class FluffyFrame {
     final cy = math.cos(view.yaw), sy = math.sin(view.yaw);
     final cp = math.cos(view.pitch), sp = math.sin(view.pitch);
     final pixelWidth = 2 * radius / pixels;
-    final fiberLod = (math.log(8 * pixelWidth) / math.ln2).clamp(0.0, 7.0);
     final mesh = geometry.mesh;
     ({StrandSocket eye, double pocket, double? fibers})? sampleEye(
         int sample, double z, int a, int b, int c, double wb, double wc,
-        {required bool strand, bool relief = false, Offset? pixelCenter}) {
+        {required bool strand, Float32List? positions, Offset? pixelCenter}) {
       if (socket == null) return null;
       final root = a ~/ 8 * 8;
       final wa = 1 - wb - wc;
@@ -98,9 +97,10 @@ class FluffyFrame {
           Offset(cy * point.dx + sy * (sp * point.dy - cp * z),
               cp * point.dy + sp * z);
       final rootDepth = modelAttribute(2);
-      final eye = socket(model, rootDepth, normalZ, withGradient: relief);
+      final eye =
+          socket(model, rootDepth, normalZ, withGradient: positions != null);
       if (eye == null) return null;
-      if (!relief) return (eye: eye, pocket: 0, fibers: null);
+      if (positions == null) return (eye: eye, pocket: 0, fibers: null);
       final modelZ = sy * point.dx - cy * sp * point.dy + cy * cp * z;
       final nx = modelAttribute(3), ny = modelAttribute(4);
       final norm =
@@ -111,8 +111,33 @@ class FluffyFrame {
               (modelAttribute(1) - model.dy) * ny +
               (rootDepth - modelZ) * normalZ) /
           (norm * seat);
-      final fibers = socketFibers?.sample(model.dx, model.dy, rootDepth,
-          nx / norm, ny / norm, normalZ / norm, fiberLod);
+      double? fibers;
+      if (socketFibers != null) {
+        final ax = positions[a * 3], ay = positions[a * 3 + 1];
+        final bx = positions[b * 3] - ax, by = positions[b * 3 + 1] - ay;
+        final cx = positions[c * 3] - ax, cyEdge = positions[c * 3 + 1] - ay;
+        final inverse = pixelWidth / (bx * cyEdge - by * cx);
+        Offset gradient(double za, double zb, double zc) => Offset(
+              ((zb - za) * cyEdge - (zc - za) * by) * inverse,
+              (bx * (zc - za) - cx * (zb - za)) * inverse,
+            );
+        final projected = gradient(
+            positions[a * 3 + 2], positions[b * 3 + 2], positions[c * 3 + 2]);
+        final rootGradient = strand
+            ? Offset.zero
+            : gradient(mesh.vertices[a * 6 + 2], mesh.vertices[b * 6 + 2],
+                mesh.vertices[c * 6 + 2]);
+        fibers = socketFibers.sample(model.dx, model.dy, rootDepth, nx / norm,
+            ny / norm, normalZ / norm, (
+          x: cy * pixelWidth - sy * cp * projected.dx,
+          y: sp * projected.dx,
+          z: rootGradient.dx
+        ), (
+          x: sy * (sp * pixelWidth - cp * projected.dy),
+          y: cp * pixelWidth + sp * projected.dy,
+          z: rootGradient.dy
+        ));
+      }
       return (eye: eye, pocket: pocket, fibers: fibers);
     }
 
@@ -311,7 +336,7 @@ class FluffyFrame {
                 wb,
                 wc,
                 strand: id >= 0,
-                relief: true,
+                positions: positions,
                 pixelCenter: point,
               );
         final eye = socketSample?.eye;
