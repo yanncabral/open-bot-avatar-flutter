@@ -223,6 +223,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('releases pointer gaze when its view loses focus or is hidden',
+      (tester) async {
+    final controller = AvatarController();
+    addTearDown(controller.dispose);
+    addTearDown(() => tester.binding
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    await tester.pumpWidget(Center(
+      child: OpenBotAvatar(
+        definition: getAvatarExample('mug')!,
+        controller: controller,
+        followPointer: true,
+        reducedMotion: true,
+      ),
+    ));
+    double gazeX() =>
+        (tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+                as AvatarPainter)
+            .frame
+            .value
+            .pose
+            .gaze
+            .dx;
+    void unfocus(int viewId) =>
+        tester.binding.handleViewFocusChanged(ui.ViewFocusEvent(
+          viewId: viewId,
+          state: ui.ViewFocusState.unfocused,
+          direction: ui.ViewFocusDirection.undefined,
+        ));
+
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(600, 300));
+    await mouse.moveTo(const Offset(610, 300));
+    expect(gazeX(), greaterThan(0));
+    unfocus(tester.view.viewId + 1);
+    expect(gazeX(), greaterThan(0));
+    unfocus(tester.view.viewId);
+    expect(gazeX(), 0);
+
+    await mouse.moveTo(const Offset(620, 300));
+    expect(gazeX(), greaterThan(0));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    expect(gazeX(), 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    controller.lookAt = const Offset(-.5, 0);
+    unfocus(tester.view.viewId);
+    expect(gazeX(), lessThan(0));
+    await mouse.removePointer();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('tracks layout changes under a stationary pointer',
       (tester) async {
     final avatar = OpenBotAvatar(

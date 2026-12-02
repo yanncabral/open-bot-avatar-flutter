@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
@@ -844,6 +845,25 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _pointerDevice = null;
   }
 
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.viewId == _viewId && event.state == ViewFocusState.unfocused) {
+      _releasePointer();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _releasePointer();
+  }
+
+  void _releasePointer() {
+    if (_pointerPosition == null) return;
+    _pointerPosition = null;
+    _pointerDevice = null;
+    if (_still) _refresh();
+  }
+
   void _handlePointer(PointerEvent event) {
     if (event.viewId != _viewId) return;
     if (event is PointerHoverEvent ||
@@ -851,17 +871,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         event is PointerDownEvent) {
       _pointerPosition = event.position;
       _pointerDevice = event.device;
+      if (_still) _refresh();
     } else if (event.device == _pointerDevice &&
         (event is PointerRemovedEvent ||
             event is PointerCancelEvent ||
             (event is PointerUpEvent &&
                 event.kind != PointerDeviceKind.mouse))) {
-      _pointerPosition = null;
-      _pointerDevice = null;
-    } else {
-      return;
+      _releasePointer();
     }
-    if (_still) _refresh();
   }
 
   Offset? _pointerTarget() {
