@@ -37,7 +37,7 @@ class FluffyRaster {
             radius);
   }
 
-  /// A conservative depth test against the already drawn body and shells.
+  /// Rejects fibers outside this band or fully behind its body and shells.
   bool Function(double x, double y, double z, double reach) occlusionTest() {
     const tile = 4;
     final stride = (size + tile - 1) ~/ tile;
@@ -56,16 +56,14 @@ class FluffyRaster {
     final scale = size / (2 * radius);
     return (x, y, z, reach) {
       final farthest = z + reach + .001;
+      final firstRow = (y - reach + radius) * scale;
+      final lastRow = (y + reach + radius) * scale;
+      if (lastRow < startRow || firstRow >= endRow) return true;
       final left = math.max(0, ((x - reach + radius) * scale).floor()) ~/ tile;
       final right =
           math.min(size - 1, ((x + reach + radius) * scale).floor()) ~/ tile;
-      final top = (math.max(startRow, ((y - reach + radius) * scale).floor()) -
-              startRow) ~/
-          tile;
-      final bottom =
-          (math.min(endRow - 1, ((y + reach + radius) * scale).floor()) -
-                  startRow) ~/
-              tile;
+      final top = (math.max(startRow, firstRow.floor()) - startRow) ~/ tile;
+      final bottom = (math.min(endRow - 1, lastRow.floor()) - startRow) ~/ tile;
       for (var row = top; row <= bottom; row++) {
         for (var column = left; column <= right; column++) {
           if (minima[row * stride + column] <= farthest) return false;
@@ -103,12 +101,16 @@ class FluffyRaster {
   void addTriangle(Float32List positions, int a, int b, int c, int id,
       {bool cullBack = false, CoatCoverage? accepts}) {
     final scale = size / (2 * radius);
-    final ax = (positions[3 * a] + radius) * scale;
     final ay = (positions[3 * a + 1] + radius) * scale;
-    final bx = (positions[3 * b] + radius) * scale;
     final by = (positions[3 * b + 1] + radius) * scale;
-    final cx = (positions[3 * c] + radius) * scale;
     final cy = (positions[3 * c + 1] + radius) * scale;
+    final minY = math.min(ay, math.min(by, cy));
+    final maxY = math.max(ay, math.max(by, cy));
+    if (maxY < startRow || minY >= endRow) return;
+
+    final ax = (positions[3 * a] + radius) * scale;
+    final bx = (positions[3 * b] + radius) * scale;
+    final cx = (positions[3 * c] + radius) * scale;
     final abx = bx - ax, aby = by - ay;
     final acx = cx - ax, acy = cy - ay;
     final det = abx * acy - aby * acx;
@@ -116,9 +118,6 @@ class FluffyRaster {
 
     final minX = math.min(ax, math.min(bx, cx));
     final maxX = math.max(ax, math.max(bx, cx));
-    final minY = math.min(ay, math.min(by, cy));
-    final maxY = math.max(ay, math.max(by, cy));
-    if (maxY < startRow || minY >= endRow) return;
     final stamp = accepts == null ? 0 : ++_coverageStamp;
     final az = positions[3 * a + 2];
     final abz = positions[3 * b + 2] - az;

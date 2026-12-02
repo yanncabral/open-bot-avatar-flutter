@@ -305,6 +305,15 @@ void main() {
     expect(occluded(3, 3, 0, 2), isFalse);
   });
 
+  test('row bands reject only fibers whose entire bounds miss the band', () {
+    final occluded =
+        FluffyRaster(16, 8, startRow: 5, endRow: 9).occlusionTest();
+    expect(occluded(0, -4, 0, .5), isTrue);
+    expect(occluded(0, 2, 0, .5), isTrue);
+    expect(occluded(0, -4, 0, 1.5), isFalse);
+    expect(occluded(0, 2, 0, 1.5), isFalse);
+  });
+
   test('the solid fluffy mesh occludes ribbons behind it at an angle', () {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarVolume(parseAvatarPath(mug.path), mug.eyes, 6);
