@@ -88,7 +88,7 @@ final pose = computeAvatarPose(
 );
 final image = await renderAvatarImage(
   definition: definition,
-  pose: pose,
+  state: AvatarState.working,
   time: 2.8,
   size: 256,
 );
@@ -98,7 +98,9 @@ Use `renderAvatarSvg(definition: definition, pose: pose)` for a standalone
 vector export in the flat material. SVG output includes the pose's eyes, marks
 and ribbon gradients. Use `renderAvatarImage` to capture fluffy or glass.
 Pass `viewBox: avatarExtent(definition, depth: depth)` to either export to
-include room for wide turns and ribbons. The default viewBox is 100 × 100.
+include room for wide turns and ribbons. For raster exports, also pass the
+finish as `avatarExtent`'s `material` to include its drawing margin. The default
+viewBox is 100 × 100.
 
 ## Run the example
 

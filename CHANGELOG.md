@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Accept state, mood, view, and gaze options directly in SVG and raster exports.
+- Clip raster output to the requested viewBox and include finish margins in export extents.
+- Select glass texture resolution from the laid-out widget size and update it when pixel density changes.
+- Keep avatar accessibility labels available in trees without ambient directionality.
+- Account for small cutouts in volume classification and measure clearance from generated cross-sections.
+- Adjust fluffy strand density, direction, and shading for output size and eye contours.
+
 - Match upstream redraw cadence for small, calm, and high-refresh avatars.
 - Share the reference animator between widgets and custom render loops, including interrupted transitions.
 - Expose avatarExtent and optional export viewBoxes to capture turns and ribbons without cropping.
