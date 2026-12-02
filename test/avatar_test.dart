@@ -207,6 +207,16 @@ void main() {
     controller.lookAt = null;
     expect(controller.lookAt, isNull);
     expect(notifications, 2);
+
+    controller.update(motion: AvatarMotion.thinking, mood: AvatarMood.happy);
+    expect(controller.state, AvatarState.thinking);
+    expect(controller.mood, AvatarMood.happy);
+    expect(notifications, 3);
+
+    controller.update(motion: AvatarMotion.idle);
+    expect(controller.state, AvatarState.idle);
+    expect(controller.mood, AvatarMood.neutral);
+    expect(notifications, 4);
   });
 
   for (final material in AvatarMaterial.values) {

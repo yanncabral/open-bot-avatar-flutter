@@ -68,15 +68,20 @@ class AvatarController extends ChangeNotifier {
   set view(AvatarView value) => update(view: value);
 
   /// Applies several changes in one notification.
+  ///
+  /// A legacy [motion] preset supplies both state and mood. Explicit [state]
+  /// and [mood] override the corresponding preset values.
   void update(
       {AvatarBehavior? state,
       AvatarMood? mood,
+      AvatarMotion? motion,
       Offset? lookAt,
       bool clearLookAt = false,
       bool? holdGaze,
       AvatarView? view}) {
-    final nextState = state ?? _state;
-    final nextMood = mood ?? _mood;
+    final preset = motion == null ? null : resolveAvatarLook(motion: motion);
+    final nextState = state ?? preset?.state ?? _state;
+    final nextMood = mood ?? preset?.mood ?? _mood;
     final nextLook = clearLookAt ? null : lookAt ?? _lookAt;
     final nextHold = holdGaze ?? _holdGaze;
     final nextView = view ?? _view;

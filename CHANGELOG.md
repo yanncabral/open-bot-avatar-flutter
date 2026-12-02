@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Apply legacy motion presets through controller updates with explicit state and mood overrides.
 - Expose the original default body and eye colors as Flutter constants.
 
 ## 0.6.3
