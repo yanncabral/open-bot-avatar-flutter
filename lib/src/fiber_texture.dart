@@ -1,7 +1,8 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
+
+import 'render_resources.dart';
 
 /// Packs the repeating root volume and its mip levels in an opaque texture.
 class FiberTexture {
@@ -10,9 +11,24 @@ class FiberTexture {
   static const side = 512;
   // The tile is process-wide. Keep its engine callback independent of the
   // zone of whichever widget or offscreen export requests it first.
-  static final Future<SocketFibers> socket = Zone.root.run(_buildSocketTile);
+  static Future<RenderLoadResult<SocketFibers>>? _socket;
+  static Future<RenderLoadResult<Image>>? _image;
 
-  static final Future<Image> image = Zone.root.run(_decode);
+  static Future<SocketFibers> get socket async {
+    final pending = _socket ??= loadInRenderZone(_buildSocketTile);
+    final (tile, error, stack) = await pending;
+    if (tile != null) return tile;
+    if (identical(_socket, pending)) _socket = null;
+    Error.throwWithStackTrace(error!, stack!);
+  }
+
+  static Future<Image> get image async {
+    final pending = _image ??= loadInRenderZone(_decode);
+    final (texture, error, stack) = await pending;
+    if (texture != null) return texture;
+    if (identical(_image, pending)) _image = null;
+    Error.throwWithStackTrace(error!, stack!);
+  }
 
   static Future<Image> _decode() async {
     final pixels = atlas();
@@ -22,10 +38,7 @@ class FiberTexture {
         pixels[((384 + y) * side + 384 + x) * 4 + 1] = tile[y * 128 + x];
       }
     }
-    final result = Completer<Image>();
-    decodeImageFromPixels(
-        pixels, side, side, PixelFormat.rgba8888, result.complete);
-    return result.future;
+    return decodeRenderPixels(pixels, side, side);
   }
 
   // The reference tile repeats across the seams of each planar projection.

@@ -1,35 +1,24 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show listEquals;
 
 import 'volume.dart';
+import 'render_resources.dart';
 import 'fiber_texture.dart';
 import 'dye_ramp.dart';
 
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
 typedef _SurfaceRaster = ({Image image, List<double> uniforms});
 typedef _AtlasData = ({Image image, SurfaceField field});
-typedef _LoadResult<T> = (T?, Object?, StackTrace?);
-
-// Shared engine callbacks outlive the first caller's zone. Carry failures as
-// values so callers in other error zones can still handle them.
-Future<_LoadResult<T>> _loadInRoot<T>(Future<T> Function() load) =>
-    Zone.root.run(() async {
-      try {
-        return (await load(), null, null);
-      } catch (error, stack) {
-        return (null, error, stack);
-      }
-    });
 
 class _SurfaceAtlas {
   _SurfaceAtlas(this.key);
 
   static final _live = <_AtlasKey, _SurfaceAtlas>{};
   final _AtlasKey key;
-  late final Future<_LoadResult<_AtlasData>> data = _loadInRoot(_upload);
+  late final Future<RenderLoadResult<_AtlasData>> data =
+      loadInRenderZone(_upload);
   Image? _image;
   int _users = 0;
 
@@ -44,23 +33,10 @@ class _SurfaceAtlas {
     final field = fluffy
         ? await SurfaceField.bakeFluffyOffThread(volume)
         : SurfaceField.bake(volume, highQuality: highQuality);
-    final buffer = await ImmutableBuffer.fromUint8List(field.takeBytes());
-    ImageDescriptor? descriptor;
-    Codec? codec;
-    try {
-      descriptor = ImageDescriptor.raw(buffer,
-          width: field.textureWidth,
-          height: field.textureHeight,
-          pixelFormat: PixelFormat.rgba8888);
-      codec = await descriptor.instantiateCodec();
-      final image = (await codec.getNextFrame()).image;
-      _image = image;
-      return (image: image, field: field);
-    } finally {
-      codec?.dispose();
-      descriptor?.dispose();
-      buffer.dispose();
-    }
+    final image = await decodeRenderPixels(
+        field.takeBytes(), field.textureWidth, field.textureHeight);
+    _image = image;
+    return (image: image, field: field);
   }
 
   void release() {
@@ -89,7 +65,7 @@ class SurfaceRenderer {
   DyeRamp? _dye;
   Color? _dyeColor;
 
-  static final _programs = <bool, Future<_LoadResult<FragmentProgram>>>{};
+  static final _programs = <bool, Future<RenderLoadResult<FragmentProgram>>>{};
 
   static Future<FragmentProgram> _loadProgram(bool fluffy) async {
     final asset = fluffy ? 'shaders/fluffy.frag' : 'shaders/glass.frag';
@@ -103,7 +79,7 @@ class SurfaceRenderer {
   static Future<SurfaceRenderer> load(AvatarVolume volume,
       {required bool highQuality, bool fluffy = false}) async {
     final pending = _programs.putIfAbsent(
-        fluffy, () => _loadInRoot(() => _loadProgram(fluffy)));
+        fluffy, () => loadInRenderZone(() => _loadProgram(fluffy)));
     final (program, error, stack) = await pending;
     if (program == null) {
       if (identical(_programs[fluffy], pending)) _programs.remove(fluffy);
