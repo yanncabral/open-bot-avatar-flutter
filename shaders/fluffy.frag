@@ -462,7 +462,8 @@ vec4 traceCoat(vec2 xy) {
     // A partially covered pixel still samples fibers on the actual shell.
     if (layerCoverage < 1.) fiberAltitude = min(altitude, fiberAltitude);
     vec3 fiberSample = p - n * fiberAltitude;
-    vec4 fibers = socket > .02
+    // The solid backing uses the brush texture even when fibers cover it.
+    vec4 fibers = layer > 0. && socket > .02
       ? strands(fiberSample, foot, n, lean, fiberAltitude, socket, local.xy)
       : vec4(0.);
     if (fiberOnly && alpha * (fibers.x * .72) < .001) continue;
@@ -497,7 +498,9 @@ vec4 traceCoat(vec2 xy) {
   // visible samples by ray distance before blending their coverage.
   if (needsSorting) {
     for (int i = 0; i < 5; i++) {
+      bool swapped = false;
       for (int j = 0; j < 5; j++) {
+        if (j >= 5 - i) break;
         if (depths[j] <= depths[j + 1]) continue;
         float depth = depths[j];
         vec4 sampleColor = samples[j];
@@ -505,7 +508,9 @@ vec4 traceCoat(vec2 xy) {
         samples[j] = samples[j + 1];
         depths[j + 1] = depth;
         samples[j + 1] = sampleColor;
+        swapped = true;
       }
+      if (!swapped) break;
     }
   }
   vec4 acc = vec4(0.);
