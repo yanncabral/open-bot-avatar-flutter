@@ -209,6 +209,7 @@ void main() {
             return AvatarPose(
               lift: -context.time,
               yaw: -.3 + context.time * .002,
+              gaze: Offset(context.time * .001, 0),
               blink: .9 + context.time,
               dots: (context.time * .5).clamp(0.0, .44),
             );
@@ -237,10 +238,12 @@ void main() {
       expect(coat, isNotNull);
       final lift = painter().frame.value.pose.lift;
       final blink = painter().frame.value.pose.blink;
+      final gaze = painter().frame.value.pose.gaze;
       final scale = AvatarPainter.scaleForBody(painter().frame.value.pose);
       await tester.pump(const Duration(milliseconds: 250));
       expect(painter().frame.value.pose.lift, isNot(lift));
       expect(painter().frame.value.pose.blink, isNot(blink));
+      expect(painter().frame.value.pose.gaze, isNot(gaze));
       expect(
           AvatarPainter.scaleForBody(painter().frame.value.pose), isNot(scale));
       expect(painter().liveBodyImage?.call()?.image, same(coat));

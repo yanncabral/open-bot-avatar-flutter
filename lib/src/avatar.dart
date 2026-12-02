@@ -135,6 +135,7 @@ typedef _CoatStyle = ({
   AvatarGeometry geometry,
   double depth,
   ({Offset gaze, double left, double right, double arc, double slit})? eyes,
+  bool approximateEyes,
   Color color,
   Color ink,
   double pixelsPerUnit,
@@ -153,9 +154,29 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool _coatPending = false;
   bool _coatAttempted = false;
 
+  ({Offset gaze, double left, double right, double arc, double slit})?
+      _coatEyes(AvatarPose pose, {required bool reuse}) {
+    if (widget.eyeColor.a == 0) return null;
+    final eyes = _geometry.eyeShapeInputs(pose);
+    if (!reuse) return eyes;
+    // The reference keys eye offsets and simple pill dimensions in 1/20
+    // viewBox units. Morphing outlines keep their full shape parameters.
+    double snap(double value) => (value * 20 + .5).floorToDouble() / 20;
+    final pill = eyes.arc == 0 && eyes.slit == 0;
+    return (
+      gaze: Offset(snap(eyes.gaze.dx), snap(eyes.gaze.dy)),
+      left: pill ? snap(eyes.left) : eyes.left,
+      right: pill ? snap(eyes.right) : eyes.right,
+      arc: eyes.arc,
+      slit: eyes.slit,
+    );
+  }
+
   void _prepareCoat() {
     final frame = _frame.value;
     final pose = frame.pose;
+    final reuse =
+        !_still && pose.ribbons <= .01 && frame.placedMarks?.isNotEmpty != true;
     var key = widget.material == AvatarMaterial.fluffy &&
             AvatarPainter.scaleForBody(pose) > .001 &&
             widget.depth > 0 &&
@@ -166,9 +187,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             style: (
               geometry: _geometry,
               depth: widget.depth,
-              eyes: widget.eyeColor.a == 0
-                  ? null
-                  : _geometry.eyeShapeInputs(pose),
+              eyes: _coatEyes(pose, reuse: reuse),
+              approximateEyes: reuse && widget.eyeColor.a > 0,
               color: widget.color,
               ink: widget.eyeColor,
               pixelsPerUnit: _surfacePixelsPerUnit
@@ -179,9 +199,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (key != null &&
         previous != null &&
         previous != key &&
-        !_still &&
-        pose.ribbons <= .01 &&
-        frame.placedMarks?.isNotEmpty != true &&
+        reuse &&
         previous.style == key.style &&
         _withinCoatTolerance(previous.view, key.view, key.style)) {
       key = previous;
