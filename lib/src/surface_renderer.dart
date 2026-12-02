@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import 'volume.dart';
 import 'fiber_texture.dart';
 
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
+typedef _SurfaceRaster = ({Image image, List<double> uniforms});
 typedef _AtlasData = ({Image image, SurfaceField field});
 
 class _SurfaceAtlas {
@@ -57,6 +60,7 @@ class SurfaceRenderer {
   final SurfaceField _field;
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
+  _SurfaceRaster? _bodyRaster, _capsuleRaster;
 
   static final _programs = <bool, Future<FragmentProgram>>{};
 
@@ -218,31 +222,43 @@ class SurfaceRenderer {
       ink.a,
     ];
 
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    final capsule = capsuleRadius > 0;
+    var cached = capsule ? _capsuleRaster : _bodyRaster;
+    if (cached == null || !listEquals(cached.uniforms, values)) {
+      final image = _rasterize(shader, values, bounds, pixelSize);
+      cached?.image.dispose();
+      cached = (image: image, uniforms: values);
+      if (capsule) {
+        _capsuleRaster = cached;
+      } else {
+        _bodyRaster = cached;
+      }
+    }
+    final image = cached.image;
+    final source =
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    canvas.drawImageRect(
+        image, source, bounds, Paint()..filterQuality = FilterQuality.low);
+  }
+
+  Image _rasterize(FragmentShader shader, List<double> values, Rect bounds,
+      double pixelSize) {
     for (var i = 0; i < values.length; i++) {
       shader.setFloat(i, values[i]);
     }
     shader.setImageSampler(0, _image);
     final fibers = _fibers;
     if (fibers != null) shader.setImageSampler(1, fibers);
-    final bounds = Rect.fromCircle(center: center, radius: radius);
-    final paint = Paint()..shader = shader;
-    final pixels = (2 * radius / pixelSize).ceil().clamp(32, 1024);
+    final pixels = (bounds.width / pixelSize).ceil().clamp(32, 1024);
     final recorder = PictureRecorder();
     final raster = Canvas(recorder)
       ..scale(pixels / bounds.width)
       ..translate(-bounds.left, -bounds.top);
-    raster.drawRect(bounds, paint);
+    raster.drawRect(bounds, Paint()..shader = shader);
     final picture = recorder.endRecording();
     try {
-      final image = picture.toImageSync(pixels, pixels);
-      try {
-        final source =
-            Rect.fromLTWH(0, 0, pixels.toDouble(), pixels.toDouble());
-        canvas.drawImageRect(
-            image, source, bounds, Paint()..filterQuality = FilterQuality.low);
-      } finally {
-        image.dispose();
-      }
+      return picture.toImageSync(pixels, pixels);
     } finally {
       picture.dispose();
     }
@@ -260,6 +276,8 @@ class SurfaceRenderer {
   }
 
   void dispose() {
+    _bodyRaster?.image.dispose();
+    _capsuleRaster?.image.dispose();
     _body.dispose();
     _capsule.dispose();
     _atlas.release();
