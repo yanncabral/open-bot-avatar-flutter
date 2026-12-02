@@ -325,7 +325,16 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
   float backing = diffuseLevel * fill;
   float exposure = backing * backing * (.72 + .39 * wrap) + 1.45 * fiberLight * fill;
   vec3 base = dye(exposure, diffuseLevel, fiberLight, fill);
-  if (layer <= 0. && socket < .55) {
+  if (layer <= 0. && socket < 3.6) {
+    // Project the signed-distance gradient onto one screen pixel. Near
+    // the limb, the same pixel covers more of the eye's tangent plane.
+    vec3 gradient = view * vec3(outward, 0.);
+    vec3 surfaceNormal = view * n;
+    float facing = surfaceNormal.z < 0. ? min(-.15, surfaceNormal.z) : max(.15, surfaceNormal.z);
+    vec2 screenGradient = gradient.xy - gradient.z * surfaceNormal.xy / facing;
+    float aa = clamp(.5 * pixelSize * (abs(screenGradient.x) + abs(screenGradient.y)),
+                     .075, 3.6);
+    if (socket >= aa) return base;
     vec2 curve = local.xy * .94;
     vec3 beadN = normalize(view * vec3(curve, sqrt(max(.02, 1. - dot(curve, curve)))));
     vec2 key = beadN.xy - vec2(.59, -.865);
@@ -337,13 +346,6 @@ vec3 coat(vec3 p, vec3 n, mat3 view, float layer, float height, float socket, ve
       + color * (.003 + .018 * pow(1. - clamp(beadN.z, 0., 1.), 1.6));
     bead += (mix(vec3(1.), color, .28) * .38 * exp(-dot(key,key))
       + mix(vec3(1.),color,.72) * .13 * exp(-dot(side,side))) * smoothstep(-.12,.55,-socket);
-    // Project the signed-distance gradient onto one screen pixel. Near
-    // the limb, the same pixel covers more of the eye's tangent plane.
-    vec3 gradient = view * vec3(outward, 0.);
-    vec3 surfaceNormal = view * n;
-    float facing = surfaceNormal.z < 0. ? min(-.15, surfaceNormal.z) : max(.15, surfaceNormal.z);
-    vec2 screenGradient = gradient.xy - gradient.z * surfaceNormal.xy / facing;
-    float aa = .5 * max(.15, pixelSize * (abs(screenGradient.x) + abs(screenGradient.y)));
     float beadMask = 1. - smoothstep(-aa, aa, socket);
     base = mix(base, bead, inkAlpha * beadMask);
   }
