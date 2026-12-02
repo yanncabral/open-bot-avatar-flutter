@@ -316,6 +316,32 @@ void main() {
     expect(render(0), isNot(contains(' width="0"')));
   });
 
+  test('legacy motion presets resolve independently of explicit overrides', () {
+    String render({
+      AvatarMotion? motion,
+      AvatarBehavior? state,
+      AvatarMood? mood,
+    }) =>
+        renderAvatarSvg(
+          definition: definition,
+          motion: motion,
+          state: state,
+          mood: mood,
+          reducedMotion: true,
+        );
+
+    expect(render(motion: AvatarMotion.idle), render());
+    expect(render(motion: AvatarMotion.thinking),
+        render(state: AvatarState.thinking));
+    expect(render(motion: AvatarMotion.happy), render(mood: AvatarMood.happy));
+    expect(
+        render(motion: AvatarMotion.happy, mood: AvatarMood.neutral), render());
+    expect(render(motion: AvatarMotion.thinking, state: AvatarState.working),
+        render(state: AvatarState.working));
+    expect(render(motion: AvatarMotion.happy, state: AvatarState.waiting),
+        render(state: AvatarState.waiting, mood: AvatarMood.happy));
+  });
+
   test('SVG resolves pose options like an explicit pose', () {
     const view = (yaw: .4, pitch: .25);
     final explicit = renderAvatarSvg(

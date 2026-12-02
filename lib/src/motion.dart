@@ -5,6 +5,9 @@ import 'marks.dart';
 
 enum AvatarMood { neutral, happy }
 
+/// Legacy pose presets. Use [AvatarState] and [AvatarMood] for new code.
+enum AvatarMotion { idle, thinking, happy }
+
 /// Yaw and pitch offsets in radians, applied over the animated pose.
 typedef AvatarView = ({double yaw, double pitch});
 
@@ -30,11 +33,13 @@ class AvatarMotionBlend {
 
 /// Evaluates an avatar pose at a fixed time. Time and state age are in seconds.
 /// A working pose with no explicit age uses [time]. A completed pose without
-/// an age starts after the first celebration.
+/// an age starts after the first celebration. Explicit [state] and [mood]
+/// independently take precedence over the legacy [motion] preset.
 AvatarPose computeAvatarPose({
   required String avatarId,
-  AvatarBehavior state = AvatarState.idle,
-  AvatarMood mood = AvatarMood.neutral,
+  AvatarBehavior? state,
+  AvatarMood? mood,
+  AvatarMotion? motion,
   double time = 0,
   double? stateAge,
   AvatarMotionBlend? motionBlend,
@@ -43,6 +48,9 @@ AvatarPose computeAvatarPose({
   bool reducedMotion = false,
   AvatarView? view,
 }) {
+  state ??=
+      motion == AvatarMotion.thinking ? AvatarState.thinking : AvatarState.idle;
+  mood ??= motion == AvatarMotion.happy ? AvatarMood.happy : AvatarMood.neutral;
   final clock = time.isFinite ? time : 0.0;
   final fallbackAge = state == AvatarState.working ? clock : state.startAge;
   final age = stateAge != null && stateAge.isFinite ? stateAge : fallbackAge;

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Support the legacy idle, thinking, and happy motion presets in pose and export APIs.
 - Retain more glass distance precision in the existing RGBA atlas.
 - Match the reference glass distance field’s half-precision truncation before uploading the atlas.
 - Refine the sampled eye contours in the glass shader.
