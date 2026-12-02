@@ -68,12 +68,12 @@ vec4 strandSection(vec2 xy, vec2 lean, float surface, float altitude, float flow
   float middleProgress = (sqrt(.09 + .72 * rise / 2.7) - .30) / .36;
   vec2 footprint = position - density * middleProgress * 2.7 * lean * .86;
   vec2 cell = floor(footprint);
-  vec2 adjacent = step(vec2(.5), fract(footprint)) * 2. - 1.;
   float coverage = 0.;
   vec3 samples = vec3(0.);
-  for (int i = 0; i < 4; i++) {
-    vec2 id = cell + vec2(i == 1 || i == 3 ? adjacent.x : 0.,
-                          i >= 2 ? adjacent.y : 0.);
+  // A curved strand can cross into this cell from either side of the
+  // estimated footprint, including the corners.
+  for (int i = 0; i < 9; i++) {
+    vec2 id = cell + vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.);
     float variation = hash(vec3(id, surface));
     float lengthSeed = hash(vec3(id.yx + 9.3, surface + 13.));
     float fiberLength = mix(1.6, 3.8, lengthSeed);
