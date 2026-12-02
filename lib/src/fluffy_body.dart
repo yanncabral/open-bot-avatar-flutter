@@ -17,6 +17,10 @@ import 'volume.dart';
 
 typedef FluffyBodyImage = ({Image image, Rect bounds});
 
+class _CoatCancelled implements Exception {
+  const _CoatCancelled();
+}
+
 typedef _CoatFrame = ({
   AvatarView view,
   Color color,
@@ -54,12 +58,14 @@ List<FluffySocket> _socketsFor(
 }
 
 Future<FluffyBodyImage?> renderFluffyBody(
-    AvatarGeometry geometry,
-    AvatarVolume volume,
-    AvatarPose pose,
-    Color color,
-    Color ink,
-    double pixelsPerUnit) async {
+  AvatarGeometry geometry,
+  AvatarVolume volume,
+  AvatarPose pose,
+  Color color,
+  Color ink,
+  double pixelsPerUnit, {
+  bool Function()? isObsolete,
+}) async {
   final bodyScale = AvatarPainter.scaleForBody(pose);
   if (bodyScale <= .001 || !pixelsPerUnit.isFinite || pixelsPerUnit <= 0) {
     return null;
@@ -106,7 +112,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
       density: density,
     ),
   ), Rect.fromCircle(center: volume.bounds.center, radius: radius),
-      reuseWorker: true);
+      reuseWorker: true, isObsolete: isObsolete);
 }
 
 Future<FluffyBodyImage> renderFluffyMark(
@@ -171,12 +177,13 @@ Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
     ), bounds);
 
 Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
-    {bool reuseWorker = false}) async {
+    {bool reuseWorker = false, bool Function()? isObsolete}) async {
   final pixels = job.frame.pixels;
   final Uint8List bytes;
   final mips = FiberTexture.rootMips;
   final bands = pixels < 160 ? 1 : 4;
   if (kIsWeb) {
+    if (isObsolete?.call() == true) throw const _CoatCancelled();
     // Flutter compute runs on the browser's main isolate. Yield to its event
     // loop between stages while retaining the same visibility buffers.
     final steps = _renderSteps(
@@ -187,6 +194,7 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
       if (step == null) {
         if (slice.elapsedMicroseconds >= 8000) {
           await Future<void>.delayed(Duration.zero);
+          if (isObsolete?.call() == true) throw const _CoatCancelled();
           slice.reset();
         }
       } else {

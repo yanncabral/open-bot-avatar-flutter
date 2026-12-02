@@ -306,7 +306,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 pose,
                 style.color,
                 style.ink,
-                style.pixelsPerUnit);
+                style.pixelsPerUnit,
+                isObsolete: () => !mounted || _coatKey?.style != style);
           } finally {
             if (live) _liveCoatRunning = false;
           }
