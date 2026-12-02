@@ -58,7 +58,7 @@ class FluffyFrame {
     final mesh = geometry.mesh;
     ({StrandSocket eye, double pocket, double? fibers})? sampleEye(
         int sample, double z, int a, int b, int c, double wb, double wc,
-        {required bool strand, bool relief = false, bool center = false}) {
+        {required bool strand, bool relief = false, Offset? pixelCenter}) {
       if (socket == null) return null;
       final root = a ~/ 8 * 8;
       final wa = 1 - wb - wc;
@@ -69,7 +69,7 @@ class FluffyFrame {
               wc * mesh.vertices[6 * c + k];
       final normalZ = modelAttribute(5);
       if (normalZ < .03) return null;
-      final point = raster.samplePoint(sample, center: center);
+      final point = pixelCenter ?? raster.samplePoint(sample, center: true);
       final model = geometry.center +
           Offset(cy * point.dx + sy * (sp * point.dy - cp * z),
               cp * point.dy + sp * z);
@@ -95,8 +95,8 @@ class FluffyFrame {
     CoatCoverage? keepCoat({bool strand = false}) {
       if (socket == null) return null;
       return (sample, id, depth, a, b, c, wb, wc) {
-        final section = sampleEye(sample, depth, a, b, c, wb, wc,
-            strand: strand, center: true);
+        final section =
+            sampleEye(sample, depth, a, b, c, wb, wc, strand: strand);
         final cutoff = strand ? .10 - .08 * mesh.roots[a ~/ 8 * 8 + 6] : .10;
         return section == null || section.eye.distance >= cutoff;
       };
@@ -251,7 +251,7 @@ class FluffyFrame {
                 wc,
                 strand: id >= 0,
                 relief: true,
-                center: true,
+                pixelCenter: point,
               );
         final eye = socketSample?.eye;
         final pocket = socketSample?.pocket ?? 0;
