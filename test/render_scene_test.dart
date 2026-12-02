@@ -84,6 +84,24 @@ void main() {
     expect(frame.eyes.first.transform, contains('matrix3d(1,0,0.2983,0'));
   });
 
+  test('depth normalization is shared by scene, SVG, and extent exports', () {
+    final definition = getAvatarExample('mug')!;
+    for (final (input, expected) in [
+      (-2.0, 0.0),
+      (17.0, 14.0),
+      (double.nan, avatarDefaultDepth),
+      (double.infinity, avatarDefaultDepth),
+      (double.negativeInfinity, avatarDefaultDepth),
+    ]) {
+      expect(renderAvatarScene(definition: definition, depth: input),
+          renderAvatarScene(definition: definition, depth: expected));
+      expect(renderAvatarSvg(definition: definition, depth: input),
+          renderAvatarSvg(definition: definition, depth: expected));
+      expect(avatarExtent(definition, depth: input),
+          avatarExtent(definition, depth: expected));
+    }
+  });
+
   test('a zero-depth scene keeps each authored front layer', () {
     final definition = getAvatarExample('mug')!;
     final scene = renderAvatarScene(definition: definition, depth: 0);
@@ -91,7 +109,5 @@ void main() {
     expect('translateZ(0cqw)'.allMatches(scene), hasLength(2));
     expect(scene, contains(RegExp(r'd="M68[^"]+ZM69[^"]+Z"')));
     expect(scene, contains(RegExp(r'd="M22(?:\.0)? 20(?:\.0)?L[^"]+C')));
-    expect(() => renderAvatarScene(definition: definition, depth: double.nan),
-        throwsArgumentError);
   });
 }

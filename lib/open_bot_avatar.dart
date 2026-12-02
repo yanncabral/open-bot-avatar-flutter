@@ -51,6 +51,7 @@ export 'src/painter.dart'
         AvatarSceneEye,
         AvatarSceneFrame,
         AvatarVectorFrame,
+        avatarDefaultDepth,
         avatarExtent,
         buildAvatarFrame,
         buildAvatarSceneFrame,

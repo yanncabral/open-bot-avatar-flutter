@@ -15,7 +15,7 @@ String _sceneUnit(double value) => '${_sceneRounded(value)}cqw';
 /// Depth is rounded to the nearest half unit as in the reference scene.
 String renderAvatarScene({
   required AvatarDefinition definition,
-  double depth = 6,
+  double depth = avatarDefaultDepth,
 }) {
   depth = avatarRenderDepth(depth);
   final geometry = AvatarGeometry(definition);
@@ -154,7 +154,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
   Offset? lookAt,
   double gazeWeight = 1,
   Color color = const Color(0xffff6a1a),
-  double depth = 6,
+  double depth = avatarDefaultDepth,
   double? size,
   double time = 0,
   bool reducedMotion = false,

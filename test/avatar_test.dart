@@ -25,10 +25,16 @@ void main() {
       return (paint.painter! as AvatarPainter).depth;
     }
 
-    await mount(.24);
-    expect(effectiveDepth(), 0);
-    await mount(.25);
-    expect(effectiveDepth(), .5);
+    for (final (depth, expected) in [
+      (.24, 0.0),
+      (.25, .5),
+      (-2.0, 0.0),
+      (19.0, 14.0),
+      (double.nan, avatarDefaultDepth),
+    ]) {
+      await mount(depth);
+      expect(effectiveDepth(), expected);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 

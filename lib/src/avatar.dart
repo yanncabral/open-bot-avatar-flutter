@@ -107,7 +107,7 @@ class OpenBotAvatar extends StatefulWidget {
     this.material = AvatarMaterial.flat,
     this.customMaterial,
     this.size = 100,
-    this.depth = 6,
+    this.depth = avatarDefaultDepth,
     this.followPointer = false,
     this.lookAt,
     this.holdGaze = false,
@@ -123,8 +123,7 @@ class OpenBotAvatar extends StatefulWidget {
             (motion == AvatarMotion.happy
                 ? AvatarMood.happy
                 : AvatarMood.neutral),
-        assert(size >= 0 && size < double.infinity),
-        assert(depth >= 0 && depth <= 14);
+        assert(size >= 0 && size < double.infinity);
 
   final AvatarDefinition definition;
   final AvatarController? controller;
@@ -137,7 +136,8 @@ class OpenBotAvatar extends StatefulWidget {
   final AvatarCustomMaterial? customMaterial;
   final double size;
 
-  /// Volume depth in the range 0 to 14, rendered to the nearest half unit.
+  /// Volume depth, clamped to 0–14 and rendered to the nearest half unit.
+  /// Non-finite values use the default depth.
   final double depth;
 
   /// Follows mouse or touch input in the same Flutter view in live mode.

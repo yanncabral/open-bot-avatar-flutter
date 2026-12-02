@@ -20,7 +20,7 @@ String renderAvatarSvg({
   double gazeWeight = 1,
   Color color = const Color(0xffff6a1a),
   Color eyeColor = const Color(0xff151515),
-  double depth = 6,
+  double depth = avatarDefaultDepth,
   double time = 0,
   bool reducedMotion = false,
   String? label,
@@ -67,7 +67,7 @@ AvatarVectorFrame buildAvatarFrame({
   double gazeWeight = 1,
   Color color = const Color(0xffff6a1a),
   Color eyeColor = const Color(0xff151515),
-  double depth = 6,
+  double depth = avatarDefaultDepth,
   double time = 0,
   bool reducedMotion = false,
 }) {

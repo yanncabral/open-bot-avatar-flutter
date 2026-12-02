@@ -20,20 +20,20 @@ part 'render_scene.dart';
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }
 
-/// Validates and quantizes the depth shared by widgets and exports.
-double avatarRenderDepth(double depth) {
-  if (!depth.isFinite || depth < 0 || depth > 14) {
-    throw ArgumentError.value(depth, 'depth', 'Must be between 0 and 14.');
-  }
-  return (depth * 2).round() / 2;
-}
+/// Depth that preserves the natural proportions of the inferred volume.
+const double avatarDefaultDepth = 6;
+
+/// Normalizes and quantizes the depth shared by widgets and exports.
+double avatarRenderDepth(double depth) => depth.isFinite
+    ? (depth.clamp(0.0, 14.0) * 2).round() / 2
+    : avatarDefaultDepth;
 
 /// A square in viewBox units that contains the built-in poses and ribbons
 /// across rotations. [material] includes the finish's drawing margin.
 /// Add room for custom marks drawn outside this box.
 Rect avatarExtent(
   AvatarDefinition definition, {
-  double depth = 6,
+  double depth = avatarDefaultDepth,
   AvatarMaterial material = AvatarMaterial.flat,
   AvatarCustomMaterial? customMaterial,
 }) {

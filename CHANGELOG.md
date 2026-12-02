@@ -1,3 +1,7 @@
+## Unreleased
+
+- Clamp finite depth values and use the default for non-finite values, matching the reference.
+
 ## 0.4.0
 
 - Preserve antialiased eye coverage when reshaping the distance tiles used by glass and fluffy materials.

@@ -34,7 +34,7 @@ Future<Image> renderAvatarImage({
   Color color = const Color(0xffff6a1a),
   Color eyeColor = const Color(0xff151515),
   int size = 100,
-  double depth = 6,
+  double depth = avatarDefaultDepth,
   double time = 0,
   bool reducedMotion = false,
   Rect? viewBox,
