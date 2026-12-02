@@ -144,18 +144,29 @@ class AvatarGeometry {
         gaze.dx * (gaze.dx >= 0 ? _right : _left) * 1.5 * eyeScale,
         gaze.dy * (gaze.dy >= 0 ? _down : _up) * 1.1 * eyeScale,
       );
+  ({Offset gaze, double left, double right, double arc, double slit})
+      eyeShapeInputs(AvatarPose pose) {
+    final width = 4 * eyeScale;
+    final height = 11 * eyeScale;
+    final arc = unit(pose.arc);
+    return (
+      gaze: eyeOffset(pose.gaze),
+      left: eyeOpening(width, height, pose.blink, pose.squintLeft),
+      right: eyeOpening(width, height, pose.blink, pose.squintRight),
+      arc: arc,
+      slit: unit(pose.slit).clamp(0.0, 1 - arc),
+    );
+  }
+
   Iterable<Path> eyeShapes(AvatarPose pose) sync* {
-    final scale = eyeScale;
-    final gaze = eyeOffset(pose.gaze);
+    final inputs = eyeShapeInputs(pose);
     for (final side in [-1, 1]) {
-      final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
-      final squint = side < 0 ? pose.squintLeft : pose.squintRight;
-      final width = 4 * scale;
-      final height = 11 * scale;
-      final open = eyeOpening(width, height, pose.blink, squint);
-      final arc = unit(pose.arc);
-      final slit = unit(pose.slit).clamp(0.0, 1 - arc);
-      final shape = eyeShape(width, height, open, arc, slit).shift(center);
+      final center =
+          Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + inputs.gaze;
+      final open = side < 0 ? inputs.left : inputs.right;
+      final shape =
+          eyeShape(4 * eyeScale, 11 * eyeScale, open, inputs.arc, inputs.slit)
+              .shift(center);
       yield shape;
     }
   }

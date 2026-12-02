@@ -198,13 +198,15 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('animated fluffy reuses geometry across root-only motion',
+  testWidgets('animated fluffy reuses its mesh while eye outlines stay fixed',
       (tester) async {
     final controller = AvatarController(
       state: AvatarStateDefinition(
           id: 'floating',
           builder: (context) {
-            return AvatarPose(lift: -context.time);
+            // Eye opening has reached its geometric minimum. A change in
+            // blink can still affect the pose without moving the outline.
+            return AvatarPose(lift: -context.time, blink: .9 + context.time);
           }),
     );
     await tester.runAsync(() async {
@@ -229,8 +231,10 @@ void main() {
       } while (coat == null && DateTime.now().isBefore(deadline));
       expect(coat, isNotNull);
       final lift = painter().frame.value.pose.lift;
+      final blink = painter().frame.value.pose.blink;
       await tester.pump(const Duration(milliseconds: 250));
       expect(painter().frame.value.pose.lift, isNot(lift));
+      expect(painter().frame.value.pose.blink, isNot(blink));
       expect(painter().liveBodyImage?.call()?.image, same(coat));
       await tester.pumpWidget(const SizedBox());
     });
