@@ -5,6 +5,7 @@ import 'dart:ui';
 
 import 'dye_ramp.dart';
 import 'fiber_texture.dart';
+import 'fluffy_detail.dart';
 import 'fluffy_socket.dart';
 import 'fluffy_strands.dart';
 import 'motion.dart';
@@ -283,12 +284,12 @@ class _WebCoat {
     final basis = Float32List.fromList(
         [cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp]);
     gl.uniformMatrix3fv(_location('view'), false, basis.toJS);
-    final detail = math.min(1.0, density / 2.56);
-    gl.uniform1i(_location('fewerReads'), detail <= .5 ? 1 : 0);
-    final shells = math.max(2, (5 * detail).ceil());
-    final drawn = density <= 2.56 ? shells - 1 : shells;
-    final fineSockets = detail > .75;
-    final passes = math.max(2, (8 * math.sqrt(detail)).ceil());
+    final detail = fluffyDetail(density);
+    gl.uniform1i(_location('fewerReads'), detail.fewerReads ? 1 : 0);
+    final shells = detail.shells;
+    final drawn = detail.drawnShells;
+    final fineSockets = detail.fineSockets;
+    final passes = detail.strandPasses;
     gl.viewport(0, 0, pixels, pixels);
     gl.scissor(0, 0, pixels, pixels);
     gl.clear(16384 | 256); // Color and depth buffers

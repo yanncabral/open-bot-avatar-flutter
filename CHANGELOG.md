@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Share the reference fluffy detail thresholds across native and web rendering.
 - Reduce eye socket rasterization work for animated material finishes.
 
 ## 0.6.7

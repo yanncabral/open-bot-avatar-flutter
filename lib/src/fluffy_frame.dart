@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'dye_ramp.dart';
 import 'fiber_texture.dart';
+import 'fluffy_detail.dart';
 import 'fluffy_lighting.dart';
 import 'fluffy_raster.dart';
 import 'fluffy_strands.dart';
@@ -56,9 +57,9 @@ class FluffyFrame {
     final raster =
         FluffyRaster(pixels, radius, startRow: startRow, endRow: endRow);
     final lighting = FluffyLighting(color, DyeRamp(color));
-    final detail = math.min(1.0, scale / 2.56);
-    final shells = math.max(2, (5 * detail).ceil());
-    final drawn = scale <= 2.56 ? shells - 1 : shells;
+    final detail = fluffyDetail(scale);
+    final shells = detail.shells;
+    final drawn = detail.drawnShells;
     final mip = math.log(128 * radius / (15 * pixels)) / math.ln2;
 
     CoatVertex capture(Float64List into) {
@@ -214,7 +215,7 @@ class FluffyFrame {
           surfaceLods[index] = lod;
         }
         final height = _height(
-            at(3), at(4), at(5), at(6), at(7), at(8), lod, detail <= .5);
+            at(3), at(4), at(5), at(6), at(7), at(8), lod, detail.fewerReads);
         if (height < cutoff) return false;
         final pixel = sample ~/ 4;
         shellWinner[pixel] = id;
@@ -375,7 +376,7 @@ class FluffyFrame {
         final height = shellWinner[pixel ~/ 4] == id && id < -1
             ? shellHeight[pixel ~/ 4]
             : _height(attribute(3), attribute(4), attribute(5), attribute(6),
-                attribute(7), attribute(8), lod, detail <= .5);
+                attribute(7), attribute(8), lod, detail.fewerReads);
         final fibers = socketSample?.fibers ?? height;
         final crease =
             (1 - _smooth(-.12, 1.65 + 1.30 * upper + .6 * (fibers - .5), d)) *

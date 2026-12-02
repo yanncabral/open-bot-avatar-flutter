@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'fluffy_detail.dart';
 import 'motion.dart';
 import 'volume.dart';
 
@@ -122,12 +123,9 @@ class FluffyStrands {
     return geometry;
   }
 
-  int _passes(double scale) =>
-      math.max(2, (8 * math.sqrt((scale / 2.56).clamp(0.0, 1.0))).ceil());
-
   int strandCount(double scale) {
     final total = mesh.roots.length ~/ 8;
-    final passes = _passes(scale);
+    final passes = fluffyDetail(scale).strandPasses;
     var count = 0;
     for (var pass = 0; pass < passes; pass++) {
       count += (total + 7 - pass) ~/ 8;
@@ -167,7 +165,7 @@ class FluffyStrands {
     bool Function(int root, double x, double y, double z, double reach)?
         occluded,
   }) {
-    final passes = _passes(scale);
+    final passes = fluffyDetail(scale).strandPasses;
     final basis = _ViewBasis(view);
     final geometry = _rootGeometry;
 

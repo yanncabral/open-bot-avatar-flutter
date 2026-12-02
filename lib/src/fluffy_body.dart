@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 
 import 'fiber_texture.dart';
+import 'fluffy_detail.dart';
 import 'fluffy_frame.dart';
 import 'fluffy_socket.dart';
 import 'fluffy_strands.dart';
@@ -93,7 +94,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
   final pixels = (2 * radius * density).ceil().clamp(32, 1024);
   final sockets =
       ink.a == 0 ? const <FluffySocket>[] : _socketsFor(geometry, volume, pose);
-  final cell = _cellSize(density);
+  final cell = fluffyDetail(density).cell;
   final variants = _meshes[volume] ??= {};
   // The same cell width can be drawn with either set of body triangles
   // when the widget crosses the socket detail threshold.
@@ -150,7 +151,7 @@ Future<FluffyBodyImage> renderFluffyMark(
   final radius =
       (math.sqrt(width * width + height * height + depth * depth) + 4)
           .ceilToDouble();
-  final cell = _cellSize(density);
+  final cell = fluffyDetail(density).cell;
   final mesh = FluffyStrands(volume, FluffyMesh.bake(volume, cell: cell));
   final center = placement.center +
       (volume.bounds.center - const Offset(50, 50)) / placement.scale;
@@ -171,18 +172,12 @@ Future<FluffyBodyImage> renderFluffyCapsule(
   final density = SurfaceRenderer.capsuleDensity(bounds, pixelsPerUnit);
   final extent = (math.sqrt(2 * radius * radius + halfHeight * halfHeight) + 4)
       .ceilToDouble();
-  final mesh = FluffyStrands.capsule(
-      radius, stem, FluffyMesh.capsule(radius, stem, cell: _cellSize(density)));
+  final mesh = FluffyStrands.capsule(radius, stem,
+      FluffyMesh.capsule(radius, stem, cell: fluffyDetail(density).cell));
   return _renderMark(mesh, extent, density, color,
       Rect.fromCircle(center: bounds.center, radius: extent * unit),
       isObsolete: isObsolete);
 }
-
-double _cellSize(double density) => density <= 1.2
-    ? 3.0
-    : density <= 3.4
-        ? 2.0
-        : 1.05;
 
 Future<FluffyBodyImage> _renderMark(FluffyStrands mesh, double radius,
         double density, Color color, Rect bounds,
@@ -296,7 +291,7 @@ Iterable<Uint8List?> _renderSteps(
     endRow: endRow,
     radius: frame.radius,
     scale: frame.density,
-    fineSockets: frame.density > 2.56 * .75,
+    fineSockets: fluffyDetail(frame.density).fineSockets,
     ink: frame.ink,
     socketFibers: fibers,
     socket: sockets.isEmpty

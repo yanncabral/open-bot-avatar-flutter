@@ -9,6 +9,7 @@ import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/fiber_texture.dart';
 import 'package:open_bot_avatar/src/fluffy_strands.dart';
 import 'package:open_bot_avatar/src/fluffy_body.dart';
+import 'package:open_bot_avatar/src/fluffy_detail.dart';
 import 'package:open_bot_avatar/src/fluffy_raster.dart';
 import 'package:open_bot_avatar/src/fluffy_lighting.dart';
 import 'package:open_bot_avatar/src/fluffy_frame.dart';
@@ -19,6 +20,36 @@ import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('coat detail matches the upstream on both sides of each threshold', () {
+    // fluffyDetail from upstream e10afe4. Values are model pixels per unit.
+    const cases = [
+      (1.2, 3.0, 3, 2, 6, false, true),
+      (1.200001, 2.0, 3, 2, 6, false, true),
+      (1.28, 2.0, 3, 2, 6, false, true),
+      (1.280001, 2.0, 3, 2, 6, false, false),
+      (1.92, 2.0, 4, 3, 7, false, false),
+      (1.920001, 2.0, 4, 3, 7, true, false),
+      (2.56, 2.0, 5, 4, 8, true, false),
+      (2.560001, 2.0, 5, 5, 8, true, false),
+      (3.4, 2.0, 5, 5, 8, true, false),
+      (3.400001, 1.05, 5, 5, 8, true, false),
+    ];
+    for (final (density, cell, shells, drawn, passes, fine, fewer) in cases) {
+      expect(
+        fluffyDetail(density),
+        (
+          cell: cell,
+          shells: shells,
+          drawnShells: drawn,
+          strandPasses: passes,
+          fineSockets: fine,
+          fewerReads: fewer,
+        ),
+        reason: '$density pixels per model unit',
+      );
+    }
+  });
 
   test('happy sockets use the padded quadratic hull and follow gaze', () {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
