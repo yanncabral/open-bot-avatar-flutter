@@ -338,7 +338,10 @@ void main() {
     vec3 root = foot - 1.05 * layer * lean;
     float height = brushedHeight(root, lean);
     float alpha = bodyCoverage;
-    vec4 fibers = socket > .02 ? strands(foot, n, lean, 3.05 * layer, socket, local.xy) : vec4(0.);
+    float fiberAltitude = max(0., dot(p - foot, n));
+    vec4 fibers = socket > .02
+      ? strands(foot, n, lean, fiberAltitude, socket, local.xy)
+      : vec4(0.);
     // Farther strands occupy less area than the shorter backing fibers.
     if (pass < 4) {
       float pile = fiberOnly ? 0. : smoothstep(.18 + .36 * layer, .32 + .36 * layer, height)
