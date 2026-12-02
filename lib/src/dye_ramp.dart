@@ -1,5 +1,6 @@
 // Pigment ramp adapted from Open Bot Avatar by Dominik Scholz (MIT).
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 /// The reference fluffy pigment ramp, built once per color.
@@ -42,6 +43,20 @@ class DyeRamp {
   late final List<Color> _colors;
   late final Image image = _buildImage();
   late final double yellow;
+
+  Uint8List rgbaBytes() {
+    final bytes = Uint8List(_colors.length * 4);
+    final warmth = (yellow * 255).round();
+    for (final (index, color) in _colors.indexed) {
+      final rgb = color.toARGB32();
+      final at = index * 4;
+      bytes[at] = (rgb >> 16) & 255;
+      bytes[at + 1] = (rgb >> 8) & 255;
+      bytes[at + 2] = rgb & 255;
+      bytes[at + 3] = warmth;
+    }
+    return bytes;
+  }
 
   Image _buildImage() {
     final recorder = PictureRecorder();

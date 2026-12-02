@@ -125,6 +125,16 @@ class FluffySocket {
   double openness = 0;
   Uint8List? _tile;
 
+  void copyTileTo(Uint8List atlas, int slot) {
+    final tile = _tile;
+    if (tile == null) return;
+    final stride = 2 * _side;
+    for (var row = 0; row < _side; row++) {
+      final start = row * stride + slot * _side;
+      atlas.setRange(start, start + _side, tile, row * _side);
+    }
+  }
+
   StrandSocket? sample(Offset point, double depth, double normalZ,
       {bool withGradient = true}) {
     final tile = _tile;

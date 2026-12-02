@@ -66,6 +66,7 @@ class FluffyStrands {
   final FluffyMesh mesh;
   final _Vector _pivot, _extent;
   Offset get center => Offset(_pivot.x, _pivot.y);
+  ({double x, double y, double z}) get extent => _extent;
 
   static final _sharedRootGeometry = Expando<Float64List>();
   late final Float64List _rootGeometry = _sharedRootGeometry[mesh.roots] ??=

@@ -10,6 +10,8 @@ import 'fiber_texture.dart';
 import 'fluffy_frame.dart';
 import 'fluffy_socket.dart';
 import 'fluffy_strands.dart';
+import 'fluffy_webgl_stub.dart'
+    if (dart.library.js_interop) 'fluffy_webgl.dart';
 import 'motion.dart';
 import 'painter.dart';
 import 'render_resources.dart';
@@ -183,6 +185,25 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
   final bands = pixels < 160 ? 1 : 4;
   if (kIsWeb) {
     if (isObsolete?.call() == true) throw const _CoatCancelled();
+    if (reuseWorker) {
+      final frame = job.frame;
+      final gpuPixels = renderWebFluffy(
+          job.geometry,
+          job.sockets,
+          job.fibers,
+          frame.view,
+          frame.color,
+          frame.ink,
+          pixels,
+          frame.radius,
+          frame.density);
+      if (gpuPixels != null) {
+        return (
+          image: await decodeRenderPixels(gpuPixels, pixels, pixels),
+          bounds: bounds
+        );
+      }
+    }
     // Flutter compute runs on the browser's main isolate. Yield to its event
     // loop between stages while retaining the same visibility buffers.
     final steps = _renderSteps(
