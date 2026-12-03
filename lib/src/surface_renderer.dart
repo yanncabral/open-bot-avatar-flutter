@@ -119,6 +119,7 @@ class SurfaceRenderer {
   void body(Canvas canvas,
       {required List<Path> eyes,
       List<Rect>? socketBounds,
+      Offset socketOffset = Offset.zero,
       required double eyeScale,
       required Color color,
       required Color ink,
@@ -143,6 +144,7 @@ class SurfaceRenderer {
       ink: ink,
       eyes: eyes,
       socketBounds: socketBounds,
+      socketOffset: socketOffset,
       eyeScale: eyeScale,
     );
   }
@@ -239,6 +241,7 @@ class SurfaceRenderer {
     required List<Path> eyes,
     required double eyeScale,
     List<Rect>? socketBounds,
+    Offset socketOffset = Offset.zero,
     _CapsuleKey? capsuleKey,
   }) {
     final bounds = Rect.fromCircle(center: center, radius: radius);
@@ -260,6 +263,8 @@ class SurfaceRenderer {
         _volume.socketDepth(_volume.eyePlanes[i].center, eyeScale) + .8,
     ];
     final usesGlassSockets = _fibers == null && boxes.isNotEmpty;
+    // The atlas stays in the neutral eye coordinates. The shader moves its
+    // sampling regions by the gaze offset.
     final newSockets = usesGlassSockets && _prepareGlassSockets(eyes, boxes);
     final pigment = srgbColor(color).withValues(alpha: 1);
     final eyeInk = srgbColor(ink);
@@ -305,8 +310,8 @@ class SurfaceRenderer {
       eyeInk.b,
       for (var i = 0; i < 2; i++)
         if (i < boxes.length) ...[
-          boxes[i].center.dx,
-          boxes[i].center.dy,
+          boxes[i].center.dx + socketOffset.dx,
+          boxes[i].center.dy + socketOffset.dy,
           boxes[i].longestSide + 7.6,
           socketDepths[i],
         ] else ...[

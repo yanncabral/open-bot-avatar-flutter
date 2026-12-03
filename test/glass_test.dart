@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -178,7 +179,7 @@ void main() {
     final renderer = await SurfaceRenderer.load(volume, highQuality: false);
     addTearDown(renderer.dispose);
 
-    void paintEyes(double dx, double height) {
+    Future<ByteData> paintEyes(double dx, double height) async {
       final recorder = PictureRecorder();
       renderer.body(Canvas(recorder),
           eyes: [
@@ -186,11 +187,10 @@ void main() {
               Path()
                 ..addRRect(RRect.fromRectAndRadius(
                     Rect.fromCenter(
-                        center: plane.center + Offset(dx, 0),
-                        width: 6,
-                        height: height),
+                        center: plane.center, width: 6, height: height),
                     const Radius.circular(3))),
           ],
+          socketOffset: Offset(dx, 0),
           eyeScale: 1.45,
           color: const Color(0xffff6a1a),
           ink: const Color(0xff151515),
@@ -199,7 +199,14 @@ void main() {
           sy: 0,
           cp: 1,
           sp: 0);
-      recorder.endRecording().dispose();
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        return (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
     }
 
     var atlases = 0;
@@ -209,11 +216,13 @@ void main() {
       previous?.call(image);
     };
     try {
-      paintEyes(0, 14);
+      final centered = await paintEyes(0, 14);
       expect(atlases, 1);
-      paintEyes(1, 14);
+      final moved = await paintEyes(1, 14);
       expect(atlases, 1);
-      paintEyes(1, 5);
+      expect(moved.buffer.asUint8List(),
+          isNot(orderedEquals(centered.buffer.asUint8List())));
+      await paintEyes(1, 5);
       expect(atlases, 2);
     } finally {
       Image.onCreate = previous;

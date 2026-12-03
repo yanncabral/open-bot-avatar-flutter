@@ -410,14 +410,15 @@ class AvatarPainter extends CustomPainter {
       } else if (image != null) {
         _drawMaterialImage(bodyCanvas, image, opacity: color.a);
       } else if (renderedSurface != null) {
+        final glass = material == AvatarMaterial.glass;
         renderedSurface.body(bodyCanvas,
             eyes: geometry
-                .eyeShapes(pose,
-                    materialSockets: material == AvatarMaterial.glass)
+                .eyeShapes(pose, materialSockets: glass, applyGaze: !glass)
                 .toList(),
-            socketBounds: material == AvatarMaterial.glass
-                ? geometry.happySocketBounds(pose)
+            socketBounds: glass
+                ? geometry.happySocketBounds(pose, applyGaze: false)
                 : null,
+            socketOffset: glass ? geometry.eyeOffset(pose.gaze) : Offset.zero,
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,
