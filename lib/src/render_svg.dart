@@ -505,7 +505,13 @@ class _SvgCanvas implements Canvas {
   }
 
   void drawSlicePath(Path path, Paint paint, List<List<Offset>> contours) {
-    drawPath(path, paint, pathData: () => svgSliceContours(contours));
+    if (commands != null) {
+      drawPath(path, paint);
+    } else {
+      _drawPath(path, _svgColor(paint.color), paint.color.a,
+          fillRule: PathFillType.evenOdd,
+          pathData: () => svgSliceContours(contours));
+    }
   }
 
   void _drawSolidPath(Path path, Color color,
@@ -525,9 +531,9 @@ class _SvgCanvas implements Canvas {
   }
 
   void _drawPath(Path path, String fill, double opacity,
-      {String? source, String? Function()? pathData}) {
+      {String? source, String? Function()? pathData, PathFillType? fillRule}) {
     if (opacity <= 0) return;
-    final rule = path.fillType;
+    final rule = fillRule ?? path.fillType;
     String define(String id, String data) {
       final fillRule = rule == PathFillType.evenOdd ? 'evenodd' : 'nonzero';
       _defs.write('<path id="$id" fill-rule="$fillRule" d="$data"/>');

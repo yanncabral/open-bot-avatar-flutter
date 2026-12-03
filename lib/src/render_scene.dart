@@ -110,8 +110,9 @@ String renderAvatarScene({
               'transform:translateZ(${_sceneUnit(slice.at)})'
           : 'left:${_sceneUnit(slice.at + box.left)};top:${_sceneUnit(box.top)};'
               'transform-origin:${_sceneUnit(-box.left)} 50%;transform:rotateY(90deg)';
-      final rule =
-          path.fillType == PathFillType.evenOdd ? ' fill-rule="evenodd"' : '';
+      final rule = contours != null || path.fillType == PathFillType.evenOdd
+          ? ' fill-rule="evenodd"'
+          : '';
       markup.write('<svg viewBox="$viewBox" style="position:absolute;'
           'width:${_sceneUnit(box.width)};height:${_sceneUnit(box.height)};'
           'overflow:visible;$place" aria-hidden="true">'

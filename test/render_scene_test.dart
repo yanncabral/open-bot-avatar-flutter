@@ -553,6 +553,26 @@ void main() {
     expect(markup, isNot(contains('19.996')));
   });
 
+  test('generated slice exports use the reference even-odd fill rule', () {
+    final definition = getAvatarExample('mug')!;
+    final scene = renderAvatarScene(definition: definition);
+    for (final axis in ['x', 'z']) {
+      final stack =
+          scene.split('data-stack="$axis"').last.split('</div>').first;
+      final slices = RegExp(r'<svg([^>]+)><path([^>]+)>').allMatches(stack);
+      expect(slices, isNotEmpty);
+      for (final slice in slices) {
+        final authored = axis == 'z' && slice[1]!.contains('translateZ(0cqw)');
+        const fillRule = 'fill-rule="evenodd"';
+        expect(slice[2],
+            authored ? isNot(contains(fillRule)) : contains(fillRule));
+      }
+    }
+    final svg = renderAvatarSvg(definition: definition);
+    expect(svg, contains('fill-rule="evenodd"'));
+    expect(svg, contains('fill-rule="nonzero"'));
+  });
+
   test('a zero-depth scene keeps each authored front layer', () {
     final definition = getAvatarExample('mug')!;
     final scene = renderAvatarScene(definition: definition, depth: 0);
