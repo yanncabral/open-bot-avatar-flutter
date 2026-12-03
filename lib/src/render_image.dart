@@ -17,8 +17,9 @@ import 'volume.dart';
 
 /// Rasterizes a frame using the same pose and geometry as OpenBotAvatar.
 ///
-/// On the web, opaque flat frames use Canvas2D when
-/// available for standard canvas exports with the default viewport.
+/// On the web, opaque flat exports with the default viewport use the
+/// browser renderer when available. Animated frames use Canvas2D paths.
+/// Thumbnails rasterize the standalone SVG.
 ///
 /// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
 /// animation. Without a [pose], state, mood, and view compute the frame.
@@ -186,24 +187,32 @@ Future<Image> renderAvatarImage({
       }
     }
     if (kIsWeb &&
-        !scene &&
-        !still &&
+        (!scene || still) &&
         viewBox == null &&
-        (material == AvatarMaterial.flat || (depth == 0 && marks.isEmpty)) &&
+        (material == AvatarMaterial.flat ||
+            (!still && depth == 0 && marks.isEmpty)) &&
         customMaterial == null) {
-      final flat = FlatCanvasFrame.capture(
-          AvatarPainter(
-            geometry: geometry,
-            frame: frame,
-            depth: depth,
-            material: material,
-            color: color,
-            eyeColor: eyeColor,
-          ),
-          logicalSize);
-      if (flat != null) {
-        final image = rasterizeFlatCanvas(flat, pixelSize, density);
-        if (image != null) return await image;
+      final painter = AvatarPainter(
+        geometry: geometry,
+        frame: frame,
+        depth: depth,
+        material: material,
+        color: color,
+        eyeColor: eyeColor,
+        flatThumbnail: still,
+      );
+      if (still) {
+        final thumbnail = captureFlatThumbnail(painter, density, Offset.zero);
+        if (thumbnail != null) {
+          final image = await rasterizeFlatThumbnail(thumbnail, pixelSize);
+          if (image != null) return image;
+        }
+      } else {
+        final flat = FlatCanvasFrame.capture(painter, logicalSize);
+        if (flat != null) {
+          final image = rasterizeFlatCanvas(flat, pixelSize, density);
+          if (image != null) return await image;
+        }
       }
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();

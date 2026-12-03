@@ -12,24 +12,57 @@ Future<Image>? rasterizeFlatCanvas(
     final bitmap = _paintBitmap(frame, scale, Offset.zero);
     if (bitmap == null) return null;
     final (canvas, left, top, _) = bitmap;
-    final output = _canvas(pixels).getContext('2d');
-    if (output == null) return null;
-    output.drawImage(canvas, left, top);
-    final rgba = output.getImageData(0, 0, pixels, pixels).data.toDart;
-    for (var i = 0; i < rgba.length; i += 4) {
-      final alpha = rgba[i + 3];
-      for (var channel = i; channel < i + 3; channel++) {
-        rgba[channel] = (rgba[channel] * alpha + 127) ~/ 255;
-      }
-    }
-    return decodeRenderPixels(
-        rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes),
-        pixels,
-        pixels);
+    return _exportBitmap(canvas, left, top, pixels);
   } catch (_) {
     // Older browsers can lack Path2D or roundRect.
     return null;
   }
+}
+
+Future<Image>? _exportBitmap(_Canvas canvas, int left, int top, int pixels) {
+  final output = _canvas(pixels).getContext('2d');
+  if (output == null) return null;
+  output.drawImage(canvas, left, top);
+  final rgba = output.getImageData(0, 0, pixels, pixels).data.toDart;
+  for (var i = 0; i < rgba.length; i += 4) {
+    final alpha = rgba[i + 3];
+    for (var channel = i; channel < i + 3; channel++) {
+      rgba[channel] = (rgba[channel] * alpha + 127) ~/ 255;
+    }
+  }
+  return decodeRenderPixels(
+      rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.lengthInBytes),
+      pixels,
+      pixels);
+}
+
+Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels) async {
+  try {
+    final canvas = await _paintThumbnail(frame);
+    return canvas == null
+        ? null
+        : await _exportBitmap(canvas, frame.left, frame.top, pixels);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<({Image image, Offset pixelOffset})?> textureFlatThumbnail(
+    FlatThumbnail frame, Offset phase) async {
+  final canvas = await _paintThumbnail(frame);
+  if (canvas == null) return null;
+  return _texture(canvas, frame.left, frame.top, frame.side, phase);
+}
+
+Future<_Canvas?> _paintThumbnail(FlatThumbnail frame) async {
+  final image = _HtmlImage()
+    ..src = 'data:image/svg+xml,${Uri.encodeComponent(frame.svg)}';
+  await image.decode().toDart;
+  final canvas = _canvas(frame.side);
+  final ctx = canvas.getContext('2d');
+  if (ctx == null) return null;
+  ctx.drawImage(image, 0, 0);
+  return canvas;
 }
 
 Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
@@ -37,6 +70,11 @@ Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
   final bitmap = _paintBitmap(frame, scale, phase);
   if (bitmap == null) return null;
   final (canvas, left, top, side) = bitmap;
+  return _texture(canvas, left, top, side, phase);
+}
+
+Future<({Image image, Offset pixelOffset})> _texture(
+    _Canvas canvas, int left, int top, int side, Offset phase) async {
   final image = await ui_web.createImageFromTextureSource(canvas,
       width: side, height: side, transferOwnership: true);
   return (image: image, pixelOffset: Offset(left - phase.dx, top - phase.dy));
@@ -147,7 +185,7 @@ extension type _Context(JSObject _) implements JSObject {
       double a, double b, double c, double d, double x, double y);
   external _Gradient createLinearGradient(
       double x0, double y0, double x1, double y1);
-  external void drawImage(_Canvas image, int x, int y);
+  external void drawImage(JSObject image, int x, int y);
   external _ImageData getImageData(int x, int y, int width, int height);
 }
 
@@ -157,4 +195,11 @@ extension type _Gradient(JSObject _) implements JSObject {
 
 extension type _ImageData(JSObject _) implements JSObject {
   external JSUint8ClampedArray get data;
+}
+
+@JS('Image')
+extension type _HtmlImage._(JSObject _) implements JSObject {
+  external _HtmlImage();
+  external set src(String value);
+  external JSPromise<JSAny?> decode();
 }

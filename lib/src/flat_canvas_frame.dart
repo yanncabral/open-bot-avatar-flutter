@@ -12,6 +12,34 @@ typedef FlatCanvasDraw = ({
   AvatarLinearGradient? gradient,
 });
 
+typedef FlatThumbnail = ({String svg, int side, int left, int top});
+
+/// Uses the standalone SVG commands that the original flat still embeds.
+FlatThumbnail? captureFlatThumbnail(
+    AvatarPainter painter, double scale, Offset phase) {
+  final frame = FlatCanvasFrame.capture(painter, null);
+  if (frame == null) return null;
+  final fit = frame.layout(scale, phase);
+  final sink = _SvgCanvas();
+  AvatarPainter(
+    geometry: painter.geometry,
+    frame: painter.frame,
+    depth: painter.depth,
+    material: AvatarMaterial.flat,
+    color: painter.color,
+    eyeColor: painter.eyeColor,
+    flatThumbnail: true,
+  ).paint(sink, const Size.square(100));
+  // Keep the fractional part of the fitted viewBox and its original scale.
+  final left = (fit.left - phase.dx) / scale;
+  final top = (fit.top - phase.dy) / scale;
+  final size = fit.side / scale;
+  final svg = '<svg xmlns="http://www.w3.org/2000/svg" '
+      'width="${fit.side}" height="${fit.side}" '
+      'viewBox="$left $top $size $size">${sink.finishContent()}</svg>';
+  return (svg: svg, side: fit.side, left: fit.left, top: fit.top);
+}
+
 class FlatCanvasFrame {
   FlatCanvasFrame._(this.draws, this.bounds, this.cap);
 

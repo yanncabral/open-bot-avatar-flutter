@@ -31,6 +31,9 @@ class FlatCanvasLive extends ChangeNotifier {
   bool _disposed = false;
   bool _unavailable = false;
 
+  @visibleForTesting
+  bool get hasTexture => _texture != null;
+
   bool paint(AvatarPainter painter, Canvas canvas, Size size,
       {AvatarPose? retainedView, void Function(Canvas)? applyRoot}) {
     if (_unavailable || painter.color.a < 1) return false;
@@ -54,14 +57,22 @@ class FlatCanvasLive extends ChangeNotifier {
     final inset = (Offset(size.width, size.height) - Offset(side, side)) / 2;
     final Object key = retainedView ?? painter.frame.value;
     if (!_pending && _requested != key) {
-      final capture = FlatCanvasFrame.capture(
-          painter, painter.flatThumbnail ? null : side,
-          retainedView: retainedView);
-      if (capture == null) return false;
+      final phase = Offset((inset.dx * ratio) % 1, (inset.dy * ratio) % 1);
+      final scale = side * ratio / 100;
+      final Future<_FlatTexture?> Function() upload;
+      if (painter.flatThumbnail) {
+        final thumbnail = captureFlatThumbnail(painter, scale, phase);
+        if (thumbnail == null) return false;
+        upload = () => textureFlatThumbnail(thumbnail, phase);
+      } else {
+        final capture =
+            FlatCanvasFrame.capture(painter, side, retainedView: retainedView);
+        if (capture == null) return false;
+        upload = () => textureFlatCanvas(capture, scale, phase);
+      }
       _requested = key;
       _pending = true;
-      final phase = Offset((inset.dx * ratio) % 1, (inset.dy * ratio) % 1);
-      unawaited(_upload(capture, _generation, side * ratio / 100, phase));
+      unawaited(_upload(upload, _generation));
     }
 
     final texture = _texture;
@@ -79,9 +90,8 @@ class FlatCanvasLive extends ChangeNotifier {
   }
 
   Future<void> _upload(
-      FlatCanvasFrame frame, int generation, double scale, Offset phase) async {
-    final (texture, _, _) =
-        await loadInRenderZone(() => textureFlatCanvas(frame, scale, phase));
+      Future<_FlatTexture?> Function() upload, int generation) async {
+    final (texture, _, _) = await loadInRenderZone(upload);
     _pending = false;
     if (_disposed || _generation != generation) {
       texture?.image.dispose();

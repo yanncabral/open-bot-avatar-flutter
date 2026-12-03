@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Render flat Web thumbnails from the standalone SVG used by the reference still mode.
 - Use the reference Canvas2D rasterization for zero-depth flat Web avatars and image exports.
 - Preserve full ribbon vertex precision when drawing flat frames on Canvas2D.
 - Display fitted Canvas2D textures in the live flat Web widget while keeping controller updates and Flutter compositing.

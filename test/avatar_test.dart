@@ -520,7 +520,9 @@ void main() {
           final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
           final painter = paint.painter! as AvatarPainter;
           return switch (material) {
-            AvatarMaterial.flat => painter.flatResolver != null,
+            AvatarMaterial.flat => kIsWeb
+                ? painter.flatCanvasLive?.hasTexture == true
+                : painter.flatResolver != null,
             AvatarMaterial.fluffy => painter.liveBodyImage?.call() != null,
             AvatarMaterial.glass => painter.surface != null,
           };

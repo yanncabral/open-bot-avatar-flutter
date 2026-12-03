@@ -9,3 +9,10 @@ Future<Image>? rasterizeFlatCanvas(
 Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
         FlatCanvasFrame frame, double scale, Offset phase) async =>
     null;
+
+Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels) async =>
+    null;
+
+Future<({Image image, Offset pixelOffset})?> textureFlatThumbnail(
+        FlatThumbnail frame, Offset phase) async =>
+    null;
