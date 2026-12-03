@@ -1,8 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' show ViewFocusEvent, ViewFocusState;
+import 'dart:ui' show FlutterView, ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -446,6 +447,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   })? _surfaceRequest;
   int _surfaceGeneration = 0;
   bool _surfaceRequested = false;
+  FlutterView? _view;
   double _devicePixelRatio = 1;
   final _animator = AvatarAnimator();
   bool _reduce = false;
@@ -492,6 +494,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final view = View.maybeOf(context);
+    _view = view;
     _devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ??
         view?.devicePixelRatio ??
         1;
@@ -609,8 +612,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (dt > .001 && dt < .1) _highRefresh = dt < .0095;
     final due = _due;
     if (due != null && _time + .0015 < due) return;
-    final calm = _publish();
     final render = context.findRenderObject();
+    if (render is RenderBox && render.hasSize && !_nearViewport(render)) {
+      // Keep advancing time and checking for scroll or layout changes.
+      // Controller updates can still publish an offscreen frame via _refresh.
+      _due = _time + 1 / 30;
+      return;
+    }
+    final calm = _publish();
     final size = render is RenderBox && render.hasSize
         ? render.size.shortestSide
         : widget.size;
@@ -625,6 +634,25 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         : next > _time + .0015
             ? next
             : _time + interval;
+  }
+
+  bool _nearViewport(RenderBox render) {
+    final view = _view;
+    if (view == null || !render.attached) return true;
+    const margin = 100.0;
+    final bounds = MatrixUtils.transformRect(
+        render.getTransformTo(null), render.paintBounds);
+    if (!bounds.isFinite) return true;
+    final viewBounds =
+        (Offset.zero & (view.physicalSize / view.devicePixelRatio))
+            .inflate(margin);
+    if (!viewBounds.overlaps(bounds)) return false;
+    final viewport = RenderAbstractViewport.maybeOf(render);
+    return viewport == null ||
+        MatrixUtils.transformRect(
+                viewport.getTransformTo(null), viewport.paintBounds)
+            .inflate(margin)
+            .overlaps(bounds);
   }
 
   bool _publish() {

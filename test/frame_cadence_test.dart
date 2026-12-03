@@ -76,4 +76,59 @@ void main() {
     expect(last, greaterThanOrEqualTo(before + 2));
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('offscreen avatars sample only on changes until they scroll near',
+      (tester) async {
+    var draws = 0;
+    var clock = 0.0;
+    final state = AvatarStateDefinition(
+        id: 'viewport-clock',
+        builder: (context) {
+          draws++;
+          clock = context.time;
+          return context.base;
+        });
+    final avatar = AvatarController(state: state);
+    final scroll = ScrollController();
+    addTearDown(avatar.dispose);
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 200,
+          height: 200,
+          child: SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [
+                const SizedBox(height: 360),
+                OpenBotAvatar(
+                  definition: definition,
+                  controller: avatar,
+                  size: 96,
+                ),
+                const SizedBox(height: 200),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 50));
+    final offscreen = draws;
+    await tester.pump(const Duration(seconds: 2));
+    expect(draws, offscreen);
+    avatar.mood = AvatarMood.happy;
+    expect(draws, greaterThan(offscreen));
+    final updated = draws;
+    // The top of the avatar is still 60 px beyond the scroll viewport.
+    scroll.jumpTo(100);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(draws, greaterThan(updated));
+    expect(clock, greaterThanOrEqualTo(2));
+    await tester.pumpWidget(const SizedBox());
+  });
 }
