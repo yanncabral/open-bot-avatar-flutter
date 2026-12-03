@@ -274,6 +274,37 @@ class AvatarFrame {
   final bool still;
 }
 
+// A callback owns its source image. Retain independent handles for mark
+// sprites so a callback can reuse its own resources between paints.
+class AvatarMaterialMarkCache {
+  final _images =
+      <(AvatarCustomMaterial, Object, Color, double), AvatarMaterialImage>{};
+
+  AvatarMaterialImage? render(
+    (AvatarCustomMaterial, Object, Color, double) key,
+    AvatarMaterialImage? Function() create,
+  ) {
+    final known = _images[key];
+    if (known != null) return known;
+    final source = create();
+    if (source == null) return null;
+
+    final retained = (image: source.image.clone(), bounds: source.bounds);
+    if (_images.length >= 32) {
+      _images.remove(_images.keys.first)!.image.dispose();
+    }
+    _images[key] = retained;
+    return retained;
+  }
+
+  void clear() {
+    for (final entry in _images.values) {
+      entry.image.dispose();
+    }
+    _images.clear();
+  }
+}
+
 class AvatarPainter extends CustomPainter {
   AvatarPainter(
       {required this.geometry,
@@ -283,6 +314,7 @@ class AvatarPainter extends CustomPainter {
       required this.depth,
       required this.material,
       this.customMaterial,
+      this.customMarkCache,
       this.surface,
       this.bodyImage,
       this.liveBodyImage,
@@ -297,6 +329,7 @@ class AvatarPainter extends CustomPainter {
   final double depth;
   final AvatarMaterial material;
   final AvatarCustomMaterial? customMaterial;
+  final AvatarMaterialMarkCache? customMarkCache;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
@@ -645,11 +678,17 @@ class AvatarPainter extends CustomPainter {
       final capsule = part.capsule;
       final outline = part.outline;
       final outlineKey = part.outlineKey;
-      final image = markImages[capsule ?? outlineKey];
+      final shapeKey = capsule ?? outlineKey;
+      final image = markImages[shapeKey];
       final finish = customMaterial;
-      final customImage = finish != null && canvas is! _SvgCanvas
-          ? _customMark(finish, part, pixelsPerUnit)
-          : null;
+      AvatarMaterialImage? customImage;
+      if (finish != null && shapeKey != null && canvas is! _SvgCanvas) {
+        final cache = customMarkCache;
+        customImage = cache == null
+            ? _customMark(finish, part, pixelsPerUnit)
+            : cache.render((finish, shapeKey, color, pixelsPerUnit),
+                () => _customMark(finish, part, pixelsPerUnit));
+      }
       if (customImage != null) {
         _drawMaterialImage(canvas, customImage, opacity: 1);
       } else if (image != null) {

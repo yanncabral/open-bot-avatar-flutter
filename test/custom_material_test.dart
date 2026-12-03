@@ -46,6 +46,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('custom mark sprites outlive the callback image handle',
+      (tester) async {
+    final stamp = (await tester.runAsync(_solidImage))!;
+    final controller = AvatarController(state: AvatarState.thinking);
+    addTearDown(controller.dispose);
+    var markRenders = 0;
+    final material = AvatarCustomMaterial(
+      id: 'test-sprites',
+      render: (request) {
+        if (request.shape is! AvatarMaterialCapsule) return null;
+        markRenders++;
+        return (image: stamp, bounds: request.shape.bounds);
+      },
+    );
+
+    await tester.pumpWidget(Center(
+      child: OpenBotAvatar(
+        definition: definition,
+        controller: controller,
+        customMaterial: material,
+        still: true,
+      ),
+    ));
+    expect(markRenders, 1);
+    stamp.dispose();
+
+    controller.mood = AvatarMood.happy;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(markRenders, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('high-density exports keep the logical size and scale material density',
       () async {
     final requests = <AvatarMaterialRequest>[];

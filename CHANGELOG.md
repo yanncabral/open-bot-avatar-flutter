@@ -1,5 +1,6 @@
 ## 0.6.8
 
+- Retain custom material sprites for repeated mark outlines at the same color and density.
 - Keep the valid coordinate of a custom state mark when its other coordinate is non-finite.
 - Match the upstream name trimming and unknown body field diagnostics for JSON imports.
 - Keep still widget updates independent of the live animator.

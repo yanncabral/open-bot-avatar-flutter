@@ -59,7 +59,8 @@ typedef AvatarMaterialImage = ({Image image, Rect bounds});
 /// synchronously rendered image, or null to use the flat finish for that shape.
 /// The callback may cache immutable images using the request's shape, colors,
 /// view and pixel density. An image must include the eyes and apply any tint
-/// opacity from the request.
+/// opacity from the request. The renderer retains mark images by shape, color
+/// and density so repeated parts can share them across paints.
 final class AvatarCustomMaterial {
   const AvatarCustomMaterial({
     required this.id,

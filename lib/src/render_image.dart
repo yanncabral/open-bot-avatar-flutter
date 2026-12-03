@@ -86,6 +86,8 @@ Future<Image> renderAvatarImage({
   FluffyBodyImage? bodyImage;
   final markImages = <Object, FluffyBodyImage>{};
   final markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer>{};
+  final customMarkCache =
+      customMaterial == null ? null : AvatarMaterialMarkCache();
   try {
     if (customMaterial == null &&
         material != AvatarMaterial.flat &&
@@ -190,6 +192,7 @@ Future<Image> renderAvatarImage({
           depth: depth,
           material: material,
           customMaterial: customMaterial,
+          customMarkCache: customMarkCache,
           color: color,
           eyeColor: eyeColor,
           surface: surface,
@@ -205,6 +208,7 @@ Future<Image> renderAvatarImage({
       picture.dispose();
     }
   } finally {
+    customMarkCache?.clear();
     surface?.dispose();
     bodyImage?.image.dispose();
     for (final mark in markImages.values) {

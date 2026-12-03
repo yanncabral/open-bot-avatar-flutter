@@ -192,6 +192,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late final Ticker _ticker;
   late final ValueNotifier<AvatarFrame> _frame;
   late AvatarGeometry _geometry;
+  final _customMarkCache = AvatarMaterialMarkCache();
   SurfaceRenderer? _surface;
   FluffyBodyImage? _coat;
   ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
@@ -501,6 +502,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_refresh);
       widget.controller?.addListener(_refresh);
+    }
+    if (oldWidget.customMaterial != widget.customMaterial) {
+      _customMarkCache.clear();
     }
     if (oldWidget.definition != widget.definition)
       _geometry = AvatarGeometry(widget.definition);
@@ -958,6 +962,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 depth: _depth,
                 material: widget.material,
                 customMaterial: widget.customMaterial,
+                customMarkCache: _customMarkCache,
                 surface: _surface,
                 liveBodyImage: widget.customMaterial == null &&
                         widget.material == AvatarMaterial.fluffy
@@ -992,6 +997,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _surfaceRequest = null;
     _surfaceGeneration++;
     _clearMarkSurfaces();
+    _customMarkCache.clear();
     _surface?.dispose();
     _coat?.image.dispose();
     _previousCoat?.coat.image.dispose();
