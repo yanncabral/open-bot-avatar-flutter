@@ -33,6 +33,7 @@ void main() {
 
     await mount(AvatarRenderer.scene);
     expect(painter().renderer, AvatarRenderer.scene);
+    expect(painter().sceneThumbnail, isTrue);
     expect(painter().material, AvatarMaterial.flat);
     expect(painter().flatResolver, isNull);
     expect(painter().surface, isNull);
@@ -42,6 +43,7 @@ void main() {
     expect(painter().frame.value.pose.slit, greaterThan(0));
 
     await mount(AvatarRenderer.canvas);
+    expect(painter().sceneThumbnail, isFalse);
     expect(painter().material, AvatarMaterial.glass);
     expect(painter().frame.value.pose.slit, greaterThan(0));
     await mount(AvatarRenderer.scene);

@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
 
 void main() {
   final definition = getAvatarExample('mug')!;
@@ -76,6 +77,35 @@ void main() {
     await tester.pumpWidget(widget(true));
     await tester.pump(const Duration(milliseconds: 16));
     expect(last, greaterThanOrEqualTo(before + 2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('calm scenes keep their cadence as idle eyes move',
+      (tester) async {
+    Future<int> count(AvatarRenderer renderer) async {
+      await tester.pumpWidget(Center(
+        child: OpenBotAvatar(
+          key: ValueKey(renderer),
+          definition: definition,
+          renderer: renderer,
+          size: 200,
+        ),
+      ));
+      final painter = tester
+          .widget<CustomPaint>(find.byType(CustomPaint))
+          .painter! as AvatarPainter;
+      var draws = 0;
+      painter.frame.addListener(() => draws++);
+      for (var i = 0; i < 180; i++) {
+        await tester.pump(const Duration(microseconds: 16667));
+      }
+      return draws;
+    }
+
+    final scene = await count(AvatarRenderer.scene);
+    final canvas = await count(AvatarRenderer.canvas);
+    expect(scene, inInclusiveRange(89, 92));
+    expect(canvas, greaterThan(scene));
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -12,7 +12,6 @@ import 'definition.dart';
 import 'flat_resolve.dart';
 import 'fluffy_body.dart';
 import 'follow.dart';
-import 'eyes.dart';
 import 'animator.dart';
 import 'surface_renderer.dart';
 import 'marks.dart';
@@ -458,7 +457,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   double _time = 0;
   double? _due;
   bool _highRefresh = false;
-  (int, int, int, int)? _lastEyes;
+  Object? _lastEyes;
   Duration _lastTick = Duration.zero;
   Duration? _offscreenSince;
   bool _viewportCheckPending = false;
@@ -714,28 +713,19 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         AvatarFrame(frame.pose, frame.time, frame.still, placedMarks: marks);
     _prepareCoat();
     final pose = current.pose;
-    final previousEyes = _lastEyes;
-    final gaze = _geometry.eyeOffset(pose.gaze);
-    final width = 4 * _geometry.eyeScale;
-    final height = 11 * _geometry.eyeScale;
-    int eyeKey(double value) {
-      final scaled = value * 20;
-      return scaled.isFinite ? scaled.round() : 0;
-    }
-
-    _lastEyes = (
-      eyeKey(gaze.dx),
-      eyeKey(gaze.dy),
-      eyeKey(eyeOpening(width, height, pose.blink, pose.squintLeft)),
-      eyeKey(eyeOpening(width, height, pose.blink, pose.squintRight)),
-    );
-    return !current.moving &&
+    final calm = !current.moving &&
         _targetMood == AvatarMood.neutral &&
         const [AvatarState.idle, AvatarState.waiting, AvatarState.done]
             .contains(_targetState) &&
         pose.ribbons <= .01 &&
-        marks.isEmpty &&
-        _lastEyes == previousEyes;
+        pose.marks.isEmpty;
+    if (widget.renderer == AvatarRenderer.scene) {
+      _lastEyes = null;
+      return calm;
+    }
+    final previousEyes = _lastEyes;
+    _lastEyes = _geometry.liveEyeKey(pose);
+    return calm && _lastEyes == previousEyes;
   }
 
   void _prepareMarkSurfaces(List<PlacedMarkPart> marks) {
@@ -1067,6 +1057,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 depth: _depth,
                 material: _material,
                 renderer: widget.renderer,
+                sceneThumbnail:
+                    widget.still && widget.renderer == AvatarRenderer.scene,
                 customMaterial: _customMaterial,
                 customMarkCache: _customMarkCache,
                 flatResolver: widget.renderer == AvatarRenderer.canvas

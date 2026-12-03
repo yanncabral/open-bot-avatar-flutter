@@ -201,6 +201,27 @@ class AvatarGeometry {
     );
   }
 
+  Object liveEyeKey(AvatarPose pose) {
+    final eyes = eyeShapeInputs(pose);
+    int snap(double value) => (value * 20 + .5).floor();
+    final gaze = (snap(eyes.gaze.dx), snap(eyes.gaze.dy));
+    if (eyes.arc == 1) return (gaze, 'arc');
+    if (eyes.arc == 0 && eyes.slit == 0) {
+      final width = 4 * eyeScale;
+      return (
+        gaze,
+        snap(eyes.left),
+        snap(eyes.right),
+        snap(math.min(width, eyes.left) / 2),
+        snap(math.min(width, eyes.right) / 2),
+      );
+    }
+    // These are the serialized outlines in the eye planes before gaze.
+    final data = <String>[];
+    eyeShapes(pose, svgPaths: data, applyGaze: false).toList();
+    return (gaze, data[0], data[1]);
+  }
+
   // The reference sizes a happy socket from the control hull of the
   // stroked quadratic, including a full stroke of padding on each side.
   List<Rect>? happySocketBounds(AvatarPose pose, {bool applyGaze = true}) {
@@ -321,6 +342,7 @@ class AvatarPainter extends CustomPainter {
       required this.depth,
       required this.material,
       this.renderer = AvatarRenderer.canvas,
+      this.sceneThumbnail = false,
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
@@ -341,6 +363,7 @@ class AvatarPainter extends CustomPainter {
   final double depth;
   final AvatarMaterial material;
   final AvatarRenderer renderer;
+  final bool sceneThumbnail;
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
@@ -359,27 +382,6 @@ class AvatarPainter extends CustomPainter {
     Object eyes,
     double side,
   })? _liveView;
-
-  Object _liveEyeKey(AvatarPose pose) {
-    final eyes = geometry.eyeShapeInputs(pose);
-    int snap(double value) => (value * 20 + .5).floor();
-    final gaze = (snap(eyes.gaze.dx), snap(eyes.gaze.dy));
-    if (eyes.arc == 1) return (gaze, 'arc');
-    if (eyes.arc == 0 && eyes.slit == 0) {
-      final width = 4 * geometry.eyeScale;
-      return (
-        gaze,
-        snap(eyes.left),
-        snap(eyes.right),
-        snap(math.min(width, eyes.left) / 2),
-        snap(math.min(width, eyes.right) / 2),
-      );
-    }
-    // These are the serialized outlines in the eye planes before gaze.
-    final data = <String>[];
-    geometry.eyeShapes(pose, svgPaths: data, applyGaze: false).toList();
-    return (gaze, data[0], data[1]);
-  }
 
   static double scaleForBody(AvatarPose pose) {
     final marks = pose.marks;
@@ -411,7 +413,7 @@ class AvatarPainter extends CustomPainter {
     // Keep the last sampled view for subpixel turns, while the current pose
     // still supplies lift, roll, and squash to Flutter's canvas.
     if (compositeRoot && (material != AvatarMaterial.fluffy || depth == 0)) {
-      final eyes = _liveEyeKey(pose);
+      final eyes = geometry.liveEyeKey(pose);
       final previous = _liveView;
       // Without a volume the live canvas uses its nominal 70 × 70 × 24 box.
       final motionSize = depth == 0 ? const Size.square(70) : bounds.size;
@@ -506,8 +508,16 @@ class AvatarPainter extends CustomPainter {
             cp: project.cp,
             sp: project.sp);
       } else {
-        _flatVolume(bodyCanvas, project, volume, eyePose,
-            bodyCanvas is _SvgCanvas ? bodyCanvas.sliceSize : side,
+        _flatVolume(
+            bodyCanvas,
+            project,
+            volume,
+            eyePose,
+            bodyCanvas is _SvgCanvas
+                ? bodyCanvas.sliceSize
+                : sceneThumbnail
+                    ? null
+                    : side,
             antialias: recorder == null);
       }
       bodyCanvas.restore();
@@ -1022,6 +1032,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
       oldDelegate.renderer != renderer ||
+      oldDelegate.sceneThumbnail != sceneThumbnail ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
       oldDelegate.flatBitmapCache != flatBitmapCache ||
