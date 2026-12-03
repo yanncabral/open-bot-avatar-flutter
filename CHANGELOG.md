@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match fractional-density widget captures when exporting without a custom view box.
 - Preserve glass and fluffy rendering in Flutter 3.27 Web with direct RGBA uploads.
 - Refresh retained fluffy coats and marks when the browser restores WebGL.
 - Match the reference glass texture interpolation more closely at grazing angles.

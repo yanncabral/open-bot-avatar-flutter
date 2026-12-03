@@ -18,8 +18,8 @@ import 'volume.dart';
 /// [time] is in seconds and controls the mark layout. The caller
 /// owns the resulting image and should dispose it after use. Pass a [viewBox]
 /// from [avatarExtent] to fit the full animation envelope inside the image.
-/// The view box is clipped and centered in the square output. [size] is the
-/// logical side length. [pixelRatio] scales the output pixels and material
+/// An explicit view box is clipped and centered in the square output. [size]
+/// is the logical side length. [pixelRatio] scales the output pixels and material
 /// density while preserving the logical slice selection. Fractional output
 /// dimensions round up, as in a Flutter repaint boundary capture.
 Future<Image> renderAvatarImage({
@@ -51,13 +51,12 @@ Future<Image> renderAvatarImage({
         'Must produce a finite, positive image size.');
   }
   final pixelSize = scaledSize.ceil();
-  final box = viewBox ?? const Rect.fromLTWH(0, 0, 100, 100);
-  if (box.isEmpty || !box.isFinite)
+  if (viewBox != null && (viewBox.isEmpty || !viewBox.isFinite))
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
-  final scale = size / box.longestSide;
-  final logicalSize = 100 * scale;
-  final density = scale * pixelRatio;
+  final scale = size / (viewBox?.longestSide ?? 100);
+  final logicalSize = viewBox == null ? size.toDouble() : 100 * scale;
+  final density = logicalSize * pixelRatio / 100;
   depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
@@ -164,16 +163,22 @@ Future<Image> renderAvatarImage({
       }
     }
     final recorder = PictureRecorder();
-    final outputCenter = Offset(size / 2, size / 2);
-    final canvas = Canvas(recorder)
-      ..scale(pixelRatio)
-      ..clipRect(Rect.fromCenter(
-        center: outputCenter,
-        width: box.width * scale,
-        height: box.height * scale,
-      ))
-      ..translate(
-          size / 2 - box.center.dx * scale, size / 2 - box.center.dy * scale);
+    final canvas = Canvas(recorder)..scale(pixelRatio);
+    // Let the image bounds crop the default viewport, as a repaint boundary
+    // does. An extra clip can change image filtering on fractional Web frames.
+    if (viewBox != null) {
+      final outputCenter = Offset(size / 2, size / 2);
+      canvas
+        ..clipRect(Rect.fromCenter(
+          center: outputCenter,
+          width: viewBox.width * scale,
+          height: viewBox.height * scale,
+        ))
+        ..translate(
+          outputCenter.dx - viewBox.center.dx * scale,
+          outputCenter.dy - viewBox.center.dy * scale,
+        );
+    }
     final picture = _paintFrame(
         canvas,
         recorder,
