@@ -1042,13 +1042,20 @@ class AvatarPainter extends CustomPainter {
       final dx = offset.dx.isFinite ? offset.dx * growth : 0.0;
       final dy = offset.dy.isFinite ? offset.dy * growth : 0.0;
       canvas.save();
-      if (_liveScene) {
+      if (_liveScene || canvas is _SvgCanvas && canvas._sceneOverlay) {
         final cos = math.cos(turn), sin = math.sin(turn);
         final a = _sceneRound(cos * scale, 10000);
         final b = _sceneRound(sin * scale, 10000);
         final c = _sceneRound(-sin * scale, 10000);
-        final x = eyePathCoordinate(bounds.center.dx + (cos * dx - sin * dy));
-        final y = eyePathCoordinate(bounds.center.dy + (sin * dx + cos * dy));
+        final center = bounds.center;
+        final position = center + Offset(dx, dy);
+        // Compose rotation about the body center before rounding the matrix.
+        final pivotX = center.dx + (cos * -center.dx - sin * -center.dy);
+        final pivotY = center.dy + (sin * -center.dx + cos * -center.dy);
+        final x =
+            eyePathCoordinate(cos * position.dx - sin * position.dy + pivotX);
+        final y =
+            eyePathCoordinate(sin * position.dx + cos * position.dy + pivotY);
         canvas.transform(Float64List.fromList([
           a,
           b,

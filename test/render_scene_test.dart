@@ -344,13 +344,17 @@ void main() {
         id: 'rotated-dot',
         builder: (_) => [
               AvatarMarkPart.capsule(
-                  width: 4, height: 4, scale: 1.234567, turn: .123456),
+                  width: 4,
+                  height: 4,
+                  offset: const Offset(-20.652184139576057, 0),
+                  scale: 1.234567,
+                  turn: .123456),
             ]);
     final definition = getAvatarExample('mug')!;
     final pose = AvatarPose()..showMark(mark);
     final scene = buildAvatarSceneFrame(definition: definition, pose: pose);
     expect(scene.front,
-        contains('transform="matrix(1.2252 0.152 -0.152 1.2252 50.5 53)"'));
+        contains('transform="matrix(1.2252 0.152 -0.152 1.2252 30 50.46)"'));
     final frame = ValueNotifier(AvatarFrame(pose, 0, false));
     addTearDown(frame.dispose);
     final capture = _SceneMatrixCapture();
@@ -365,7 +369,7 @@ void main() {
     ).paintVector(capture, const Size.square(100));
     final matrix = capture.matrices.single;
     expect([matrix[0], matrix[1], matrix[4], matrix[5], matrix[12], matrix[13]],
-        [1.2252, .152, -.152, 1.2252, 50.5, 53]);
+        [1.2252, .152, -.152, 1.2252, 30, 50.46]);
   });
 
   test('animated built-in marks match reference positions and scales', () {

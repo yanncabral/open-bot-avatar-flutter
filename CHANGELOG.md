@@ -2,6 +2,7 @@
 
 - Add `AvatarRenderer.scene` to the widget for layered flat rendering with the reference scene's slice spacing, eye transforms, backface visibility, and state marks.
 - Match upstream identifiers for CSS scenes and opaque SVG ribbon gradients.
+- Match upstream placement rounding for rotated state marks in Scene rendering and CSS exports.
 - Normalize authored silhouettes before measuring, rendering, and building slices.
 - Reuse silhouette measurements when computing export extents at different depths.
 - Match the reference arithmetic for lateral slice rims and padded CSS boxes.
