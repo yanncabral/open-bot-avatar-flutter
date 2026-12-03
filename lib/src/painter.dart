@@ -837,8 +837,10 @@ class AvatarPainter extends CustomPainter {
         ..strokeWidth = sceneEyes ? eyePathCoordinate(width * .6) : width * .6
         ..strokeCap = StrokeCap.round;
     }
-    // Resolve edge coverage once per run of body slices, preserving eye depth.
-    if (canvas is! _SvgCanvas &&
+    // Canvas resolves coverage once per run. In a live scene the original
+    // composites each antialiased layer separately, including overlapping edges.
+    if (!_liveScene &&
+        canvas is! _SvgCanvas &&
         objects.every((object) => object.eye || object.winding != null)) {
       final flatPaint = Paint()
         ..color = fill

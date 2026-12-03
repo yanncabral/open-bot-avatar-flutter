@@ -11,6 +11,36 @@ import 'package:open_bot_avatar/src/painter.dart'
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('live scene composites antialiased edges from overlapping slices',
+      () async {
+    final definition = getAvatarExample('mug')!;
+    final pose = computeAvatarPose(
+      avatarId: definition.id,
+      view: (yaw: .65, pitch: 0),
+      time: 1.25,
+      stateAge: 1.25,
+    );
+    final frame = ValueNotifier(AvatarFrame(pose, 1.25, false));
+    addTearDown(frame.dispose);
+    final recorder = PictureRecorder();
+    AvatarPainter(
+      geometry: AvatarGeometry(definition),
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.flat,
+      renderer: AvatarRenderer.scene,
+    ).paint(Canvas(recorder), const Size.square(96));
+    final picture = recorder.endRecording();
+    addTearDown(picture.dispose);
+    final image = await picture.toImage(96, 96);
+    addTearDown(image.dispose);
+    final data = (await image.toByteData())!;
+    // Alpha on the left rim in a capture of the upstream CSS scene.
+    expect(data.getUint8(4 * (43 * 96 + 14) + 3), closeTo(216, 45));
+  });
+
   test('Flutter scene layers use the same rounded positions as CSS', () {
     final definition = getAvatarExample('mug')!;
     final geometry = AvatarGeometry(definition);
