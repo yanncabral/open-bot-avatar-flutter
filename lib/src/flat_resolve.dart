@@ -62,8 +62,18 @@ class FlatBodyResolver {
       Offset(.375, -.125),
     ];
     final atlas = PictureRecorder();
-    final target = Canvas(atlas);
     final width = pixels.width, height = pixels.height;
+    // An odd scale preserves each sample at the center of a texel. At 3×
+    // it reduces native path rasterization error near the sample without
+    // moving it. Bound the larger intermediate texture on high-DPI canvases.
+    const precisionScale = 3;
+    const precisionAtlasLimit = 2048;
+    final scale = !kIsWeb &&
+            width * 2 * precisionScale <= precisionAtlasLimit &&
+            height * 2 * precisionScale <= precisionAtlasLimit
+        ? precisionScale
+        : 1;
+    final target = Canvas(atlas)..scale(scale.toDouble());
     for (final (index, offset) in offsets.indexed) {
       final x = (index % 2) * width;
       final y = (index ~/ 2) * height;
@@ -77,7 +87,8 @@ class FlatBodyResolver {
     }
     final tiled = atlas.endRecording();
     try {
-      return tiled.toImageSync((2 * width).toInt(), (2 * height).toInt());
+      return tiled.toImageSync(
+          (2 * width * scale).toInt(), (2 * height * scale).toInt());
     } finally {
       tiled.dispose();
     }

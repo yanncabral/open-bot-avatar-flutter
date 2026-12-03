@@ -580,8 +580,8 @@ void main() {
         pose: AvatarPose(yaw: 0, pitch: 0),
       );
       addTearDown(image.dispose);
-      expect(allocations, contains((260, 388)));
-      expect(allocations.every((size) => size.$1 <= 264 && size.$2 <= 392),
+      expect(allocations, contains((780, 1164)));
+      expect(allocations.every((size) => size.$1 <= 792 && size.$2 <= 1176),
           isTrue);
       final data = (await image.toByteData())!;
       expect(data.getUint8(4 * (96 * image.width + 96) + 3), 255);

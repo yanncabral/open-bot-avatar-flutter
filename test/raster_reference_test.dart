@@ -59,6 +59,34 @@ void main() {
       }
     }
   });
+  test('flat sample centers cover the rim and handle like the reference',
+      () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      size: 96,
+      view: (yaw: .65, pitch: 0),
+      time: 1.25,
+      stateAge: 1.25,
+    );
+    addTearDown(image.dispose);
+    final actual = (await image.toByteData())!;
+    // Alpha from upstream e10afe4, 96 px at DPR 1. The positions cover
+    // both sides of the rim as well as the inside and outside of the handle.
+    const edge = [
+      (39, 14, 0),
+      (59, 17, 191),
+      (14, 38, 64),
+      (73, 49, 0),
+      (82, 57, 64),
+      (79, 63, 255),
+    ];
+    var coverageError = 0;
+    for (final (x, y, alpha) in edge) {
+      coverageError += (actual.getUint8(4 * (y * 96 + x) + 3) - alpha).abs();
+    }
+    expect(coverageError, lessThan(128));
+  });
+
   test('glass matches the barbell refraction at a grazing ray', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('barbell')!,
