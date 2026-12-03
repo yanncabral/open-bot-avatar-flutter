@@ -1080,8 +1080,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 depth: _depth,
                 material: _material,
                 renderer: widget.renderer,
-                sceneThumbnail:
-                    widget.still && widget.renderer == AvatarRenderer.scene,
+                flatThumbnail: widget.still &&
+                    _material == AvatarMaterial.flat &&
+                    _customMaterial == null,
                 sceneLayerCache: _sceneLayerCache,
                 customMaterial: _customMaterial,
                 customMarkCache: _customMarkCache,

@@ -25,6 +25,8 @@ import 'volume.dart';
 /// density while preserving the logical slice selection. Fractional output
 /// dimensions round up, as in a Flutter repaint boundary capture.
 /// Pass [AvatarRenderer.scene] as [renderer] to capture the layered flat scene.
+/// Set [still] to match a widget thumbnail, with a static pose and full slice
+/// detail for the flat finish.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -46,6 +48,7 @@ Future<Image> renderAvatarImage({
   double depth = avatarDefaultDepth,
   double time = 0,
   bool reducedMotion = false,
+  bool still = false,
   Rect? viewBox,
 }) async {
   if (size < 1) throw ArgumentError.value(size, 'size', 'Must be positive.');
@@ -64,10 +67,11 @@ Future<Image> renderAvatarImage({
     material = AvatarMaterial.flat;
     customMaterial = null;
   }
+  if (still) reducedMotion = true;
   final logicalSize = viewBox == null ? size.toDouble() : 100 * scale;
   final density = logicalSize / 100 * pixelRatio;
   depth = avatarRenderDepth(depth);
-  final clock = time.isFinite ? time : 0.0;
+  final clock = !still && time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
   final current = AvatarFrame(
     pose ??
@@ -204,6 +208,9 @@ Future<Image> renderAvatarImage({
           depth: depth,
           material: material,
           renderer: renderer,
+          flatThumbnail: still &&
+              material == AvatarMaterial.flat &&
+              customMaterial == null,
           sceneLayerCache: sceneLayerCache,
           customMaterial: customMaterial,
           customMarkCache: customMarkCache,

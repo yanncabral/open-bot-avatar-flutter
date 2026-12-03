@@ -78,6 +78,24 @@ void main() {
     );
   });
 
+  test('a flat thumbnail keeps slice detail at a small output size', () async {
+    final definition = getAvatarExample('mug')!;
+    final pose = AvatarPose(yaw: 1.15, pitch: .3);
+    final thumbnail = await renderAvatarImage(
+        definition: definition, pose: pose, size: 48, depth: 14, still: true);
+    addTearDown(thumbnail.dispose);
+    final live = await renderAvatarImage(
+        definition: definition,
+        pose: pose,
+        size: 48,
+        depth: 14,
+        reducedMotion: true);
+    addTearDown(live.dispose);
+    final thumbBytes = (await thumbnail.toByteData())!.buffer.asUint8List();
+    final liveBytes = (await live.toByteData())!.buffer.asUint8List();
+    expect(thumbBytes, isNot(orderedEquals(liveBytes)));
+  });
+
   test('flat image export preserves through-holes and the eyes', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('mug')!,

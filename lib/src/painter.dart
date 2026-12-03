@@ -342,7 +342,7 @@ class AvatarPainter extends CustomPainter {
       required this.depth,
       required this.material,
       this.renderer = AvatarRenderer.canvas,
-      this.sceneThumbnail = false,
+      this.flatThumbnail = false,
       this.sceneLayerCache,
       this.customMaterial,
       this.customMarkCache,
@@ -364,9 +364,9 @@ class AvatarPainter extends CustomPainter {
   final double depth;
   final AvatarMaterial material;
   final AvatarRenderer renderer;
-  final bool sceneThumbnail;
+  final bool flatThumbnail;
   final AvatarSceneLayerCache? sceneLayerCache;
-  bool get _liveScene => renderer == AvatarRenderer.scene && !sceneThumbnail;
+  bool get _liveScene => renderer == AvatarRenderer.scene && !flatThumbnail;
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
@@ -524,7 +524,7 @@ class AvatarPainter extends CustomPainter {
             eyePose,
             bodyCanvas is _SvgCanvas
                 ? bodyCanvas.sliceSize
-                : sceneThumbnail
+                : flatThumbnail
                     ? null
                     : side,
             antialias: recorder == null,
@@ -1129,7 +1129,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
       oldDelegate.renderer != renderer ||
-      oldDelegate.sceneThumbnail != sceneThumbnail ||
+      oldDelegate.flatThumbnail != flatThumbnail ||
       oldDelegate.sceneLayerCache != sceneLayerCache ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
