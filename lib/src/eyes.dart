@@ -59,6 +59,24 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
 // Match the reference SVG coordinate precision and rounding.
 double eyePathCoordinate(double value) => (100 * value + .5).floor() / 100;
 
+/// The Scene pill starts as a rounded CSS box and scales with the eyelids.
+RRect sceneEyePill(
+    Offset center, double width, double height, double open, Offset gaze) {
+  final left = eyePathCoordinate(center.dx - width / 2);
+  final top = eyePathCoordinate(center.dy - height / 2);
+  final w = eyePathCoordinate(width);
+  final h = eyePathCoordinate(height);
+  final scale = (10000 * open / height + .5).floor() / 10000;
+  final shift = eyePathCoordinate((height - open) * .18);
+  final radius = math.min(w, h) / 2;
+  return RRect.fromRectAndRadius(
+      Rect.fromCenter(
+          center: Offset(left + w / 2, top + h / 2 + shift) + gaze,
+          width: w,
+          height: h * scale),
+      Radius.elliptical(radius, radius * scale));
+}
+
 /// Writes the four corner arcs using the same scaled radii as Canvas.
 String roundedRectSvgPath(RRect rect) {
   final r = rect.scaleRadii();

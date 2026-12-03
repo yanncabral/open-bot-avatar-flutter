@@ -716,24 +716,40 @@ class AvatarPainter extends CustomPainter {
         ),
     ];
     final happy = pose.arc >= 1;
+    final plain = pose.arc <= 0 && pose.slit <= 0;
+    final sceneEyes = renderer == AvatarRenderer.scene && !sceneThumbnail;
     final eyeInputs = geometry.eyeShapeInputs(pose);
+    final gaze = sceneEyes
+        ? Offset(eyePathCoordinate(eyeInputs.gaze.dx),
+            eyePathCoordinate(eyeInputs.gaze.dy))
+        : eyeInputs.gaze;
+    final width = 4 * geometry.eyeScale, height = 11 * geometry.eyeScale;
     final eyePaths =
         canvas is _SvgCanvas && canvas.commands == null ? <String>[] : null;
     // An invisible eye must not split the body into separately composited
     // runs, which would darken overlapping translucent slices.
     final shapes = eyeColor.a == 0
         ? const <Path>[]
-        : geometry.eyeShapes(pose, svgPaths: eyePaths).toList();
+        : geometry
+            .eyeShapes(pose, svgPaths: eyePaths, applyGaze: !sceneEyes)
+            .toList();
     for (var i = 0; i < shapes.length; i++) {
       final plane = volume.eyePlanes[i];
       if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
         continue;
-      final shape = shapes[i];
-      final gaze = eyeInputs.gaze;
-      final width = 4 * geometry.eyeScale, height = 11 * geometry.eyeScale;
-      final plain = pose.arc <= 0 && pose.slit <= 0;
       final halfWidth = width * (plain ? .5 : 1.02);
       final open = i == 0 ? eyeInputs.left : eyeInputs.right;
+      final Path shape;
+      if (sceneEyes && plain) {
+        shape = Path()
+          ..addRRect(sceneEyePill(plane.center, width, height, open, gaze));
+      } else if (happy) {
+        shape = sceneEyes
+            ? _happyArc(plane.center, width, height).shift(gaze)
+            : _happyArc(plane.center + gaze, width, height);
+      } else {
+        shape = sceneEyes ? shapes[i].shift(gaze) : shapes[i];
+      }
       final pill = plain && eyePaths != null
           ? Rect.fromCenter(
               center: plane.center + gaze + Offset(0, (height - open) * .18),
@@ -751,7 +767,7 @@ class AvatarPainter extends CustomPainter {
                       plane.slope.dy.abs() * height / 2);
       objects.add((
         depth: front + 1e-6,
-        path: happy ? _happyArc(plane.center + gaze, width, height) : shape,
+        path: shape,
         winding: null,
         contours: null,
         eyeSvg: eyePaths == null
@@ -776,7 +792,7 @@ class AvatarPainter extends CustomPainter {
     if (happy) {
       eyePaint
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4 * geometry.eyeScale * .6
+        ..strokeWidth = sceneEyes ? eyePathCoordinate(width * .6) : width * .6
         ..strokeCap = StrokeCap.round;
     }
     // Resolve edge coverage once per run of body slices, preserving eye depth.

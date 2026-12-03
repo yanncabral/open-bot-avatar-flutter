@@ -2,6 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/src/eyes.dart';
 
 void main() {
+  test('the scene pill scales its original corners vertically when blinking',
+      () {
+    final pill =
+        sceneEyePill(const Offset(42, 50), 4, 11, 2.2, const Offset(.31, -.14));
+    expect(pill.center.dx, closeTo(42.31, 1e-9));
+    expect(pill.center.dy, closeTo(51.44, 1e-9));
+    expect(pill.height, closeTo(2.2, 1e-9));
+    expect(pill.tlRadiusX, 2);
+    expect(pill.tlRadiusY, closeTo(.4, 1e-9));
+  });
+
   test('custom eye poses preserve signed blink and squint values', () {
     expect(eyeOpening(4, 11, -.25, 0), 13.75);
     expect(eyeOpening(4, 11, 0, -.5), closeTo(13.2, 1e-9));
