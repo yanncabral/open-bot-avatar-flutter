@@ -442,6 +442,17 @@ void main() {
     expect(sway, closeTo(.3, .001));
     await touch.cancel();
     expect(sway, 1);
+    await mouse.addPointer(location: const Offset(30, 30));
+    final otherTouch = await tester.startGesture(const Offset(40, 40));
+    await mouse.moveTo(const Offset(50, 50));
+    expect(sway, closeTo(.3, .001));
+    // A finger lifting clears the window's gaze even if a mouse event
+    // supplied the latest target.
+    await otherTouch.up();
+    expect(sway, 1);
+    await mouse.moveTo(const Offset(60, 60));
+    expect(sway, closeTo(.3, .001));
+    await mouse.removePointer();
     await tester.pumpWidget(avatar(false));
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);

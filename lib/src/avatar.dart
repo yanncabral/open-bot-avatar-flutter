@@ -1074,10 +1074,9 @@ class _AvatarPointer with WidgetsBindingObserver {
         event is PointerMoveEvent ||
         event is PointerDownEvent) {
       _update(event.position, event.device);
-    } else if (event.device == _device &&
-        (event is PointerRemovedEvent ||
-            ((event is PointerCancelEvent || event is PointerUpEvent) &&
-                event.kind != PointerDeviceKind.mouse))) {
+    } else if ((event is PointerRemovedEvent && event.device == _device) ||
+        ((event is PointerCancelEvent || event is PointerUpEvent) &&
+            event.kind != PointerDeviceKind.mouse)) {
       _update(null, null);
     }
   }
