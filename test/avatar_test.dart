@@ -5,15 +5,138 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/flat_canvas_live.dart';
 import 'package:open_bot_avatar/src/fluffy_body.dart'
     show webFluffyContextEpoch;
 import 'package:open_bot_avatar/src/painter.dart'
-    show AvatarFrame, AvatarPainter;
+    show AvatarFrame, AvatarGeometry, AvatarPainter;
 
 // Flutter widget tests use software rendering for the asynchronous coat.
 const _coatTimeout = Duration(seconds: 30);
 
 void main() {
+  testWidgets('Web canvas updates its texture when the controller turns',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final definition = getAvatarExample('mug')!;
+    final controller = AvatarController(view: (yaw: .65, pitch: 0));
+    addTearDown(controller.dispose);
+    final host = GlobalKey();
+    await tester.pumpWidget(Center(
+      child: RepaintBoundary(
+        key: host,
+        child: OpenBotAvatar(
+          definition: definition,
+          controller: controller,
+          size: 96,
+          color: avatarGalleryColors[definition.id]!,
+          reducedMotion: true,
+        ),
+      ),
+    ));
+    final boundary =
+        host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+
+    Future<List<int>> capture() async {
+      final painter = tester
+          .widget<CustomPaint>(find.byType(CustomPaint))
+          .painter! as AvatarPainter;
+      final pose = painter.frame.value.pose;
+      final reference = await renderAvatarImage(
+        definition: definition,
+        pose: pose,
+        color: painter.color,
+        size: 96,
+      );
+      try {
+        final expected = (await reference.toByteData())!.buffer.asUint8List();
+        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        var missing = 0;
+        do {
+          await tester.pump();
+          final actual = await boundary.toImage();
+          try {
+            final bytes = (await actual.toByteData())!.buffer.asUint8List();
+            missing = 0;
+            for (var i = 3; i < expected.length; i += 4) {
+              if (bytes[i] != expected[i]) missing++;
+            }
+            if (missing == 0) return bytes;
+          } finally {
+            actual.dispose();
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        } while (DateTime.now().isBefore(deadline));
+        fail('Widget has $missing pixels with unexpected coverage.');
+      } finally {
+        reference.dispose();
+      }
+    }
+
+    final front = await tester.runAsync(capture);
+    controller.view = (yaw: -1.15, pitch: .6);
+    await tester.pump();
+    final turned = await tester.runAsync(capture);
+    expect(front, isNotNull);
+    expect(turned, isNot(front));
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !kIsWeb);
+
+  test('live Web canvas reuses the texture during root motion', () async {
+    final definition = getAvatarExample('mug')!;
+    final pose = AvatarPose(yaw: .65);
+    final frame = ValueNotifier(AvatarFrame(pose, 0, false));
+    final browser = FlatCanvasLive();
+    addTearDown(frame.dispose);
+    addTearDown(browser.dispose);
+    final painter = AvatarPainter(
+      geometry: AvatarGeometry(definition),
+      frame: frame,
+      depth: 6,
+      material: AvatarMaterial.flat,
+      color: avatarGalleryColors[definition.id]!,
+      eyeColor: avatarDefaultEyeColor,
+      retainLiveView: true,
+      flatCanvasLive: browser,
+    );
+
+    Future<List<int>> capture() async {
+      final recorder = ui.PictureRecorder();
+      painter.paint(Canvas(recorder), const Size.square(100));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    var uploads = 0;
+    browser.addListener(() => uploads++);
+    final reference = await renderAvatarImage(
+        definition: definition, pose: pose, color: painter.color);
+    addTearDown(reference.dispose);
+    final expected = (await reference.toByteData())!.buffer.asUint8List();
+    await capture();
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    while (uploads == 0 && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final initial = await capture();
+    for (var i = 3; i < expected.length; i += 4) {
+      expect(initial[i], expected[i], reason: 'Alpha at pixel ${i ~/ 4}');
+    }
+    expect(uploads, 1);
+    frame.value = AvatarFrame(AvatarPose(yaw: .651, lift: 5), 1, false);
+    final moved = await capture();
+    const rowBytes = 100 * 4;
+    expect(moved.sublist(5 * rowBytes), initial.sublist(0, 95 * rowBytes));
+    expect(uploads, 1);
+  }, skip: !kIsWeb);
+
   testWidgets('the scene renderer keeps the controller and uses flat layers',
       (tester) async {
     final controller = AvatarController();

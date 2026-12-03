@@ -1,7 +1,7 @@
 ## Unreleased
 
+- Display fitted Canvas2D textures in the live flat Web widget while keeping controller updates and Flutter compositing.
 - Match the reference Canvas2D bitmap layout and path rasterization for opaque flat image exports on Flutter Web.
-
 - Add `AvatarRenderer.scene` to the widget for layered flat rendering with the reference scene's slice spacing, eye transforms, backface visibility, and state marks.
 - Match upstream identifiers for CSS scenes and opaque SVG ribbon gradients.
 - Match upstream placement rounding for rotated state marks in Scene rendering and CSS and SVG exports.

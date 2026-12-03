@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'custom_material.dart';
 import 'definition.dart';
 import 'eyes.dart';
+import 'flat_canvas_live.dart';
 import 'flat_resolve.dart';
 import 'surface_renderer.dart';
 import 'motion.dart';
@@ -366,6 +367,7 @@ class AvatarPainter extends CustomPainter {
       this.customMarkCache,
       this.flatResolver,
       this.flatBitmapCache,
+      this.flatCanvasLive,
       this.retainLiveView = false,
       this.flatPixelPhase = Offset.zero,
       this.surface,
@@ -374,7 +376,10 @@ class AvatarPainter extends CustomPainter {
       this.markSurfaces = const {},
       this.markImages = const {},
       this.devicePixelRatio = 1})
-      : super(repaint: frame);
+      : super(
+            repaint: flatCanvasLive == null
+                ? frame
+                : Listenable.merge([frame, flatCanvasLive]));
 
   final AvatarGeometry geometry;
   final ValueListenable<AvatarFrame> frame;
@@ -389,6 +394,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
   final FlatBodyBitmapCache? flatBitmapCache;
+  final FlatCanvasLive? flatCanvasLive;
   final bool retainLiveView;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
@@ -458,6 +464,18 @@ class AvatarPainter extends CustomPainter {
     } else {
       _liveView = null;
       flatBitmapCache?.clear();
+    }
+    if (flatCanvasLive case final live? when canvas is! _SvgCanvas) {
+      final retainedView = _liveView?.eyePose;
+      if (live.paint(this, canvas, size,
+          retainedView: retainedView,
+          applyRoot: retainedView == null
+              ? null
+              : (canvas) {
+                  canvas.scale(side / 100);
+                  _applyBitmapRoot(canvas, bounds, pose, side);
+                  canvas.scale(100 / side);
+                })) return;
     }
     final inset = Offset((size.width - side) / 2, (size.height - side) / 2);
     // Centering a square in a rectangular layout can shift the sample grid.
@@ -1210,6 +1228,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
       oldDelegate.flatBitmapCache != flatBitmapCache ||
+      oldDelegate.flatCanvasLive != flatCanvasLive ||
       oldDelegate.retainLiveView != retainLiveView ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||

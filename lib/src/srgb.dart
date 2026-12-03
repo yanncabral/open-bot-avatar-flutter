@@ -46,3 +46,6 @@ Color srgbColor(Color color) {
       green: color.g.clamp(0.0, 1.0),
       blue: color.b.clamp(0.0, 1.0));
 }
+
+String srgbHexByte(double channel) =>
+    (channel.clamp(0.0, 1.0) * 255).round().toRadixString(16).padLeft(2, '0');

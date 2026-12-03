@@ -1,51 +1,20 @@
 import 'dart:js_interop';
 import 'dart:ui';
+import 'dart:ui_web' as ui_web;
 
 import 'painter.dart';
 import 'render_resources.dart';
+import 'srgb.dart';
 
 Future<Image>? rasterizeFlatCanvas(
     FlatCanvasFrame frame, int pixels, double scale) {
   try {
-    final layout = frame.layout(scale, Offset.zero);
-    final canvas = _canvas(layout.side);
-    final ctx = canvas.getContext('2d');
-    if (ctx == null) return null;
-    ctx.lineCap = 'round';
-    for (final draw in frame.draws) {
-      final m = draw.transform;
-      ctx.setTransform(m.a * scale, m.b * scale, m.c * scale, m.d * scale,
-          m.x * scale - layout.left, m.y * scale - layout.top);
-      final gradient = draw.gradient;
-      final color = draw.color;
-      if (draw.strokeWidth case final width?) {
-        ctx.strokeStyle = _cssColor(color!);
-        ctx.lineWidth = width;
-        ctx.stroke(_path(draw.data!));
-      } else {
-        if (gradient != null) {
-          final from = gradient.from, to = gradient.to;
-          final fill = ctx.createLinearGradient(from.dx, from.dy, to.dx, to.dy);
-          for (var i = 0; i < gradient.colors.length; i++) {
-            fill.addColorStop(gradient.stops[i], _cssColor(gradient.colors[i]));
-          }
-          ctx.fillStyle = fill;
-        } else {
-          ctx.fillStyle = _cssColor(color!);
-        }
-        if (draw.pill case final pill?) {
-          ctx.beginPath();
-          ctx.roundRect(pill.left, pill.top, pill.width, pill.height,
-              pill.shortestSide / 2);
-          ctx.fill();
-        } else {
-          ctx.fill(_path(draw.data!), draw.evenOdd ? 'evenodd' : 'nonzero');
-        }
-      }
-    }
+    final bitmap = _paintBitmap(frame, scale, Offset.zero);
+    if (bitmap == null) return null;
+    final (canvas, left, top, _) = bitmap;
     final output = _canvas(pixels).getContext('2d');
     if (output == null) return null;
-    output.drawImage(canvas, layout.left, layout.top);
+    output.drawImage(canvas, left, top);
     final rgba = output.getImageData(0, 0, pixels, pixels).data.toDart;
     for (var i = 0; i < rgba.length; i += 4) {
       final alpha = rgba[i + 3];
@@ -63,6 +32,62 @@ Future<Image>? rasterizeFlatCanvas(
   }
 }
 
+Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
+    FlatCanvasFrame frame, double scale, Offset phase) async {
+  final bitmap = _paintBitmap(frame, scale, phase);
+  if (bitmap == null) return null;
+  final (canvas, left, top, side) = bitmap;
+  final image = await ui_web.createImageFromTextureSource(canvas,
+      width: side, height: side, transferOwnership: true);
+  return (image: image, pixelOffset: Offset(left - phase.dx, top - phase.dy));
+}
+
+(_Canvas, int, int, int)? _paintBitmap(
+    FlatCanvasFrame frame, double scale, Offset phase) {
+  final layout = frame.layout(scale, phase);
+  final canvas = _canvas(layout.side);
+  final ctx = canvas.getContext('2d');
+  if (ctx == null) return null;
+  ctx.lineCap = 'round';
+  for (final draw in frame.draws) {
+    final m = draw.transform;
+    ctx.setTransform(
+        m.a * scale,
+        m.b * scale,
+        m.c * scale,
+        m.d * scale,
+        m.x * scale + phase.dx - layout.left,
+        m.y * scale + phase.dy - layout.top);
+    final gradient = draw.gradient;
+    final color = draw.color;
+    if (draw.strokeWidth case final width?) {
+      ctx.strokeStyle = _cssColor(color!);
+      ctx.lineWidth = width;
+      ctx.stroke(_path(draw.data!));
+    } else {
+      if (gradient != null) {
+        final from = gradient.from, to = gradient.to;
+        final fill = ctx.createLinearGradient(from.dx, from.dy, to.dx, to.dy);
+        for (var i = 0; i < gradient.colors.length; i++) {
+          fill.addColorStop(gradient.stops[i], _cssColor(gradient.colors[i]));
+        }
+        ctx.fillStyle = fill;
+      } else {
+        ctx.fillStyle = _cssColor(color!);
+      }
+      if (draw.pill case final pill?) {
+        ctx.beginPath();
+        ctx.roundRect(pill.left, pill.top, pill.width, pill.height,
+            pill.shortestSide / 2);
+        ctx.fill();
+      } else {
+        ctx.fill(_path(draw.data!), draw.evenOdd ? 'evenodd' : 'nonzero');
+      }
+    }
+  }
+  return (canvas, layout.left, layout.top, layout.side);
+}
+
 final _paths = <String, _Path>{};
 
 _Path _path(String data) {
@@ -70,12 +95,10 @@ _Path _path(String data) {
   return _paths.putIfAbsent(data, () => _Path(data));
 }
 
-JSString _cssColor(Color color) {
-  final rgba = color.toARGB32();
-  final rgb = (rgba & 0xffffff).toRadixString(16).padLeft(6, '0');
-  final alpha = ((rgba >> 24) & 255).toRadixString(16).padLeft(2, '0');
-  return '#$rgb$alpha'.toJS;
-}
+JSString _cssColor(Color color) =>
+    '#${srgbHexByte(color.r)}${srgbHexByte(color.g)}'
+            '${srgbHexByte(color.b)}${srgbHexByte(color.a)}'
+        .toJS;
 
 _Canvas _canvas(int side) => _document.createElement('canvas')
   ..width = side

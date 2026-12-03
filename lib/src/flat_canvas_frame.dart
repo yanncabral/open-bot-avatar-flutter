@@ -14,10 +14,38 @@ typedef FlatCanvasDraw = ({
 class FlatCanvasFrame {
   FlatCanvasFrame._(this.draws, this.bounds, this.cap);
 
-  static FlatCanvasFrame? capture(AvatarPainter painter, double? sliceSize) {
+  static FlatCanvasFrame? capture(AvatarPainter painter, double? sliceSize,
+      {AvatarPose? retainedView}) {
     if (painter.color.a < 1) return null;
     final sink = _FlatCanvasCapture(sliceSize);
-    painter.paint(sink, const Size.square(100));
+    final viewFrame = retainedView == null
+        ? null
+        : ValueNotifier(AvatarFrame(
+            AvatarPose(
+              yaw: retainedView.yaw,
+              pitch: retainedView.pitch,
+              gaze: retainedView.gaze,
+              blink: retainedView.blink,
+              squintLeft: retainedView.squintLeft,
+              squintRight: retainedView.squintRight,
+              arc: retainedView.arc,
+              slit: retainedView.slit,
+            ),
+            0,
+            false));
+    try {
+      AvatarPainter(
+        geometry: painter.geometry,
+        frame: viewFrame ?? painter.frame,
+        depth: painter.depth,
+        material: AvatarMaterial.flat,
+        color: painter.color,
+        eyeColor: painter.eyeColor,
+        flatThumbnail: painter.flatThumbnail,
+      ).paint(sink, const Size.square(100));
+    } finally {
+      viewFrame?.dispose();
+    }
     return FlatCanvasFrame._(
         sink.draws, sink.bounds, painter.geometry.extent(painter.depth));
   }

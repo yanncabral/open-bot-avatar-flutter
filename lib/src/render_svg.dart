@@ -644,8 +644,6 @@ String _svgNumber(double value) {
 }
 
 String _svgColor(Color color) {
-  String hex(double channel) =>
-      (channel.clamp(0.0, 1.0) * 255).round().toRadixString(16).padLeft(2, '0');
   final srgb = srgbColor(color);
-  return '#${hex(srgb.r)}${hex(srgb.g)}${hex(srgb.b)}';
+  return '#${srgbHexByte(srgb.r)}${srgbHexByte(srgb.g)}${srgbHexByte(srgb.b)}';
 }

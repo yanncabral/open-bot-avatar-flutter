@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import 'custom_material.dart';
 import 'definition.dart';
+import 'flat_canvas_live.dart';
 import 'flat_resolve.dart';
 import 'fluffy_body.dart';
 import 'follow.dart';
@@ -201,6 +202,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   SurfaceRenderer? _surface;
   FlatBodyResolver? _flatResolver;
   final _flatBitmapCache = FlatBodyBitmapCache();
+  final _flatCanvasLive = kIsWeb ? FlatCanvasLive() : null;
   final _sceneLayerCache = AvatarSceneLayerCache();
   FluffyBodyImage? _coat;
   ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
@@ -1068,6 +1070,15 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         origin: Offset(origin(eyes.x), origin(eyes.y)));
   }
 
+  bool get _useBrowserCanvas =>
+      kIsWeb &&
+      widget.renderer == AvatarRenderer.canvas &&
+      !widget.still &&
+      _depth > 0 &&
+      _material == AvatarMaterial.flat &&
+      _customMaterial == null &&
+      widget.color.a >= 1;
+
   @override
   Widget build(BuildContext context) {
     final result = SizedBox.square(
@@ -1077,6 +1088,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           builder: (context, constraints) {
             _prepareSurface(constraints.biggest.shortestSide);
             _prepareCoat();
+            final browserCanvas =
+                _useBrowserCanvas && constraints.biggest.isFinite;
+            if (!browserCanvas) _flatCanvasLive?.clear();
             return CustomPaint(
               painter: AvatarPainter(
                 geometry: _geometry,
@@ -1094,6 +1108,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 customMarkCache: _customMarkCache,
                 flatResolver: _usesFlatResolver ? _flatResolver : null,
                 flatBitmapCache: _flatBitmapCache,
+                flatCanvasLive: browserCanvas ? _flatCanvasLive : null,
                 retainLiveView: widget.renderer == AvatarRenderer.canvas,
                 surface: _surface,
                 liveBodyImage: _customMaterial == null &&
@@ -1131,6 +1146,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _clearMarkSurfaces();
     _customMarkCache.clear();
     _flatBitmapCache.clear();
+    _flatCanvasLive?.dispose();
     _sceneLayerCache.clear();
     _surface?.dispose();
     _coat?.image.dispose();
