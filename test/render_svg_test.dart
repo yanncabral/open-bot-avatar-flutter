@@ -821,6 +821,28 @@ void main() {
             'transform="matrix(1.0101 -0.0039 0.004 0.9804 50.58 72.78)"'));
   });
 
+  test('SVG composes rotated marks before cancelling the body transform', () {
+    final mark = AvatarMarkDefinition(
+      id: 'rotated-dot',
+      builder: (_) => [
+        AvatarMarkPart.capsule(
+            width: 4,
+            height: 4,
+            offset: const Offset(-17.304999036036, 0),
+            turn: .123456,
+            scale: 1.234567),
+      ],
+    );
+    final svg = renderAvatarSvg(
+      definition: getAvatarExample('mug')!,
+      pose: AvatarPose(roll: 4.2, sx: .96, sy: 1.03, lift: -.34)
+        ..showMark(mark),
+    );
+    // Standalone SVG at upstream e10afe4.
+    expect(svg,
+        contains('transform="matrix(1.2844 0.0601 -0.0645 1.1971 30 53.53)"'));
+  });
+
   test('SVG matches the reference dimensions and keeps full slice detail', () {
     // Standalone renderAvatarSvg at upstream e10afe4 draws 52 body slices.
     for (final (size, dimensions) in <(double?, String?)>[
