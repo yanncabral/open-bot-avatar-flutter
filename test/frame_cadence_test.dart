@@ -206,6 +206,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('avatars share pose time but mount with independent state ages',
+      (tester) async {
+    final samples = <String, (double, double)>{};
+    Widget avatar(String id) => OpenBotAvatar(
+          key: ValueKey(id),
+          definition: definition,
+          state: AvatarStateDefinition(
+            id: id,
+            builder: (context) {
+              samples[id] = (context.time, context.stateAge);
+              return context.base;
+            },
+          ),
+        );
+    Widget group(bool second) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(children: [avatar('first'), if (second) avatar('second')]),
+        );
+    await tester.pumpWidget(group(false));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(group(true));
+    expect(samples['first']!.$1, samples['second']!.$1);
+    expect(samples['first']!.$2, closeTo(1, .001));
+    expect(samples['second']!.$2, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('offstage avatars resume when their parent paints them again',
       (tester) async {
     var draws = 0;
