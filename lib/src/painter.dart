@@ -870,7 +870,8 @@ class AvatarPainter extends CustomPainter {
       ..isAntiAlias = antialias;
     final eyePaint = Paint()
       ..color = srgbColor(eyeColor)
-      ..isAntiAlias = antialias;
+      // Preserve partial eye coverage within the native atlas samples.
+      ..isAntiAlias = antialias || !kIsWeb;
     if (happy) {
       eyePaint
         ..style = PaintingStyle.stroke

@@ -15,6 +15,7 @@
 - Pause animation and pointer tracking outside the visible area, and resume from the current pointer and animation time as the avatar returns.
 - Release pointer gaze when a device leaves the view or a touch or pen lifts, even if another device supplied the last position.
 - Reuse the flat bitmap for small live turns and root motion, and improve native edge coverage at the reference sample positions.
+- Preserve partial eye coverage when resolving native flat samples.
 - Match the glass live view cache thresholds and reuse material eye contours while gaze moves.
 - Cancel superseded material surface requests when changing finishes or depth.
 - Export glass outline marks independently of the body's glass texture.

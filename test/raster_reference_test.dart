@@ -87,6 +87,26 @@ void main() {
     expect(coverageError, lessThan(128));
   });
 
+  test('flat supersampling preserves partial coverage at an eye edge',
+      () async {
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      size: 96,
+      color: avatarGalleryColors['mug']!,
+      time: 1.25,
+      stateAge: 1.25,
+      view: (yaw: .65, pitch: 0),
+    );
+    addTearDown(image.dispose);
+    final rgba = (await image.toByteData())!;
+    const pixel = 4 * (35 * 96 + 54);
+    // Original WebGL gallery harness, using the Canvas flat renderer.
+    for (var channel = 0; channel < 3; channel++) {
+      expect(rgba.getUint8(pixel + channel), closeTo(99, 8));
+    }
+    expect(rgba.getUint8(pixel + 3), 255);
+  });
+
   test('glass matches the barbell refraction at a grazing ray', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('barbell')!,
