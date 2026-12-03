@@ -17,6 +17,18 @@ void main() {
         closeTo(-1.403 * 1.5 * .8, 1e-9));
   });
 
+  test('eye enlargement follows the reference at a touching contour', () {
+    final geometry = AvatarGeometry(const AvatarDefinition(
+      id: 'touching-arc',
+      name: 'Touching arc',
+      path: 'M12 20H66V80H12Z',
+      eyes: AvatarEyes(x: 49.084, y: 50, spacing: 16, scale: 1),
+    ));
+    expect(geometry.eyeScale, 1.38);
+    expect(geometry.eyeOffset(const Offset(1, 0)).dx,
+        closeTo(1.38 * .8 * 1.5, 1e-9));
+  });
+
   test('gaze clearance is independent on each direction and axis', () {
     final mug = getAvatarExample('mug')!;
     final geometry = AvatarGeometry(AvatarDefinition(

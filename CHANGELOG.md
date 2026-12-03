@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference silhouette winding test for eye size and gaze clearance.
 - Match the reference classification of overlapping contours as cutouts or parts.
 - Match the reference symmetry test on fractional contour edges in multipart avatars.
 - Reject exterior fluffy triangle samples before interpolating them.

@@ -170,12 +170,12 @@ class AvatarGeometry {
   }
 
   bool _fits(double scale, Offset gaze, double margin) =>
-      eyeOutlinesFit(path, eyes, scale, gaze, margin, includeArc: true);
+      eyeOutlinesFit(_polygons, eyes, scale, gaze, margin, includeArc: true);
 
   double _reach(Offset direction) {
     for (final strength in [1.0, .8, .6, .4, .2]) {
-      final offset = Offset(direction.dx * 1.5, direction.dy * 1.1) *
-          (eyeScale * strength);
+      final offset = Offset(direction.dx * strength * 1.5 * eyeScale,
+          direction.dy * strength * 1.1 * eyeScale);
       if (_fits(eyeScale, offset, 1.5)) return strength;
     }
     return 0;

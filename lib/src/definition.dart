@@ -197,27 +197,9 @@ void _validateOutline(
     errors.add('body fill area $area is too thin to carry eyes; '
         'must be at least 600 square units.');
   }
-  bool contains(Offset point) {
-    var winding = 0;
-    // The reference tests eye points against crossings strictly to their
-    // right. Filled area uses a separate scan from the left.
-    for (final polygon in polygons) {
-      var previous = polygon.last;
-      for (final next in polygon) {
-        final rises = previous.dy <= point.dy;
-        if (rises != (next.dy <= point.dy)) {
-          final cross = (next.dx - previous.dx) * (point.dy - previous.dy) -
-              (point.dx - previous.dx) * (next.dy - previous.dy);
-          if (rises ? cross > 0 : cross < 0) winding += rises ? 1 : -1;
-        }
-        previous = next;
-      }
-    }
-    return winding != 0;
-  }
 
   if (eyes != null) {
-    final miss = _firstEyeOutside(contains, eyes, eyes.scale, Offset.zero, 1.2);
+    final miss = _firstEyeOutside(polygons, eyes, eyes.scale, Offset.zero, 1.2);
     if (miss != null) {
       errors.add('eyes must sit inside the body with 1.2 units margin. '
           'Point (${_validationCoordinate(miss.dx)}, ${_validationCoordinate(miss.dy)}) '
@@ -272,21 +254,41 @@ Iterable<({double x, int direction})> _crossingsAt(
   }
 }
 
+bool _containsEyePoint(List<List<Offset>> polygons, Offset point) {
+  var winding = 0;
+  // The reference tests eye points against crossings strictly to their
+  // right. Filled area uses a separate scan from the left.
+  for (final polygon in polygons) {
+    if (polygon.length < 3) continue;
+    var previous = polygon.last;
+    for (final next in polygon) {
+      final rises = previous.dy <= point.dy;
+      if (rises != (next.dy <= point.dy)) {
+        final cross = (next.dx - previous.dx) * (point.dy - previous.dy) -
+            (point.dx - previous.dx) * (next.dy - previous.dy);
+        if (rises ? cross > 0 : cross < 0) winding += rises ? 1 : -1;
+      }
+      previous = next;
+    }
+  }
+  return winding != 0;
+}
+
 /// Test the stadium perimeter including its straight sides, and optionally
 /// the wider happy arc that can be displayed at the same eye settings.
-bool eyeOutlinesFit(
-        Path path, AvatarEyes eyes, double scale, Offset gaze, double margin,
-        {bool includeArc = false}) =>
-    _firstEyeOutside(path.contains, eyes, scale, gaze, margin,
+bool eyeOutlinesFit(List<List<Offset>> polygons, AvatarEyes eyes, double scale,
+        Offset gaze, double margin, {bool includeArc = false}) =>
+    _firstEyeOutside(polygons, eyes, scale, gaze, margin,
         includeArc: includeArc) ==
     null;
 
-Offset? _firstEyeOutside(bool Function(Offset) contains, AvatarEyes eyes,
+Offset? _firstEyeOutside(List<List<Offset>> polygons, AvatarEyes eyes,
     double scale, Offset gaze, double margin,
     {bool includeArc = false}) {
   final radius = 2 * scale + margin;
-  final flank = 3.5 * scale;
-  final arcRadius = 1.2 * scale + margin;
+  final flank = (11 * scale / 2 + margin) - radius;
+  final arcWidth = .72 * (4 * scale);
+  final arcRadius = .6 * (4 * scale) / 2 + margin;
   for (final side in [-1, 1]) {
     final center = Offset(eyes.x + side * eyes.spacing / 2, eyes.y) + gaze;
     for (var i = 0; i < 16; i++) {
@@ -295,24 +297,28 @@ Offset? _firstEyeOutside(bool Function(Offset) contains, AvatarEyes eyes,
       final point = center +
           Offset(math.cos(angle) * radius,
               sine * radius + sine.sign * math.max(0, flank));
-      if (!contains(point)) return point;
+      if (!_containsEyePoint(polygons, point)) return point;
     }
     for (final y in [-flank / 2, 0.0, flank / 2]) {
       final left = center + Offset(-radius, y);
       final right = center + Offset(radius, y);
-      if (!contains(left)) return left;
-      if (!contains(right)) return right;
+      if (!_containsEyePoint(polygons, left)) return left;
+      if (!_containsEyePoint(polygons, right)) return right;
     }
-    if (!contains(center)) return center;
+    if (!_containsEyePoint(polygons, center)) return center;
     if (includeArc) {
+      final left = center.dx - arcWidth;
+      final right = center.dx + arcWidth;
+      final base = center.dy + .1 * (11 * scale);
+      final peak = center.dy - .42 * (11 * scale);
       for (var i = 0; i <= 8; i++) {
         final t = i / 8, m = 1 - t;
-        final point = Offset(2.88 * scale * (2 * t - 1),
-            11 * scale * (.1 * (m * m + t * t) - .84 * m * t));
+        final x = m * m * left + 2 * m * t * center.dx + t * t * right;
+        final y = (m * m + t * t) * base + 2 * m * t * peak;
         for (var k = 0; k < 8; k++) {
           final sample =
-              center + point + Offset.fromDirection(k * math.pi / 4, arcRadius);
-          if (!contains(sample)) return sample;
+              Offset(x, y) + Offset.fromDirection(k * math.pi / 4, arcRadius);
+          if (!_containsEyePoint(polygons, sample)) return sample;
         }
       }
     }
