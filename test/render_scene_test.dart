@@ -10,6 +10,42 @@ import 'package:open_bot_avatar/src/painter.dart'
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('live scene keeps sub-precision transforms in the same frame', () async {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+    addTearDown(frame.dispose);
+    final painter = AvatarPainter(
+      geometry: geometry,
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.flat,
+      renderer: AvatarRenderer.scene,
+    );
+
+    Future<List<int>> pixels(AvatarPose pose) async {
+      frame.value = AvatarFrame(pose, 0, false);
+      final recorder = PictureRecorder();
+      painter.paint(Canvas(recorder), const Size.square(320));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(320, 320);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    final baseline = await pixels(AvatarPose(yaw: .3, pitch: .1));
+    final rounded = await pixels(AvatarPose(
+        yaw: .30004, pitch: .10004, lift: .004, roll: .004, sx: 1.00004));
+    expect(rounded, orderedEquals(baseline));
+    expect(await pixels(AvatarPose(yaw: .3, pitch: .1, lift: 1)),
+        isNot(orderedEquals(baseline)));
+  });
+
   test('live scene raises eyes above their canvas surface before a turn',
       () async {
     const size = 800;

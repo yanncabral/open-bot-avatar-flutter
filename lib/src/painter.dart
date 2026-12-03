@@ -364,6 +364,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarMaterial material;
   final AvatarRenderer renderer;
   final bool sceneThumbnail;
+  bool get _liveScene => renderer == AvatarRenderer.scene && !sceneThumbnail;
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
@@ -401,7 +402,9 @@ class AvatarPainter extends CustomPainter {
     final volume = geometry.volume(depth);
     final density = side / 100 * devicePixelRatio;
     final bounds = volume.bounds;
-    var project = _Projection(pose, bounds.center);
+    final visibility = _Projection(pose, bounds.center);
+    var project =
+        _liveScene ? _Projection.scene(pose, bounds.center) : visibility;
     var eyePose = pose;
     final bodyScale = scaleForBody(pose);
     final compositeRoot = retainLiveView &&
@@ -476,13 +479,16 @@ class AvatarPainter extends CustomPainter {
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
-      if (compositeRoot && (renderedSurface != null || image != null)) {
+      if (_liveScene) {
+        _applySceneRoot(bodyCanvas, bounds, pose);
+      } else if (compositeRoot && (renderedSurface != null || image != null)) {
         _applyBitmapRoot(bodyCanvas, bounds, pose, side);
       } else {
         _applyRoot(bodyCanvas, bounds, pose);
       }
       bodyCanvas.save();
-      _about(bodyCanvas, bounds.center, () => bodyCanvas.scale(bodyScale));
+      final scale = _liveScene ? _sceneRound(bodyScale, 10000) : bodyScale;
+      _about(bodyCanvas, project.center, () => bodyCanvas.scale(scale));
       if (customImage != null) {
         _drawMaterialImage(bodyCanvas, customImage, opacity: 1);
       } else if (image != null) {
@@ -518,7 +524,8 @@ class AvatarPainter extends CustomPainter {
                 : sceneThumbnail
                     ? null
                     : side,
-            antialias: recorder == null);
+            antialias: recorder == null,
+            visibility: _liveScene ? visibility : null);
       }
       bodyCanvas.restore();
       bodyCanvas.restore();
@@ -542,6 +549,16 @@ class AvatarPainter extends CustomPainter {
     _about(canvas, Offset(bounds.center.dx, bounds.bottom), () {
       canvas.rotate(pose.roll * math.pi / 180);
       canvas.scale(pose.sx, pose.sy);
+    });
+  }
+
+  static void _applySceneRoot(Canvas canvas, Rect bounds, AvatarPose pose) {
+    canvas.translate(0, eyePathCoordinate(pose.lift));
+    final pivot = Offset(
+        eyePathCoordinate(bounds.center.dx), eyePathCoordinate(bounds.bottom));
+    _about(canvas, pivot, () {
+      canvas.rotate(eyePathCoordinate(pose.roll) * math.pi / 180);
+      canvas.scale(_sceneRound(pose.sx, 10000), _sceneRound(pose.sy, 10000));
     });
   }
 
@@ -682,12 +699,13 @@ class AvatarPainter extends CustomPainter {
 
   void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
       AvatarPose pose, double? logicalSize,
-      {bool antialias = true}) {
-    final side = project.cy.abs() < project.sy.abs();
+      {bool antialias = true, _Projection? visibility}) {
+    final view = visibility ?? project;
+    final side = view.cy.abs() < view.sy.abs();
     final slices = volume.projectedSlices(
       axis: side ? VolumeAxis.horizontal : VolumeAxis.depth,
-      sweep: Offset(project.sy, project.cy * project.sp).distance,
-      insetScale: math.min(project.cy.abs(), project.cp.abs()),
+      sweep: Offset(view.sy, view.cy * view.sp).distance,
+      insetScale: math.min(view.cy.abs(), view.cp.abs()),
       logicalSize: logicalSize,
       screenSpacing: renderer == AvatarRenderer.canvas,
     );
@@ -717,7 +735,7 @@ class AvatarPainter extends CustomPainter {
     ];
     final happy = pose.arc >= 1;
     final plain = pose.arc <= 0 && pose.slit <= 0;
-    final sceneEyes = renderer == AvatarRenderer.scene && !sceneThumbnail;
+    final sceneEyes = _liveScene;
     final eyeInputs = geometry.eyeShapeInputs(pose);
     final gaze = sceneEyes
         ? Offset(eyePathCoordinate(eyeInputs.gaze.dx),
@@ -735,8 +753,7 @@ class AvatarPainter extends CustomPainter {
             .toList();
     for (var i = 0; i < shapes.length; i++) {
       final plane = volume.eyePlanes[i];
-      if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
-        continue;
+      if (view.cy * view.cp - view.normalDepth(plane.slope) <= 1e-6) continue;
       // The CSS eye layer sits above the body and pivots on its rounded box.
       final paintedPlane = sceneEyes
           ? (
@@ -1096,11 +1113,20 @@ void _about(Canvas canvas, Offset center, void Function() transform) {
 }
 
 class _Projection {
-  _Projection(AvatarPose pose, this.center)
-      : cy = math.cos(pose.yaw),
-        sy = math.sin(pose.yaw),
-        cp = math.cos(pose.pitch),
-        sp = math.sin(pose.pitch);
+  _Projection(AvatarPose pose, Offset center)
+      : this._angles(pose.yaw, pose.pitch, center);
+
+  _Projection.scene(AvatarPose pose, Offset center)
+      : this._angles(
+            _sceneRound(pose.yaw, 10000),
+            _sceneRound(pose.pitch, 10000),
+            Offset(eyePathCoordinate(center.dx), eyePathCoordinate(center.dy)));
+
+  _Projection._angles(double yaw, double pitch, this.center)
+      : cy = math.cos(yaw),
+        sy = math.sin(yaw),
+        cp = math.cos(pitch),
+        sp = math.sin(pitch);
   final Offset center;
   final double cy, sy, cp, sp;
 
