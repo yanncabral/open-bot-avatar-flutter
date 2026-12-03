@@ -162,12 +162,18 @@ class FluffyRaster {
         final row = (y - startRow) * size;
         for (var x = left; x <= right; x++) {
           final px = x + sx - ax;
-          final wb = (px * acy - bTerm) / det;
-          final wc = (cTerm - aby * px) / det;
+          // Reject exterior samples before dividing for barycentric weights.
+          final bNumerator = px * acy - bTerm;
+          final cNumerator = cTerm - aby * px;
+          if (winding > 0
+              ? bNumerator < 0 || cNumerator < 0
+              : bNumerator > 0 || cNumerator > 0) {
+            continue;
+          }
+          final wb = bNumerator / det;
+          final wc = cNumerator / det;
           final wa = 1 - (wb + wc);
           if (wa < 0 ||
-              wb < 0 ||
-              wc < 0 ||
               (wa == 0 && !edgeBC) ||
               (wb == 0 && !edgeCA) ||
               (wc == 0 && !edgeAB)) {
