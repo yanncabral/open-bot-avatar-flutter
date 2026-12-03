@@ -640,11 +640,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final gaze = _geometry.eyeOffset(pose.gaze);
     final width = 4 * _geometry.eyeScale;
     final height = 11 * _geometry.eyeScale;
+    int eyeKey(double value) {
+      final scaled = value * 20;
+      return scaled.isFinite ? scaled.round() : 0;
+    }
+
     _lastEyes = (
-      (gaze.dx * 20).round(),
-      (gaze.dy * 20).round(),
-      (eyeOpening(width, height, pose.blink, pose.squintLeft) * 20).round(),
-      (eyeOpening(width, height, pose.blink, pose.squintRight) * 20).round(),
+      eyeKey(gaze.dx),
+      eyeKey(gaze.dy),
+      eyeKey(eyeOpening(width, height, pose.blink, pose.squintLeft)),
+      eyeKey(eyeOpening(width, height, pose.blink, pose.squintRight)),
     );
     return !current.moving &&
         _targetMood == AvatarMood.neutral &&

@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/src/eyes.dart';
 
 void main() {
+  test('custom eye poses preserve signed blink and squint values', () {
+    expect(eyeOpening(4, 11, -.25, 0), 13.75);
+    expect(eyeOpening(4, 11, 0, -.5), closeTo(13.2, 1e-9));
+    expect(eyeOpening(4, 11, 0, 1.5), closeTo(4.4, 1e-9));
+    expect(eyeOpening(4, 11, 1.25, 0), 2.2);
+  });
+
   test('eye contours match the reference through a blink and morph', () {
     // Samples 0, 7, 14 and 29 of the 40-point contours from upstream e10afe4.
     const fixtures = [

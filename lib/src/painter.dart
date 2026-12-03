@@ -385,8 +385,7 @@ class AvatarPainter extends CustomPainter {
               image == null &&
               customImage == null &&
               color.a == 1 &&
-              pose.gaze.dx.abs() <= 1 &&
-              pose.gaze.dy.abs() <= 1
+              _usesNormalEyeBounds(pose)
           ? FlatBodyResolver.pixelBounds(
               _flatBodyExtent(volume, project, pose, bodyScale)
                   .intersect(canvas.getLocalClipBounds()),
@@ -445,6 +444,17 @@ class AvatarPainter extends CustomPainter {
     _marks(canvas, current, bounds, density);
     canvas.restore();
   }
+
+  // Custom poses may extend their eyes beyond the body's sample texture.
+  bool _usesNormalEyeBounds(AvatarPose pose) =>
+      pose.gaze.dx.abs() <= 1 &&
+      pose.gaze.dy.abs() <= 1 &&
+      pose.blink >= 0 &&
+      pose.blink <= 1 &&
+      pose.squintLeft >= 0 &&
+      pose.squintLeft <= 1 &&
+      pose.squintRight >= 0 &&
+      pose.squintRight <= 1;
 
   Rect _flatBodyExtent(AvatarVolume volume, _Projection project,
       AvatarPose pose, double bodyScale) {

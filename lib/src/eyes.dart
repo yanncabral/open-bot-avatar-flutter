@@ -1,14 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-double eyeOpening(double width, double height, double blink, double squint) =>
-    math.max(
-        width * .55,
-        height *
-            math.max(
-                .09,
-                (1 - blink.clamp(0.0, 1.0)) *
-                    (1 - squint.clamp(0.0, 1.0) * .4)));
+double eyeOpening(double width, double height, double blink, double squint) {
+  final opening = height * math.max(.09, (1 - blink) * (1 - .4 * squint));
+  return math.max(width * .55, opening.isFinite ? opening : height);
+}
 
 // Sample all three outlines from the top, clockwise, so their contours
 // interpolate even when the aspect ratios are very different.

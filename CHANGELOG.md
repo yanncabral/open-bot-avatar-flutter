@@ -1,3 +1,7 @@
+## Unreleased
+
+- Match the reference eye opening for custom poses with signed or extended blink and squint values.
+
 ## 0.6.8
 
 - Match the reference rounding when resolving flat body colors.
