@@ -145,6 +145,36 @@ void main() {
     expect(scales, [.00009, -.00009]);
   });
 
+  test('mark placement keeps the finite axis when an offset is invalid', () {
+    AvatarAffineTransform placement(Offset offset) {
+      final mark = AvatarMarkDefinition(
+        id: 'partial-offset',
+        builder: (_) => [
+          AvatarMarkPart.capsule(
+            width: 20,
+            height: 20,
+            offset: offset,
+            turn: .35,
+          ),
+        ],
+      );
+      return buildAvatarFrame(
+        definition: getAvatarExample('mug')!,
+        pose: AvatarPose()..showMark(mark, .8),
+        reducedMotion: true,
+      ).commands.whereType<AvatarPathCommand>().last.transform;
+    }
+
+    for (final (given, expected) in [
+      (const Offset(double.nan, 12), const Offset(0, 12)),
+      (const Offset(-9, double.infinity), const Offset(-9, 0)),
+    ]) {
+      final actual = placement(given);
+      final reference = placement(expected);
+      expect(actual, reference);
+    }
+  });
+
   testWidgets('controller switches the body to a custom SVG mark',
       (tester) async {
     final controller = AvatarController();

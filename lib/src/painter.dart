@@ -632,12 +632,15 @@ class AvatarPainter extends CustomPainter {
     for (final entry in placed) {
       final (:part, :growth, :builtIn) = entry;
       final turn = part.turn.isFinite ? part.turn : 0.0;
-      final offset = part.offset.isFinite ? part.offset : Offset.zero;
+      final offset = part.offset;
       final scale = (part.scale.isFinite ? part.scale : 1.0) * growth;
       canvas.save();
       canvas.translate(bounds.center.dx, bounds.center.dy);
       canvas.rotate(turn);
-      canvas.translate(offset.dx * growth, offset.dy * growth);
+      canvas.translate(
+        offset.dx.isFinite ? offset.dx * growth : 0,
+        offset.dy.isFinite ? offset.dy * growth : 0,
+      );
       canvas.scale(scale);
       final capsule = part.capsule;
       final outline = part.outline;
