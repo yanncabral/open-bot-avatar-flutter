@@ -1,5 +1,6 @@
 ## 0.6.8
 
+- Decode the packed glass distance field accurately before interpolating it.
 - Match WebGL color quantization before resolving fluffy antialiasing on native Flutter.
 - Avoid an extra texture pixel at exact material raster sizes.
 - Match the original order of pixel-density calculations at material detail thresholds.
