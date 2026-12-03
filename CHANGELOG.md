@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Apply the visible gaze limit after easing toward an explicit target.
 - Match the reference eye opening for custom poses with signed or extended blink and squint values.
 
 ## 0.6.8

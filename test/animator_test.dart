@@ -115,6 +115,17 @@ void main() {
     expect(avatarFollowGaze(release.state), isNull);
   });
 
+  test('gaze eases toward the supplied target before the pose clamps it', () {
+    const target = Offset(2, -3);
+    final follow = stepAvatarFollow(avatarFollowRest, target, .12);
+    expect(follow.state.direction.dx, closeTo(1.130803582986, 1e-12));
+    expect(follow.state.direction.dy, closeTo(-1.696205374479, 1e-12));
+    final animator = AvatarAnimator();
+    final step = animator.step(now: 0, target: target, reducedMotion: true);
+    expect(step.gaze, target);
+    expect(step.poseAt(avatarId: 'mug').gaze, const Offset(1, -1));
+  });
+
   test('animator matches the reference across interrupted transitions', () {
     final animator = AvatarAnimator();
     // age, gaze weight, transition, yaw, roll, arc, dots and bang from e10afe4.

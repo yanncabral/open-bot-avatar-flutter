@@ -24,7 +24,8 @@ Offset avatarPointerGaze(Offset pointer, Rect bounds,
   return delta * ((1 - e) / ((1 + e) * length));
 }
 
-/// Steps gaze in seconds toward a normalized [target], or toward rest.
+/// Steps gaze in seconds toward [target], or toward rest.
+/// The pose clamps the resulting direction to the visible range.
 ///
 /// Use the returned state on the next frame. With reduced motion enabled,
 /// the state immediately reaches the target.
@@ -32,9 +33,7 @@ Offset avatarPointerGaze(Offset pointer, Rect bounds,
     AvatarFollowState state, Offset? target, double dt,
     {bool reducedMotion = false}) {
   final valid = target != null && target.isFinite;
-  final wanted = valid
-      ? Offset(target.dx.clamp(-1.0, 1.0), target.dy.clamp(-1.0, 1.0))
-      : Offset.zero;
+  final wanted = valid ? target : Offset.zero;
   final goal = valid ? 1.0 : 0.0;
   final elapsed = dt.isNaN ? 0.0 : dt.clamp(0.0, .1);
   double ease(double tau) => reducedMotion ? 1 : 1 - math.exp(-elapsed / tau);

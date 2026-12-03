@@ -955,8 +955,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final viewport =
         MatrixUtils.transformRect(box.getTransformTo(null), bounds);
     if (!viewport.isFinite || viewport.isEmpty) return null;
+    double origin(double coordinate) =>
+        coordinate.isFinite ? (coordinate / 100).clamp(0.0, 1.0) : .5;
     return avatarPointerGaze(position, viewport,
-        origin: Offset(eyes.x / 100, eyes.y / 100));
+        origin: Offset(origin(eyes.x), origin(eyes.y)));
   }
 
   @override
