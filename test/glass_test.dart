@@ -242,6 +242,47 @@ void main() {
     }
   });
 
+  test('glass keeps individual socket tiles across asymmetric blinks',
+      () async {
+    final volume = AvatarGeometry(getAvatarExample('mug')!).volume(6);
+    final renderer = await SurfaceRenderer.load(volume, highQuality: false);
+    addTearDown(renderer.dispose);
+    _MeasuredEye eye(int slot, double height) => _MeasuredEye(
+          Path()
+            ..addRRect(RRect.fromRectAndRadius(
+                Rect.fromCenter(
+                    center: volume.eyePlanes[slot].center,
+                    width: 6,
+                    height: height),
+                const Radius.circular(3))),
+        );
+    final left = eye(0, 13);
+    final right = eye(1, 14);
+    final blink = eye(1, 5);
+    void paint(Path rightEye) {
+      final recorder = PictureRecorder();
+      renderer.body(Canvas(recorder),
+          eyes: [left, rightEye],
+          eyeScale: 1.45,
+          color: const Color(0xffff6a1a),
+          ink: const Color(0xff151515),
+          pixelsPerUnit: .5,
+          cy: 1,
+          sy: 0,
+          cp: 1,
+          sp: 0);
+      recorder.endRecording().dispose();
+    }
+
+    // The first read keys the shape, and rasterizing a new tile reads it again.
+    paint(right);
+    expect((left.reads, right.reads), (2, 2));
+    paint(blink);
+    expect((left.reads, blink.reads), (3, 2));
+    paint(right);
+    expect((left.reads, right.reads), (4, 3));
+  });
+
   test('live glass keeps the full avatar view across subpixel turns', () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final surface =
@@ -360,4 +401,23 @@ double _atlasDistance(SurfaceField field, int x, int y, int z) {
   final distance = code / 262144 - 32;
   final near = distance.clamp(-31.0, 31.0);
   return near + (distance - near) * 256;
+}
+
+class _MeasuredEye implements Path {
+  _MeasuredEye(this.path);
+
+  final Path path;
+  int reads = 0;
+
+  @override
+  Rect getBounds() => path.getBounds();
+
+  @override
+  PathMetrics computeMetrics({bool forceClosed = false}) {
+    reads++;
+    return path.computeMetrics(forceClosed: forceClosed);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

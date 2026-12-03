@@ -76,7 +76,8 @@ class SurfaceRenderer {
   final FragmentShader _body, _capsule;
   _SurfaceRaster? _bodyRaster;
   Image? _glassSockets;
-  List<int>? _glassSocketShape;
+  List<String>? _glassSocketShape;
+  final _glassEyeTiles = <String, FluffySocket>{};
   // Capsules have an analytic field, independent of their avatar's atlas.
   static final _capsuleImages = <_CapsuleKey, Image>{};
   DyeRamp? _dye;
@@ -434,20 +435,26 @@ class SurfaceRenderer {
   }
 
   bool _prepareGlassSockets(List<Path> eyes, List<Rect> boxes) {
-    final key = <int>[
-      for (var i = 0; i < boxes.length; i++) ...[
-        (boxes[i].width * 10000).round(),
-        (boxes[i].height * 10000).round(),
-        for (final value in _outline(eyes[i], boxes[i].center, 40))
-          (value * 10000).round(),
-      ],
+    final key = [
+      for (var i = 0; i < boxes.length; i++)
+        [
+          (boxes[i].width * 10000).round(),
+          (boxes[i].height * 10000).round(),
+          for (final value in _outline(eyes[i], boxes[i].center, 40))
+            (value * 10000).round(),
+        ].join(','),
     ];
     if (listEquals(_glassSocketShape, key)) return false;
     const side = FluffySocket.tileSide;
     const width = 2 * side;
     final atlas = Uint8List(width * side)..fillRange(0, width * side, 255);
     for (var i = 0; i < eyes.length; i++) {
-      FluffySocket(eyes[i], 0, bounds: boxes[i]).copyTileTo(atlas, i);
+      final tile = _glassEyeTiles.putIfAbsent(
+          key[i], () => FluffySocket(eyes[i], 0, bounds: boxes[i]));
+      if (_glassEyeTiles.length > 48) {
+        _glassEyeTiles.remove(_glassEyeTiles.keys.first);
+      }
+      tile.copyTileTo(atlas, i);
     }
     // Record one draw per gray value so the updated mask is available to
     // the runtime effect in this paint, including when exporting one frame.
@@ -497,6 +504,7 @@ class SurfaceRenderer {
     _dye?.image.dispose();
     _bodyRaster?.image.dispose();
     _glassSockets?.dispose();
+    _glassEyeTiles.clear();
     _body.dispose();
     _capsule.dispose();
     _atlas.release();
