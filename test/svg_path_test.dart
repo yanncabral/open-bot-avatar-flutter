@@ -202,6 +202,24 @@ void main() {
     }
   });
 
+  test('empty contours report the reference size, area and eye errors', () {
+    final result = validateAvatar({
+      'version': 1,
+      'id': 'test',
+      'name': 'Test',
+      'body': {'path': 'M20 20L30 30Z'},
+      'eyes': {'x': 50, 'y': 50, 'spacing': 12, 'scale': 1},
+    });
+    expect(result.errors, [
+      'body is too small (-Infinityx-Infinity); use at least 40 units on '
+          'the long side and 14 on the short side',
+      'body fill area 0 is too thin to carry eyes; must be at least 600 units²',
+      'eyes must sit inside the body with 1.2 units margin; point (47.2, 50) '
+          'is outside or in a hole. Move eyes.x/y toward the widest solid area, '
+          'reduce spacing or scale.',
+    ]);
+  });
+
   test('JSON import closes contours and preserves nonzero holes', () {
     final definition = AvatarDefinition.fromJson({
       'version': 1,

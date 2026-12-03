@@ -173,10 +173,6 @@ void _checkFields(Map<Object?, Object?> object, String prefix,
 void _validateOutline(
     List<List<Offset>> polygons, AvatarEyes? eyes, List<String> errors) {
   final bounds = _outlineBounds(polygons);
-  if (!bounds.isFinite) {
-    errors.add('The silhouette must fit in the 6–94 safe area.');
-    return;
-  }
   final outside = [
     if (bounds.left < 6) 'left edge x=${_validationCoordinate(bounds.left)}',
     if (bounds.top < 6) 'top edge y=${_validationCoordinate(bounds.top)}',
@@ -189,7 +185,8 @@ void _validateOutline(
     errors.add('body.path leaves the safe area (${outside.join(', ')}); '
         'keep geometry within 6..94');
   }
-  if (bounds.longestSide < 40 || bounds.shortestSide < 14) {
+  if (math.max(bounds.width, bounds.height) < 40 ||
+      math.min(bounds.width, bounds.height) < 14) {
     errors.add('body is too small (${_validationCoordinate(bounds.width)}'
         'x${_validationCoordinate(bounds.height)}); use at least 40 units on '
         'the long side and 14 on the short side');
