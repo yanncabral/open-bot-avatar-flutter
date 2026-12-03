@@ -281,11 +281,26 @@ void main() {
               AvatarMarkPart.capsule(
                   width: 4, height: 4, scale: 1.234567, turn: .123456),
             ]);
-    final frame = buildAvatarSceneFrame(
-        definition: getAvatarExample('mug')!,
-        pose: AvatarPose()..showMark(mark));
-    expect(frame.front,
+    final definition = getAvatarExample('mug')!;
+    final pose = AvatarPose()..showMark(mark);
+    final scene = buildAvatarSceneFrame(definition: definition, pose: pose);
+    expect(scene.front,
         contains('transform="matrix(1.2252 0.152 -0.152 1.2252 50.5 53)"'));
+    final frame = ValueNotifier(AvatarFrame(pose, 0, false));
+    addTearDown(frame.dispose);
+    final capture = _SceneMatrixCapture();
+    AvatarPainter(
+      geometry: AvatarGeometry(definition),
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.flat,
+      renderer: AvatarRenderer.scene,
+    ).paintVector(capture, const Size.square(100));
+    final matrix = capture.matrices.single;
+    expect([matrix[0], matrix[1], matrix[4], matrix[5], matrix[12], matrix[13]],
+        [1.2252, .152, -.152, 1.2252, 50.5, 53]);
   });
 
   test('animated built-in marks match reference positions and scales', () {

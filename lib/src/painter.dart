@@ -1002,14 +1002,40 @@ class AvatarPainter extends CustomPainter {
       final turn = part.turn.isFinite ? part.turn : 0.0;
       final offset = part.offset;
       final scale = (part.scale.isFinite ? part.scale : 1.0) * growth;
+      final dx = offset.dx.isFinite ? offset.dx * growth : 0.0;
+      final dy = offset.dy.isFinite ? offset.dy * growth : 0.0;
       canvas.save();
-      canvas.translate(bounds.center.dx, bounds.center.dy);
-      canvas.rotate(turn);
-      canvas.translate(
-        offset.dx.isFinite ? offset.dx * growth : 0,
-        offset.dy.isFinite ? offset.dy * growth : 0,
-      );
-      canvas.scale(scale);
+      if (_liveScene) {
+        final cos = math.cos(turn), sin = math.sin(turn);
+        final a = _sceneRound(cos * scale, 10000);
+        final b = _sceneRound(sin * scale, 10000);
+        final c = _sceneRound(-sin * scale, 10000);
+        final x = eyePathCoordinate(bounds.center.dx + (cos * dx - sin * dy));
+        final y = eyePathCoordinate(bounds.center.dy + (sin * dx + cos * dy));
+        canvas.transform(Float64List.fromList([
+          a,
+          b,
+          0,
+          0,
+          c,
+          a,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          x,
+          y,
+          0,
+          1,
+        ]));
+      } else {
+        canvas.translate(bounds.center.dx, bounds.center.dy);
+        canvas.rotate(turn);
+        canvas.translate(dx, dy);
+        canvas.scale(scale);
+      }
       final capsule = part.capsule;
       final outline = part.outline;
       final outlineKey = part.outlineKey;
