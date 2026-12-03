@@ -236,7 +236,6 @@ Future<Image> renderAvatarImage({
     }
     if (kIsWeb &&
         !current.still &&
-        viewBox == null &&
         customMaterial == null &&
         material != AvatarMaterial.flat &&
         current.pose.ribbons > .01) {
@@ -252,7 +251,9 @@ Future<Image> renderAvatarImage({
           logicalSize,
           ribbonsOnly: true);
       if (capture != null) {
-        ribbonImages = await uploadRibbonLayers(capture, density, Offset.zero);
+        ribbonImages = await uploadRibbonLayers(
+            capture, density, offset * pixelRatio,
+            viewportSide: clip == null ? null : pixelSize);
       }
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();

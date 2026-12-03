@@ -12,13 +12,14 @@ import 'ribbons.dart';
 typedef RibbonBitmaps = Map<bool, ({Image image, Rect bounds})>;
 
 Future<RibbonBitmaps> uploadRibbonLayers(
-    FlatCanvasFrame frame, double density, Offset phase) async {
+    FlatCanvasFrame frame, double density, Offset phase,
+    {int? viewportSide}) async {
   final images = <bool, ({Image image, Rect bounds})>{};
   for (final front in [false, true]) {
     final layer = frame.ribbons(front: front, margin: 3);
     if (layer.draws.isEmpty) continue;
-    final (texture, _, _) =
-        await loadInRenderZone(() => textureFlatCanvas(layer, density, phase));
+    final (texture, _, _) = await loadInRenderZone(() =>
+        textureFlatCanvas(layer, density, phase, viewportSide: viewportSide));
     if (texture == null) {
       disposeRibbonLayers(images);
       return const {};

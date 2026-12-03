@@ -10,19 +10,13 @@ Future<Image>? rasterizeFlatCanvas(
     FlatCanvasFrame frame, int pixels, double scale,
     {Offset origin = Offset.zero, Rect? clip}) {
   try {
-    if (clip != null) {
-      // Bound zoomed exports to the output and apply the viewport clip once
-      // to the composed avatar, including where multiple slices overlap.
-      final canvas = _canvas(pixels);
-      final ctx = canvas.getContext('2d');
-      if (ctx == null) return null;
-      _drawFrame(ctx, frame, scale, origin);
-      return _exportBitmap(canvas, 0, 0, pixels, clip: clip);
-    }
-    final bitmap = _paintBitmap(frame, scale, Offset.zero);
+    // Bound zoomed exports to the output and apply the viewport clip once
+    // to the composed avatar, including where multiple slices overlap.
+    final bitmap = _paintBitmap(frame, scale, origin,
+        viewportSide: clip == null ? null : pixels);
     if (bitmap == null) return null;
     final (canvas, left, top, _) = bitmap;
-    return _exportBitmap(canvas, left, top, pixels);
+    return _exportBitmap(canvas, left, top, pixels, clip: clip);
   } catch (_) {
     // Older browsers can lack Path2D or roundRect.
     return null;
@@ -91,8 +85,9 @@ Future<_Canvas?> _paintThumbnail(FlatThumbnail frame) async {
 }
 
 Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
-    FlatCanvasFrame frame, double scale, Offset phase) async {
-  final bitmap = _paintBitmap(frame, scale, phase);
+    FlatCanvasFrame frame, double scale, Offset phase,
+    {int? viewportSide}) async {
+  final bitmap = _paintBitmap(frame, scale, phase, viewportSide: viewportSide);
   if (bitmap == null) return null;
   final (canvas, left, top, side) = bitmap;
   return _texture(canvas, left, top, side, phase);
@@ -106,8 +101,11 @@ Future<({Image image, Offset pixelOffset})> _texture(
 }
 
 (_Canvas, int, int, int)? _paintBitmap(
-    FlatCanvasFrame frame, double scale, Offset phase) {
-  final layout = frame.layout(scale, phase);
+    FlatCanvasFrame frame, double scale, Offset phase,
+    {int? viewportSide}) {
+  final layout = viewportSide == null
+      ? frame.layout(scale, phase)
+      : (left: 0, top: 0, side: viewportSide);
   final canvas = _canvas(layout.side);
   final ctx = canvas.getContext('2d');
   if (ctx == null) return null;

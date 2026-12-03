@@ -74,9 +74,11 @@ void main() {
     expect(rgba.getUint8(pixel + 3), 255);
   });
 
-  test('Web ribbons use the same coverage over each material', () async {
+  test('Web ribbons match across materials in default and cropped exports',
+      () async {
     final definition = getAvatarExample('mug')!;
-    Future<List<int>> ribbonAlpha(AvatarMaterial material) async {
+    Future<List<int>> ribbonAlpha(
+        AvatarMaterial material, Rect? viewBox) async {
       final image = await renderAvatarImage(
         definition: definition,
         material: material,
@@ -85,6 +87,7 @@ void main() {
         time: 2,
         stateAge: 2,
         size: 96,
+        viewBox: viewBox,
         color: avatarGalleryColors[definition.id]!,
       );
       try {
@@ -92,17 +95,31 @@ void main() {
         // These pixels touch the ribbons outside the body and its shadow.
         return [
           for (final (x, y) in [(26, 3), (8, 63), (19, 90), (58, 95)])
-            rgba.getUint8(4 * (y * 96 + x) + 3),
+            rgba.getUint8(4 * (y * 96 + x - (viewBox == null ? 0 : 2)) + 3),
         ];
       } finally {
         image.dispose();
       }
     }
 
-    final expected = await ribbonAlpha(AvatarMaterial.flat);
-    expect(expected.any((alpha) => alpha > 0 && alpha < 255), isTrue);
-    for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
-      expect(await ribbonAlpha(material), expected, reason: material.name);
+    for (final box in [
+      null,
+      const Rect.fromLTWH(200 / 96, 400 / 96, 100, 100 - 800 / 96)
+    ]) {
+      final expected = await ribbonAlpha(AvatarMaterial.flat, box);
+      expect(expected.any((alpha) => alpha > 0 && alpha < 255), isTrue);
+      for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+        final actual = await ribbonAlpha(material, box);
+        if (box == null) {
+          expect(actual, expected, reason: material.name);
+        } else {
+          for (var i = 0; i < expected.length; i++) {
+            expect(actual[i], closeTo(expected[i], 4),
+                reason: '${material.name}, cropped ribbon sample $i');
+          }
+          expect(actual.last, 0);
+        }
+      }
     }
   }, skip: !kIsWeb);
 
