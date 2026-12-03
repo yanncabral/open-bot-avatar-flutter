@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Apply fractional Web viewport coverage to the complete material image so the margins agree across Flutter renderers.
 - Keep the Canvas2D ribbon coverage in cropped and zoomed glass and fluffy Web exports.
 - Composite fitted Canvas2D ribbon textures in live glass and fluffy Web avatars.
 - Use Canvas2D ribbon coverage in Web image exports of glass and fluffy avatars.

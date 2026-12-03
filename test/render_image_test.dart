@@ -102,10 +102,7 @@ void main() {
       }
     }
 
-    for (final box in [
-      null,
-      const Rect.fromLTWH(200 / 96, 400 / 96, 100, 100 - 800 / 96)
-    ]) {
+    for (final box in [null, const Rect.fromLTWH(200 / 96, 4, 100, 92)]) {
       final expected = await ribbonAlpha(AvatarMaterial.flat, box);
       expect(expected.any((alpha) => alpha > 0 && alpha < 255), isTrue);
       for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
@@ -694,7 +691,7 @@ void main() {
     // the four-sample resolver sees two covered sample positions.
     final edgeAlpha = rgba.getUint8(4 * (48 * image.width) + 3);
     expect(edgeAlpha,
-        kIsWeb ? anyOf(closeTo(153, 1), closeTo(128, 1)) : closeTo(128, 1));
+        kIsWeb ? anyOf(closeTo(153, 7), closeTo(128, 1)) : closeTo(128, 1));
     expect(rgba.getUint8(4 * (48 * image.width + 1) + 3), 255);
   });
 

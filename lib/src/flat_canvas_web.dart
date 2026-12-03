@@ -39,6 +39,22 @@ void _clip(_Context ctx, Rect box) {
     ..clip();
 }
 
+Future<Image?> rasterizeViewportMask(Rect clip, int pixels) async {
+  try {
+    final canvas = _canvas(pixels);
+    final ctx = canvas.getContext('2d');
+    if (ctx == null) return null;
+    _clip(ctx, clip);
+    ctx
+      ..fillStyle = '#ffffff'.toJS
+      ..fillRect(0, 0, pixels.toDouble(), pixels.toDouble());
+    return await ui_web.createImageFromTextureSource(canvas,
+        width: pixels, height: pixels, transferOwnership: true);
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<Image> _readBitmap(_Context output, int pixels) {
   final rgba = output.getImageData(0, 0, pixels, pixels).data.toDart;
   for (var i = 0; i < rgba.length; i += 4) {
@@ -199,6 +215,7 @@ extension type _Context(JSObject _) implements JSObject {
   external set lineWidth(double value);
   external void beginPath();
   external void rect(double x, double y, double width, double height);
+  external void fillRect(double x, double y, double width, double height);
   external void clip();
   external void moveTo(double x, double y);
   external void lineTo(double x, double y);

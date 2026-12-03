@@ -19,3 +19,5 @@ Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels,
 Future<({Image image, Offset pixelOffset})?> textureFlatThumbnail(
         FlatThumbnail frame, Offset phase) async =>
     null;
+
+Future<Image?> rasterizeViewportMask(Rect clip, int pixels) async => null;

@@ -89,6 +89,11 @@ Future<Image> renderAvatarImage({
           width: viewBox.width * scale,
           height: viewBox.height * scale,
         );
+  final pixelClip = clip == null
+      ? null
+      : Rect.fromPoints(
+          clip.topLeft * pixelRatio, clip.bottomRight * pixelRatio);
+  final pixelOrigin = offset * pixelRatio;
   depth = avatarRenderDepth(depth);
   final clock = !still && time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
@@ -115,6 +120,7 @@ Future<Image> renderAvatarImage({
       AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
   SurfaceRenderer? surface;
   FluffyBodyImage? bodyImage;
+  Image? viewportMask;
   RibbonBitmaps ribbonImages = const {};
   final markImages = <Object, FluffyBodyImage>{};
   final markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer>{};
@@ -203,11 +209,6 @@ Future<Image> renderAvatarImage({
         (material == AvatarMaterial.flat ||
             (!still && depth == 0 && marks.isEmpty)) &&
         customMaterial == null) {
-      final pixelOrigin = offset * pixelRatio;
-      final pixelClip = clip == null
-          ? null
-          : Rect.fromPoints(
-              clip.topLeft * pixelRatio, clip.bottomRight * pixelRatio);
       final painter = AvatarPainter(
         geometry: geometry,
         frame: frame,
@@ -251,23 +252,44 @@ Future<Image> renderAvatarImage({
           logicalSize,
           ribbonsOnly: true);
       if (capture != null) {
-        ribbonImages = await uploadRibbonLayers(
-            capture, density, offset * pixelRatio,
+        ribbonImages = await uploadRibbonLayers(capture, density, pixelOrigin,
             viewportSide: clip == null ? null : pixelSize);
       }
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
+    var logicalClip = clip;
+    Rect? maskBounds;
+    if (kIsWeb && pixelClip != null && pixelClip.isFinite) {
+      final pixelBounds = Rect.fromLTRB(
+          pixelClip.left.floorToDouble(),
+          pixelClip.top.floorToDouble(),
+          pixelClip.right.ceilToDouble(),
+          pixelClip.bottom.ceilToDouble());
+      if (pixelBounds != pixelClip) {
+        viewportMask = await rasterizeViewportMask(pixelClip, pixelSize);
+        if (viewportMask != null) {
+          maskBounds = pixelBounds;
+          logicalClip = Rect.fromPoints(pixelBounds.topLeft / pixelRatio,
+              pixelBounds.bottomRight / pixelRatio);
+        }
+      }
+    }
     final recorder = PictureRecorder();
-    final canvas = Canvas(recorder)..scale(pixelRatio);
+    final canvas = Canvas(recorder);
+    if (maskBounds != null) {
+      canvas
+        ..saveLayer(maskBounds, Paint())
+        ..save();
+    }
+    canvas.scale(pixelRatio);
     var flatPixelPhase = Offset.zero;
     // Let the image bounds crop the default viewport, as a repaint boundary
     // does. An extra clip can change image filtering on fractional Web frames.
-    if (clip != null) {
+    if (logicalClip != null) {
       // The sample grid stays anchored to the output pixels as the crop moves.
-      final pixels = offset * pixelRatio;
-      flatPixelPhase = Offset(pixels.dx % 1, pixels.dy % 1);
+      flatPixelPhase = Offset(pixelOrigin.dx % 1, pixelOrigin.dy % 1);
       canvas
-        ..clipRect(clip)
+        ..clipRect(logicalClip)
         ..translate(offset.dx, offset.dy);
     }
     final picture = _paintFrame(
@@ -296,7 +318,8 @@ Future<Image> renderAvatarImage({
           markImages: markImages,
           devicePixelRatio: pixelRatio,
         ),
-        logicalSize);
+        logicalSize,
+        viewportMask: viewportMask);
     try {
       return await picture.toImage(pixelSize, pixelSize);
     } finally {
@@ -307,6 +330,7 @@ Future<Image> renderAvatarImage({
     customMarkCache?.clear();
     surface?.dispose();
     bodyImage?.image.dispose();
+    viewportMask?.dispose();
     disposeRibbonLayers(ribbonImages);
     for (final mark in markImages.values) {
       mark.image.dispose();
@@ -318,8 +342,9 @@ Future<Image> renderAvatarImage({
   }
 }
 
-Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
-    AvatarPainter painter, double size) {
+Picture _paintFrame(
+    Canvas canvas, PictureRecorder recorder, AvatarPainter painter, double size,
+    {Image? viewportMask}) {
   try {
     final bounds = Size.square(size);
     if ((painter.flatResolver == null || painter.color.a < 1) &&
@@ -332,6 +357,14 @@ Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
       painter.paintVector(canvas, bounds);
     } else {
       painter.paint(canvas, bounds);
+    }
+    if (viewportMask != null) {
+      // Apply fractional viewport coverage once to the composed avatar.
+      canvas
+        ..restore()
+        ..drawImage(
+            viewportMask, Offset.zero, Paint()..blendMode = BlendMode.dstIn)
+        ..restore();
     }
   } catch (_) {
     recorder.endRecording().dispose();
