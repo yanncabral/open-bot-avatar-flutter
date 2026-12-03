@@ -20,6 +20,21 @@ void main() {
     builder: (context) => context.base..showMark(diamond),
   );
 
+  test('bang uses the reference spacing and wraps negative animation time', () {
+    // Sampled from the reference at e10afe4.
+    const unit = 34.515151515151516;
+    final still = AvatarMark.bang.parts((unit: unit, time: 0, still: true));
+    expect(still.map((part) => part.offset.dy), [-5.695, 10.354545454545455]);
+
+    final jumping =
+        AvatarMark.bang.parts((unit: unit, time: -4.95, still: false));
+    expect(jumping.first.offset.dy, closeTo(-8.320467747548316, 1e-12));
+    expect(jumping.last.offset.dy, closeTo(9.173084968148714, 1e-12));
+    for (final part in jumping) {
+      expect(part.turn, closeTo(-.03252238514677079, 1e-12));
+    }
+  });
+
   test('diamond stroke scale matches the reference scanline convention', () {
     final outline =
         diamond.parts((unit: 50, time: 0, still: true)).single.outline!;

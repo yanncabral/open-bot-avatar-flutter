@@ -93,35 +93,43 @@ enum AvatarMark implements AvatarMarkShape {
     return switch (this) {
       AvatarMark.dots => [
           for (var i = 0; i < 3; i++)
-            _dot(unit, i, still ? 0 : ((time - i * .17) % 1.25) / 1.25),
+            _dot(unit, i, still ? 0 : _cycle(time - i * .17, 1.25)),
         ],
-      AvatarMark.bang =>
-        _alarm(unit, still ? 1 : (time % 2.6 / (.3 * 2.6)).clamp(0.0, 1.0)),
+      AvatarMark.bang => _alarm(unit, still ? 1 : _cycle(time, 2.6), still),
     };
   }
 
+  // Wrap the signed remainder in the same order as the reference animation.
+  static double _cycle(double time, double period) =>
+      (time.remainder(period) + period) % period / period;
+
   static AvatarMarkPart _dot(double unit, int i, double phase) {
-    final hop = phase < .4 ? math.sin(math.pi * phase / .4) : 0.0;
+    final hop = phase < .4 ? math.sin(math.pi * (phase / .4)) : 0.0;
     return AvatarMarkPart.capsule(
         width: .2 * unit,
         height: .2 * unit,
-        offset: Offset((i - 1) * .31 * unit, -.16 * unit * hop),
+        offset: Offset((i - 1) * (.31 * unit), -.16 * unit * hop),
         scale: 1 + .12 * hop);
   }
 
-  static List<AvatarMarkPart> _alarm(double unit, double phase) {
-    final lift = phase >= 1 ? 0.0 : -.09 * unit * math.sin(math.pi * phase);
-    final turn = .2 * math.sin(math.pi * 6 * phase) * (1 - phase);
+  static List<AvatarMarkPart> _alarm(double unit, double phase, bool still) {
+    final hit = phase < .3 ? phase / .3 : 1.0;
+    final jump = still ? 0.0 : math.sin(math.pi * hit);
+    final lift = -.09 * unit * jump;
+    final turn = still ? 0.0 : .2 * math.sin(math.pi * 6 * hit) * (1 - hit);
+    final barHeight = .5 * unit;
+    final dotRadius = .115 * unit;
+    final halfHeight = (barHeight + .1 * unit + 2 * dotRadius) / 2;
     return [
       AvatarMarkPart.capsule(
           width: .21 * unit,
-          height: .5 * unit,
-          offset: Offset(0, -.165 * unit + lift),
+          height: barHeight,
+          offset: Offset(0, -halfHeight + barHeight / 2 + lift),
           turn: turn),
       AvatarMarkPart.capsule(
-          width: .23 * unit,
-          height: .23 * unit,
-          offset: Offset(0, .3 * unit + lift * .45),
+          width: 2 * dotRadius,
+          height: 2 * dotRadius,
+          offset: Offset(0, halfHeight - dotRadius + lift * .45),
           turn: turn),
     ];
   }
