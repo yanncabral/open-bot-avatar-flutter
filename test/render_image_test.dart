@@ -484,6 +484,40 @@ void main() {
     expect(alpha(13, 4), closeTo(88, 8));
   });
 
+  for (final still in [false, true]) {
+    test('flat slice overlap applies pigment opacity once (still: $still)',
+        () async {
+      final definition = getAvatarExample('mug')!;
+      Future<Uint8List> raster(Color color) async {
+        final image = await renderAvatarImage(
+          definition: definition,
+          size: 96,
+          view: (yaw: .65, pitch: .26),
+          reducedMotion: true,
+          still: still,
+          color: color,
+          eyeColor: const Color(0),
+        );
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }
+
+      final solid = await raster(const Color(0xffff6a1a));
+      final faded = await raster(const Color(0x80ff6a1a));
+      var largestAlpha = 0;
+      for (var i = 3; i < solid.length; i += 4) {
+        final alpha = faded[i];
+        if (alpha > largestAlpha) largestAlpha = alpha;
+        if (kIsWeb) expect(alpha, closeTo(solid[i] * 128 / 255, 1));
+      }
+      expect(largestAlpha, 128);
+      expect(faded[4 * (56 * 96 + 48) + 3], 128);
+    });
+  }
+
   for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
     test('${material.name} opacity scales the composited image', () async {
       final definition = getAvatarExample('mug')!;

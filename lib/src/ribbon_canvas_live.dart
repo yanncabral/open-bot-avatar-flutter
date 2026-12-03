@@ -80,7 +80,7 @@ class RibbonCanvasLive extends ChangeNotifier {
     clear();
     final frame = FlatCanvasFrame.capture(painter, side,
         ribbonsOnly: true, ribbonPieces: ribbons);
-    if (frame == null || frame.draws.isEmpty) {
+    if (frame.draws.isEmpty) {
       return const {};
     }
     _requested = key;

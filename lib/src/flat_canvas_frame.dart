@@ -6,6 +6,7 @@ typedef FlatCanvasDraw = ({
   Rect? pill,
   List<Offset>? polygon,
   bool? frontRibbon,
+  FlatCanvasLayer? layer,
   AvatarAffineTransform transform,
   bool evenOdd,
   Color? color,
@@ -13,19 +14,23 @@ typedef FlatCanvasDraw = ({
   AvatarLinearGradient? gradient,
 });
 
+class FlatCanvasLayer {
+  FlatCanvasLayer(this.opacity);
+
+  final double opacity;
+}
+
 typedef FlatThumbnail = ({String svg, int side, int left, int top});
 
 /// Uses the standalone SVG commands that the original flat still embeds.
-FlatThumbnail? captureFlatThumbnail(
+FlatThumbnail captureFlatThumbnail(
     AvatarPainter painter, double scale, Offset origin,
     {int? viewportSide}) {
   final ({int left, int top, int side}) fit;
   if (viewportSide != null) {
-    if (painter.color.a < 1) return null;
     fit = (left: 0, top: 0, side: viewportSide);
   } else {
     final frame = FlatCanvasFrame.capture(painter, null);
-    if (frame == null) return null;
     fit = frame.layout(scale, origin);
   }
   final sink = _SvgCanvas();
@@ -51,11 +56,10 @@ FlatThumbnail? captureFlatThumbnail(
 class FlatCanvasFrame {
   FlatCanvasFrame._(this.draws, this.bounds, this.cap);
 
-  static FlatCanvasFrame? capture(AvatarPainter painter, double? sliceSize,
+  static FlatCanvasFrame capture(AvatarPainter painter, double? sliceSize,
       {AvatarPose? retainedView,
       bool ribbonsOnly = false,
       List<RibbonPiece>? ribbonPieces}) {
-    if (painter.color.a < 1) return null;
     final sink = _FlatCanvasCapture(sliceSize,
         ribbonsOnly: ribbonsOnly, ribbonPieces: ribbonPieces);
     final viewFrame = retainedView == null
@@ -134,6 +138,21 @@ class _FlatCanvasCapture extends _SvgCanvas {
   final draws = <FlatCanvasDraw>[];
   Rect? bounds;
   Rect? localBoundsOverride;
+  FlatCanvasLayer? _layer;
+
+  @override
+  void saveLayer(Rect? bounds, Paint paint) {
+    assert(_layer == null);
+    _saved.add((matrix: _matrix, layer: true));
+    _layer = FlatCanvasLayer(paint.color.a);
+  }
+
+  @override
+  void restore() {
+    final saved = _saved.removeLast();
+    _matrix = saved.matrix;
+    if (saved.layer) _layer = null;
+  }
 
   // Raster output uses the full composed transform for each individual draw.
   @override
@@ -166,6 +185,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
       pill: pill,
       polygon: polygon,
       frontRibbon: frontRibbon,
+      layer: _layer,
       transform: m,
       evenOdd: evenOdd,
       color: color,

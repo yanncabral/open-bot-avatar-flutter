@@ -1076,8 +1076,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       kIsWeb &&
       (widget.renderer == AvatarRenderer.canvas || widget.still) &&
       _material == AvatarMaterial.flat &&
-      _customMaterial == null &&
-      widget.color.a >= 1;
+      _customMaterial == null;
 
   @override
   Widget build(BuildContext context) {
@@ -1096,7 +1095,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 !widget.still &&
                 _material != AvatarMaterial.flat &&
                 _customMaterial == null &&
-                widget.color.a >= 1 &&
                 constraints.biggest.isFinite;
             if (!browserRibbons) _ribbonCanvasLive?.clear();
             return CustomPaint(

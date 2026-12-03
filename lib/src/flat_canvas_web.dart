@@ -125,53 +125,83 @@ Future<({Image image, Offset pixelOffset})> _texture(
   final canvas = _canvas(layout.side);
   final ctx = canvas.getContext('2d');
   if (ctx == null) return null;
-  _drawFrame(ctx, frame, scale, phase, left: layout.left, top: layout.top);
+  _drawFrame(ctx, frame, scale, phase, layout.side,
+      left: layout.left, top: layout.top);
   return (canvas, layout.left, layout.top, layout.side);
 }
 
 void _drawFrame(
-    _Context ctx, FlatCanvasFrame frame, double scale, Offset origin,
+    _Context ctx, FlatCanvasFrame frame, double scale, Offset origin, int side,
     {int left = 0, int top = 0}) {
+  _Canvas? scratch;
+  _Context? layerContext;
+  FlatCanvasLayer? layer;
+
+  void compositeLayer() {
+    if (layer case final active?) {
+      ctx
+        ..setTransform(1, 0, 0, 1, 0, 0)
+        ..globalAlpha = active.opacity
+        ..drawImage(scratch!, 0, 0)
+        ..globalAlpha = 1;
+    }
+  }
+
   ctx.lineCap = 'round';
   for (final draw in frame.draws) {
+    if (draw.layer != layer) {
+      compositeLayer();
+      layer = draw.layer;
+      if (layer != null) {
+        scratch ??= _canvas(side);
+        layerContext ??= scratch.getContext('2d')!;
+        layerContext
+          ..setTransform(1, 0, 0, 1, 0, 0)
+          ..clearRect(0, 0, side.toDouble(), side.toDouble())
+          ..lineCap = 'round';
+      }
+    }
+    final target = layer == null ? ctx : layerContext!;
     final m = draw.transform;
-    ctx.setTransform(m.a * scale, m.b * scale, m.c * scale, m.d * scale,
+    target.setTransform(m.a * scale, m.b * scale, m.c * scale, m.d * scale,
         m.x * scale + origin.dx - left, m.y * scale + origin.dy - top);
     final gradient = draw.gradient;
     final color = draw.color;
     if (draw.strokeWidth case final width?) {
-      ctx.strokeStyle = _cssColor(color!);
-      ctx.lineWidth = width;
-      ctx.stroke(_path(draw.data!));
+      target.strokeStyle = _cssColor(color!);
+      target.lineWidth = width;
+      target.stroke(_path(draw.data!));
     } else {
       if (gradient != null) {
         final from = gradient.from, to = gradient.to;
-        final fill = ctx.createLinearGradient(from.dx, from.dy, to.dx, to.dy);
+        final fill =
+            target.createLinearGradient(from.dx, from.dy, to.dx, to.dy);
         for (var i = 0; i < gradient.colors.length; i++) {
           fill.addColorStop(gradient.stops[i], _cssColor(gradient.colors[i]));
         }
-        ctx.fillStyle = fill;
+        target.fillStyle = fill;
       } else {
-        ctx.fillStyle = _cssColor(color!);
+        target.fillStyle = _cssColor(color!);
       }
       if (draw.polygon case final points?) {
-        ctx.beginPath();
-        ctx.moveTo(points.first.dx, points.first.dy);
+        target.beginPath();
+        target.moveTo(points.first.dx, points.first.dy);
         for (var i = 1; i < points.length; i++) {
-          ctx.lineTo(points[i].dx, points[i].dy);
+          target.lineTo(points[i].dx, points[i].dy);
         }
-        ctx.closePath();
-        ctx.fill();
+        target.closePath();
+        target.fill();
       } else if (draw.pill case final pill?) {
-        ctx.beginPath();
-        ctx.roundRect(pill.left, pill.top, pill.width, pill.height,
+        target.beginPath();
+        target.roundRect(pill.left, pill.top, pill.width, pill.height,
             pill.shortestSide / 2);
-        ctx.fill();
+        target.fill();
       } else {
-        ctx.fill(_path(draw.data!), draw.evenOdd ? 'evenodd' : 'nonzero');
+        target.fill(_path(draw.data!), draw.evenOdd ? 'evenodd' : 'nonzero');
       }
     }
   }
+  compositeLayer();
 }
 
 final _paths = <String, _Path>{};
@@ -212,10 +242,12 @@ extension type _Context(JSObject _) implements JSObject {
   external set fillStyle(JSAny value);
   external set strokeStyle(JSString value);
   external set lineCap(String value);
+  external set globalAlpha(double value);
   external set lineWidth(double value);
   external void beginPath();
   external void rect(double x, double y, double width, double height);
   external void fillRect(double x, double y, double width, double height);
+  external void clearRect(double x, double y, double width, double height);
   external void clip();
   external void moveTo(double x, double y);
   external void lineTo(double x, double y);

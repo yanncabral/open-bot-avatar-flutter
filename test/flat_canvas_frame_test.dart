@@ -34,7 +34,7 @@ void main() {
             depth: 6,
             material: AvatarMaterial.flat,
           ),
-          96)!;
+          96);
       expect(capture.layout(.96, Offset.zero), layout, reason: id);
       expect(capture.draws, isNotEmpty, reason: id);
     }
@@ -63,7 +63,7 @@ void main() {
           depth: 6,
           material: AvatarMaterial.flat,
         ),
-        96)!;
+        96);
     final ribbon = capture.draws.firstWhere((draw) => draw.polygon != null);
     final vertex = ribbon.polygon!.first;
     expect(vertex.dx, closeTo(92.15490357771344, 1e-8));

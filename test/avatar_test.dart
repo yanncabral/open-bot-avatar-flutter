@@ -15,8 +15,12 @@ import 'package:open_bot_avatar/src/painter.dart'
 const _coatTimeout = Duration(seconds: 30);
 
 void main() {
-  for (final depth in [0.0, 6.0]) {
-    testWidgets('Web canvas updates its texture at depth $depth',
+  for (final (depth, color) in [
+    (0.0, const Color(0xfff4f4f4)),
+    (6.0, const Color(0xfff4f4f4)),
+    (6.0, const Color(0x80f4f4f4)),
+  ]) {
+    testWidgets('Web canvas updates at depth $depth and opacity ${color.a}',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -32,7 +36,7 @@ void main() {
             controller: controller,
             size: 96,
             depth: depth,
-            color: avatarGalleryColors[definition.id]!,
+            color: color,
             reducedMotion: true,
           ),
         ),

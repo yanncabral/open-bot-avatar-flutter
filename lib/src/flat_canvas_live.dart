@@ -36,7 +36,7 @@ class FlatCanvasLive extends ChangeNotifier {
 
   bool paint(AvatarPainter painter, Canvas canvas, Size size,
       {AvatarPose? retainedView, void Function(Canvas)? applyRoot}) {
-    if (_unavailable || painter.color.a < 1) return false;
+    if (_unavailable) return false;
     final ratio = painter.devicePixelRatio;
     final side = size.shortestSide;
     final layout = (
@@ -62,12 +62,10 @@ class FlatCanvasLive extends ChangeNotifier {
       final Future<_FlatTexture?> Function() upload;
       if (painter.flatThumbnail) {
         final thumbnail = captureFlatThumbnail(painter, scale, phase);
-        if (thumbnail == null) return false;
         upload = () => textureFlatThumbnail(thumbnail, phase);
       } else {
         final capture =
             FlatCanvasFrame.capture(painter, side, retainedView: retainedView);
-        if (capture == null) return false;
         upload = () => textureFlatCanvas(capture, scale, phase);
       }
       _requested = key;

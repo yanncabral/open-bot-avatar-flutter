@@ -18,7 +18,7 @@ import 'volume.dart';
 
 /// Rasterizes a frame using the same pose and geometry as OpenBotAvatar.
 ///
-/// On the web, opaque flat exports use the
+/// On the web, flat exports use the
 /// browser renderer when available. Animated frames use Canvas2D paths.
 /// Thumbnails rasterize the standalone SVG.
 ///
@@ -221,18 +221,14 @@ Future<Image> renderAvatarImage({
       if (still) {
         final thumbnail = captureFlatThumbnail(painter, density, pixelOrigin,
             viewportSide: clip == null ? null : pixelSize);
-        if (thumbnail != null) {
-          final image = await rasterizeFlatThumbnail(thumbnail, pixelSize,
-              clip: pixelClip);
-          if (image != null) return image;
-        }
+        final image =
+            await rasterizeFlatThumbnail(thumbnail, pixelSize, clip: pixelClip);
+        if (image != null) return image;
       } else {
         final flat = FlatCanvasFrame.capture(painter, logicalSize);
-        if (flat != null) {
-          final image = rasterizeFlatCanvas(flat, pixelSize, density,
-              origin: pixelOrigin, clip: pixelClip);
-          if (image != null) return await image;
-        }
+        final image = rasterizeFlatCanvas(flat, pixelSize, density,
+            origin: pixelOrigin, clip: pixelClip);
+        if (image != null) return await image;
       }
     }
     if (kIsWeb &&
@@ -251,10 +247,8 @@ Future<Image> renderAvatarImage({
           ),
           logicalSize,
           ribbonsOnly: true);
-      if (capture != null) {
-        ribbonImages = await uploadRibbonLayers(capture, density, pixelOrigin,
-            viewportSide: clip == null ? null : pixelSize);
-      }
+      ribbonImages = await uploadRibbonLayers(capture, density, pixelOrigin,
+          viewportSide: clip == null ? null : pixelSize);
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
     var logicalClip = clip;
