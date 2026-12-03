@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -172,14 +173,15 @@ void main() {
     picture.dispose();
   }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test('glass reuses its eye tiles across gaze and replaces them on blink',
+  test('glass reuses eye tiles across gaze and rasters across subpixel turns',
       () async {
     final mug = getAvatarExample('mug')!;
     final volume = AvatarGeometry(mug).volume(6);
     final renderer = await SurfaceRenderer.load(volume, highQuality: false);
     addTearDown(renderer.dispose);
 
-    Future<ByteData> paintEyes(double dx, double height) async {
+    Future<ByteData> paintEyes(double dx, double height,
+        {double yaw = 0}) async {
       final recorder = PictureRecorder();
       renderer.body(Canvas(recorder),
           eyes: [
@@ -195,8 +197,8 @@ void main() {
           color: const Color(0xffff6a1a),
           ink: const Color(0xff151515),
           pixelsPerUnit: .5,
-          cy: 1,
-          sy: 0,
+          cy: math.cos(yaw),
+          sy: math.sin(yaw),
           cp: 1,
           sp: 0);
       final picture = recorder.endRecording();
@@ -210,14 +212,21 @@ void main() {
     }
 
     var atlases = 0;
+    var rasters = 0;
     final previous = Image.onCreate;
     Image.onCreate = (image) {
       if (image.width == 192 && image.height == 96) atlases++;
+      if (image.width == image.height && image.width < 100) rasters++;
       previous?.call(image);
     };
     try {
       final centered = await paintEyes(0, 14);
       expect(atlases, 1);
+      expect(rasters, 1);
+      await paintEyes(0, 14, yaw: .0001);
+      expect(rasters, 1);
+      await paintEyes(0, 14, yaw: .02);
+      expect(rasters, 2);
       final moved = await paintEyes(1, 14);
       expect(atlases, 1);
       expect(moved.buffer.asUint8List(),

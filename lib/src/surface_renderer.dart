@@ -12,7 +12,12 @@ import 'dye_ramp.dart';
 import 'srgb.dart';
 
 typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
-typedef _SurfaceRaster = ({Image image, List<double> uniforms});
+typedef _GlassView = ({double cy, double sy, double cp, double sp});
+typedef _SurfaceRaster = ({
+  Image image,
+  List<double> uniforms,
+  _GlassView? glassView,
+});
 typedef _AtlasData = ({Image image, SurfaceField field});
 typedef _CapsuleKey = (bool fluffy, double aspect, double density, Color color);
 
@@ -140,6 +145,7 @@ class SurfaceRenderer {
       capsuleStem: 0,
       pixelsPerUnit: pixelsPerUnit,
       view: [cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp],
+      glassView: _fibers == null ? (cy: cy, sy: sy, cp: cp, sp: sp) : null,
       color: color,
       ink: ink,
       eyes: eyes,
@@ -236,6 +242,7 @@ class SurfaceRenderer {
     required double capsuleStem,
     required double pixelsPerUnit,
     required List<double> view,
+    _GlassView? glassView,
     required Color color,
     required Color ink,
     required List<Path> eyes,
@@ -301,6 +308,9 @@ class SurfaceRenderer {
       capsuleRadius > 0 ? 1 : 0,
       capsuleRadius,
       capsuleStem,
+    ];
+    final viewStart = values.length;
+    values.addAll([
       ...view,
       pigment.r,
       pigment.g,
@@ -336,7 +346,7 @@ class SurfaceRenderer {
               i < boxes.length ? boxes[i].center : Offset.zero, 24),
       ink.a,
       if (_dye case final dye?) dye.yellow,
-    ];
+    ]);
 
     final Image image;
     if (capsuleKey != null) {
@@ -349,15 +359,36 @@ class SurfaceRenderer {
       final cached = _bodyRaster;
       if (!newSockets &&
           cached != null &&
-          listEquals(cached.uniforms, values)) {
+          _sameRaster(cached, values, glassView, viewStart, view.length,
+              radius * pixelsPerUnit)) {
         image = cached.image;
       } else {
         image = _rasterize(shader, values, bounds, pixels);
         cached?.image.dispose();
-        _bodyRaster = (image: image, uniforms: values);
+        _bodyRaster = (image: image, uniforms: values, glassView: glassView);
       }
     }
     _drawRaster(canvas, image, bounds, color.a);
+  }
+
+  static bool _sameRaster(_SurfaceRaster cached, List<double> uniforms,
+      _GlassView? view, int viewStart, int viewLength, double pixelRadius) {
+    final previous = cached.glassView;
+    if (view == null || previous == null) {
+      return listEquals(cached.uniforms, uniforms);
+    }
+    final turn = (view.cy - previous.cy).abs() +
+        (view.sy - previous.sy).abs() +
+        (view.sp - previous.sp).abs() +
+        (view.cp - previous.cp).abs();
+    if (turn >= .06 / pixelRadius) return false;
+    // Compare the inputs outside the view matrix exactly, including the
+    // raster spacing, pigments, and eye regions.
+    for (var i = 0; i < uniforms.length; i++) {
+      if (i == viewStart) i += viewLength;
+      if (cached.uniforms[i] != uniforms[i]) return false;
+    }
+    return true;
   }
 
   static void _drawRaster(
