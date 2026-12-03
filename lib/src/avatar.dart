@@ -469,7 +469,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       widget.controller == null ? widget.lookAt : widget.controller!.lookAt;
   bool get _holdGaze => widget.controller?.holdGaze ?? widget.holdGaze;
   bool get _checkPointerLayout =>
-      _still && _pointer?.position != null && _lookAt == null && !_holdGaze;
+      _still &&
+      _pointer != null &&
+      (_pointer!.position != null || _sampledPointerTarget != null) &&
+      _lookAt == null &&
+      !_holdGaze;
 
   @override
   void initState() {
@@ -961,7 +965,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pointerLayoutCheckPending = false;
       if (!mounted || !_checkPointerLayout) return;
-      if (_sampledPointerTarget != _pointerTarget()) {
+      if (_visibleForPointer && _sampledPointerTarget != _pointerTarget()) {
         _refresh();
       } else {
         _watchPointerLayout();
@@ -978,14 +982,24 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _pointerChanged() {
-    if (_still) _refresh();
+    if (!_still || _lookAt != null || _holdGaze) return;
+    if (_visibleForPointer) {
+      _refresh();
+    } else {
+      _watchPointerLayout();
+    }
+  }
+
+  bool get _visibleForPointer {
+    final render = context.findRenderObject();
+    return render is! RenderBox || !render.hasSize || _nearViewport(render);
   }
 
   Offset? _pointerTarget() {
     final position = _pointer?.position;
     if (position == null) return null;
     final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return null;
+    if (box is! RenderBox || !box.hasSize || !_nearViewport(box)) return null;
     final side = box.size.shortestSide;
     final eyes = widget.definition.eyes;
     final bounds = Rect.fromLTWH(

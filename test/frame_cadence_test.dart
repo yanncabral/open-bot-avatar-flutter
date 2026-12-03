@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
@@ -166,6 +168,63 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     expect(draws, greaterThan(initial));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('offscreen reduced-motion followers defer pointer changes',
+      (tester) async {
+    var draws = 0;
+    var sway = 1.0;
+    final state = AvatarStateDefinition(
+        id: 'offscreen-pointer',
+        builder: (context) {
+          draws++;
+          sway = context.sway;
+          return context.base;
+        });
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          height: 200,
+          child: SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [
+                const SizedBox(height: 360),
+                OpenBotAvatar(
+                  definition: definition,
+                  state: state,
+                  followPointer: true,
+                  reducedMotion: true,
+                ),
+                const SizedBox(height: 200),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 30));
+    final offscreen = draws;
+    await mouse.moveTo(const Offset(410, 30));
+    await tester.pump();
+    expect(draws, offscreen);
+    scroll.jumpTo(170);
+    await tester.pumpAndSettle();
+    expect(sway, closeTo(.3, .001));
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    final hidden = draws;
+    await mouse.removePointer();
+    expect(draws, hidden);
+    scroll.jumpTo(170);
+    await tester.pumpAndSettle();
+    expect(sway, 1);
     await tester.pumpWidget(const SizedBox());
   });
 }
