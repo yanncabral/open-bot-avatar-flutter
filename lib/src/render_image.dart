@@ -18,7 +18,9 @@ import 'volume.dart';
 /// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
 /// animation. Without a [pose], state, mood, and view compute the frame.
 /// [time] is in seconds and controls the mark layout. The caller
-/// owns the resulting image and should dispose it after use. Pass a [viewBox]
+/// owns the resulting image and should dispose it after use. For pixel
+/// comparisons across Flutter backends, request [ImageByteFormat.rawRgba] and
+/// unpremultiply the RGB channels if straight alpha is needed. Pass a [viewBox]
 /// from [avatarExtent] to fit the full animation envelope inside the image.
 /// An explicit view box is clipped and centered in the square output. [size]
 /// is the logical side length. [pixelRatio] scales the output pixels and material

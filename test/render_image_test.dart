@@ -547,15 +547,16 @@ void main() {
       size: 64,
     );
     addTearDown(image.dispose);
-    final data =
-        (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+    // Decode the premultiplied channels explicitly so the test uses the
+    // same edge pigments on every backend.
+    final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
     var antialiased = 0;
     for (var i = 0; i < data.lengthInBytes; i += 4) {
       final alpha = data.getUint8(i + 3);
       if (alpha < 32 || alpha > 180) continue;
       antialiased++;
-      expect(data.getUint8(i + 1), lessThan(190));
-      expect(data.getUint8(i + 2), lessThan(140));
+      expect(data.getUint8(i + 1) * 255 / alpha, lessThan(190));
+      expect(data.getUint8(i + 2) * 255 / alpha, lessThan(140));
     }
     expect(antialiased, greaterThan(12));
   });
