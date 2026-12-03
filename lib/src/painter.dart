@@ -17,6 +17,7 @@ import 'srgb.dart';
 import 'volume.dart';
 
 part 'render_svg.dart';
+part 'flat_canvas_frame.dart';
 part 'render_scene.dart';
 
 /// Surface finish for the silhouette and state marks.
@@ -749,6 +750,7 @@ class AvatarPainter extends CustomPainter {
       List<List<Offset>>? contours,
       String? eyeSvg,
       Rect? eyePill,
+      Rect? sliceBounds,
       Float64List matrix,
       bool eye
     })>[];
@@ -771,6 +773,11 @@ class AvatarPainter extends CustomPainter {
         contours: slice.contours,
         eyeSvg: null,
         eyePill: null,
+        sliceBounds: canvas is _FlatCanvasCapture
+            ? slice.contours == null
+                ? slice.authoredBounds ?? slice.outline.getBounds()
+                : _sceneContourBounds(slice.contours!)
+            : null,
         matrix:
             side ? project.sideMatrix(at, localX: localX) : project.matrix(at),
         eye: false
@@ -865,6 +872,7 @@ class AvatarPainter extends CustomPainter {
                 ? _happyArcPath(plane.center + gaze, width, height)
                 : eyePaths[i],
         eyePill: pill,
+        sliceBounds: null,
         matrix: project.eyeMatrix(paintedPlane),
         eye: true
       ));
@@ -935,6 +943,9 @@ class AvatarPainter extends CustomPainter {
       }
       canvas.save();
       canvas.transform(object.matrix);
+      if (canvas is _FlatCanvasCapture) {
+        canvas.localBoundsOverride = object.sliceBounds;
+      }
       if (object.contours case final contours? when canvas is _SvgCanvas) {
         canvas.drawSlicePath(object.path, bodyPaint, contours);
       } else if (object.eyeSvg case final data? when canvas is _SvgCanvas) {
@@ -957,6 +968,9 @@ class AvatarPainter extends CustomPainter {
       canvas.restore();
     }
     if (groupOpen) canvas.restore();
+    if (canvas is _FlatCanvasCapture) {
+      canvas.localBoundsOverride = null;
+    }
   }
 
   AvatarMaterialImage? _customBody(
@@ -1110,6 +1124,9 @@ class AvatarPainter extends CustomPainter {
             : cache.render((finish, shapeKey, color, pixelsPerUnit),
                 () => _customMark(finish, part, pixelsPerUnit));
       }
+      if (canvas is _FlatCanvasCapture) {
+        canvas.localBoundsOverride = part.bounds;
+      }
       if (customImage != null) {
         _drawMaterialImage(canvas, customImage, opacity: 1);
       } else if (image != null) {
@@ -1133,6 +1150,7 @@ class AvatarPainter extends CustomPainter {
           renderer.outlineMark(canvas, color, pixelsPerUnit);
         }
       }
+      if (canvas is _FlatCanvasCapture) canvas.localBoundsOverride = null;
       canvas.restore();
     }
   }

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'custom_material.dart';
 import 'definition.dart';
+import 'flat_canvas_stub.dart'
+    if (dart.library.js_interop) 'flat_canvas_web.dart';
 import 'flat_resolve.dart';
 import 'fluffy_body.dart';
 import 'marks.dart';
@@ -13,7 +15,10 @@ import 'srgb.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
 
-/// Rasterizes a frame with the same painter as the OpenBotAvatar widget.
+/// Rasterizes a frame using the same pose and geometry as OpenBotAvatar.
+///
+/// On the web, opaque flat frames with positive depth use Canvas2D when
+/// available for standard canvas exports with the default viewport.
 ///
 /// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
 /// animation. Without a [pose], state, mood, and view compute the frame.
@@ -178,6 +183,28 @@ Future<Image> renderAvatarImage({
         final renderer = await prepare(
             model, SurfaceRenderer.markHighQuality(model, density));
         if (renderer != null) markSurfaces[key] = renderer;
+      }
+    }
+    if (kIsWeb &&
+        !scene &&
+        !still &&
+        depth > 0 &&
+        viewBox == null &&
+        material == AvatarMaterial.flat &&
+        customMaterial == null) {
+      final flat = FlatCanvasFrame.capture(
+          AvatarPainter(
+            geometry: geometry,
+            frame: frame,
+            depth: depth,
+            material: material,
+            color: color,
+            eyeColor: eyeColor,
+          ),
+          logicalSize);
+      if (flat != null) {
+        final image = rasterizeFlatCanvas(flat, pixelSize, density);
+        if (image != null) return await image;
       }
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();

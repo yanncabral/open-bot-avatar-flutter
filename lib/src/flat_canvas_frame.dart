@@ -1,0 +1,140 @@
+part of 'painter.dart';
+
+/// A flat frame in model coordinates, using the same path data as SVG output.
+typedef FlatCanvasDraw = ({
+  String? data,
+  Rect? pill,
+  AvatarAffineTransform transform,
+  bool evenOdd,
+  Color? color,
+  double? strokeWidth,
+  AvatarLinearGradient? gradient,
+});
+
+class FlatCanvasFrame {
+  FlatCanvasFrame._(this.draws, this.bounds, this.cap);
+
+  static FlatCanvasFrame? capture(AvatarPainter painter, double? sliceSize) {
+    if (painter.color.a < 1) return null;
+    final sink = _FlatCanvasCapture(sliceSize);
+    painter.paint(sink, const Size.square(100));
+    return FlatCanvasFrame._(
+        sink.draws, sink.bounds, painter.geometry.extent(painter.depth));
+  }
+
+  final List<FlatCanvasDraw> draws;
+  final Rect? bounds;
+  final Rect cap;
+
+  ({int left, int top, int side}) layout(double scale, Offset origin) {
+    final bounds = this.bounds;
+    var fit = cap;
+    if (bounds != null) {
+      final padded = bounds.inflate(8);
+      final side = padded.longestSide;
+      final inCap = bounds.left >= cap.left &&
+          bounds.top >= cap.top &&
+          bounds.right <= cap.right &&
+          bounds.bottom <= cap.bottom;
+      if (side < cap.width || !inCap) {
+        fit = Rect.fromLTWH((padded.left + padded.right - side) / 2,
+            (padded.top + padded.bottom - side) / 2, side, side);
+      }
+    }
+    return (
+      left: (fit.left * scale + origin.dx).floor(),
+      top: (fit.top * scale + origin.dy).floor(),
+      side: (fit.width * scale).ceil() + 1,
+    );
+  }
+}
+
+class _FlatCanvasCapture extends _SvgCanvas {
+  _FlatCanvasCapture(double? size) : super(null, size);
+
+  final draws = <FlatCanvasDraw>[];
+  Rect? bounds;
+  Rect? localBoundsOverride;
+
+  // Raster output uses the full composed transform for each individual draw.
+  @override
+  bool _beginFrameTransform(Rect bounds, AvatarPose pose) => false;
+
+  void _capture(Rect localBounds,
+      {String? data,
+      Rect? pill,
+      bool evenOdd = false,
+      Color? color,
+      double? strokeWidth,
+      AvatarLinearGradient? gradient}) {
+    final m = _matrix;
+    for (final point in [
+      localBounds.topLeft,
+      localBounds.topRight,
+      localBounds.bottomLeft,
+      localBounds.bottomRight,
+    ]) {
+      final x = m.a * point.dx + m.c * point.dy + m.x;
+      final y = m.b * point.dx + m.d * point.dy + m.y;
+      final pointBounds = Rect.fromLTRB(x, y, x, y);
+      bounds = bounds?.expandToInclude(pointBounds) ?? pointBounds;
+    }
+    draws.add((
+      data: data,
+      pill: pill,
+      transform: m,
+      evenOdd: evenOdd,
+      color: color,
+      strokeWidth: strokeWidth,
+      gradient: gradient,
+    ));
+  }
+
+  @override
+  void _drawSolidPath(Path path, Color color,
+      {String? source, String? Function()? pathData}) {
+    if (color.a <= 0) return;
+    final data = source == null
+        ? pathData?.call() ?? _svgPath(path)
+        : _canonicalSvgPath(source);
+    _capture(localBoundsOverride ?? path.getBounds(),
+        data: data,
+        color: color,
+        evenOdd: path.fillType == PathFillType.evenOdd);
+  }
+
+  @override
+  void drawEyePill(Rect rect, Color color) {
+    _capture(rect, pill: rect, color: color);
+  }
+
+  @override
+  void drawEyeArc(String data, double width, Color color) {
+    _capture(_svgPointBounds(data).inflate(width),
+        data: data, color: color, strokeWidth: width);
+  }
+
+  @override
+  void drawGradient(Path path, Offset from, Offset to, List<Color> colors,
+      {required String Function() pathData}) {
+    final data = pathData();
+    _capture(_svgPointBounds(data),
+        data: data, gradient: AvatarLinearGradient._(from, to, colors));
+  }
+
+  static final _coordinate = RegExp(r'-?\d+(?:\.\d+)?');
+
+  static Rect _svgPointBounds(String path) {
+    final numbers =
+        _coordinate.allMatches(path).map((m) => double.parse(m[0]!)).iterator;
+    Rect? bounds;
+    while (numbers.moveNext()) {
+      final x = numbers.current;
+      if (!numbers.moveNext()) break;
+      final y = numbers.current;
+      final point = Rect.fromLTRB(x, y, x, y);
+      bounds = bounds?.expandToInclude(point) ?? point;
+    }
+    return bounds ?? Rect.zero;
+  }
+}
