@@ -200,16 +200,18 @@ class SurfaceRenderer {
     return 8;
   }
 
-  void capsule(Canvas canvas, Rect bounds, Color color, double pixelsPerUnit) {
+  bool capsule(Canvas canvas, Rect bounds, Color color, double pixelsPerUnit) {
     // Use the same model-space capsule for marks at every display size.
     const r = 12.0;
-    final aspect = (1000 * bounds.height / bounds.width).round() / 1000;
+    final aspect = (1000 * bounds.height / bounds.width).roundToDouble() / 1000;
     final halfHeight = r * aspect;
     final h = math.max(0.0, halfHeight - r);
     final unit = bounds.width / (2 * r);
     final density = capsuleDensity(bounds, pixelsPerUnit);
     final radius =
         (math.sqrt(2 * r * r + halfHeight * halfHeight) + 4).ceilToDouble();
+    // The shader takes its model dimensions as float32 uniforms.
+    if (!radius.isFinite || radius > 3.4028234663852886e38) return false;
     final key = (_fibers != null, aspect, density, color.withValues(alpha: 1));
     canvas.save();
     canvas.translate(bounds.center.dx, bounds.center.dy);
@@ -232,6 +234,7 @@ class SurfaceRenderer {
     } finally {
       canvas.restore();
     }
+    return true;
   }
 
   void _paint(

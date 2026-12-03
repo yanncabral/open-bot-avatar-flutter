@@ -1110,11 +1110,10 @@ class AvatarPainter extends CustomPainter {
         final renderer = surface;
         if (canvas is _SvgCanvas) {
           canvas.drawMarkCapsule(capsule, fill, builtIn: builtIn);
-        } else if (renderer == null) {
+        } else if (renderer == null ||
+            !renderer.capsule(canvas, capsule, color, pixelsPerUnit)) {
           canvas.drawRRect(_markCapsuleOutline(capsule, builtIn: builtIn),
               Paint()..color = fill);
-        } else {
-          renderer.capsule(canvas, capsule, color, pixelsPerUnit);
         }
       } else if (outline != null) {
         final renderer = markSurfaces[outlineKey];

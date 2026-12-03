@@ -69,6 +69,28 @@ void main() {
     }
   });
 
+  test('glass capsules reject aspects beyond the shader range', () async {
+    final volume = AvatarGeometry(getAvatarExample('mug')!).volume(0);
+    final renderer = await SurfaceRenderer.load(volume, highQuality: false);
+    addTearDown(renderer.dispose);
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    try {
+      expect(
+        renderer.capsule(canvas, const Rect.fromLTWH(0, 0, 1e-310, 10),
+            avatarDefaultColor, 1),
+        isFalse,
+      );
+      expect(
+        renderer.capsule(
+            canvas, const Rect.fromLTWH(0, 0, 4, 12), avatarDefaultColor, 1),
+        isTrue,
+      );
+    } finally {
+      recorder.endRecording().dispose();
+    }
+  });
+
   test('glass capsules reuse a sprite across renderers and mark sizes',
       () async {
     final mug = getAvatarExample('mug')!;
