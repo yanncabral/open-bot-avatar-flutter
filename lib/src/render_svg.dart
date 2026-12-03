@@ -401,14 +401,19 @@ class _SvgCanvas implements Canvas {
     _drawSolidPath(path, color, source: source);
   }
 
+  // The standalone SVG rounds the root and projection independently.
+  void _beginBodyTransform() {
+    _draws.write('<g transform="matrix(${_matrixText()})">');
+    _matrix = _identity;
+  }
+
+  void _endBodyTransform() => _draws.write('</g>');
+
   String _matrixText() {
     final m = _matrix;
-    if (_sceneOverlay) {
-      return '${_sceneRounded(m.a, 10000)} ${_sceneRounded(m.b, 10000)} '
-          '${_sceneRounded(m.c, 10000)} ${_sceneRounded(m.d, 10000)} '
-          '${_sceneRounded(m.x)} ${_sceneRounded(m.y)}';
-    }
-    return [m.a, m.b, m.c, m.d, m.x, m.y].map(_svgNumber).join(' ');
+    return '${_sceneRounded(m.a, 10000)} ${_sceneRounded(m.b, 10000)} '
+        '${_sceneRounded(m.c, 10000)} ${_sceneRounded(m.d, 10000)} '
+        '${_sceneRounded(m.x)} ${_sceneRounded(m.y)}';
   }
 
   void drawEyePill(Rect rect, Color color) {

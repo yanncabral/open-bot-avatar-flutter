@@ -493,6 +493,10 @@ class AvatarPainter extends CustomPainter {
       } else {
         _applyRoot(bodyCanvas, bounds, pose);
       }
+      final svgBody = bodyCanvas is _SvgCanvas && bodyCanvas.commands == null
+          ? bodyCanvas
+          : null;
+      svgBody?._beginBodyTransform();
       bodyCanvas.save();
       final scale = _liveScene ? _sceneRound(bodyScale, 10000) : bodyScale;
       _about(bodyCanvas, project.center, () => bodyCanvas.scale(scale));
@@ -536,6 +540,7 @@ class AvatarPainter extends CustomPainter {
             visibility: _liveScene ? visibility : null);
       }
       bodyCanvas.restore();
+      svgBody?._endBodyTransform();
       bodyCanvas.restore();
       if (recorder != null) {
         final picture = recorder.endRecording();
