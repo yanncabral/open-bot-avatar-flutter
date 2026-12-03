@@ -174,7 +174,7 @@ void main() {
       startsWith('id must be a lowercase slug'),
       'unknown field "body.extra" (only "path" is allowed)',
       'eyes.spacing, eyes.scale must be finite numbers',
-      startsWith('body.path:'),
+      'body.path: unsupported character "R" (allowed commands: M L H V C S Q T A Z)',
     ]);
   });
 
@@ -270,15 +270,27 @@ void main() {
 
   test('v1 arcs require separate valid flags and bounded nonnegative radii',
       () {
-    for (final data in [
-      'M20 50A30 30 0 011 80 50Z',
-      'M20 50A-30 30 0 0 1 80 50Z',
-      'M20 50A121 30 0 0 1 80 50Z',
-      'M20 50A30 30 0 2 1 80 50Z',
-      'M20 50 L1e999 70Z',
-      'M20 50 Z 80 80',
+    for (final (data, message) in [
+      ('M20 50A30 30 0 011 80 50Z', 'command A expects 7 numbers'),
+      ('M20 50A-30 30 0 0 1 80 50Z', 'arc radii must be non-negative'),
+      (
+        'M20 50A121 30 0 0 1 80 50Z',
+        'coordinate 121 far outside the 0..100 viewBox'
+      ),
+      (
+        'M20 50A30 30 0 2 1 80 50Z',
+        'arc flags must be 0 or 1, written as separate numbers'
+      ),
+      ('M20 50 L1e999 70Z', 'non-finite number'),
+      ('M20 50 Z 80 80', 'numbers after Z'),
+      ('M20 50 L2e 70Z', 'cannot parse path near "e 70Z"'),
+      ('Z', 'Z without an open subpath'),
     ]) {
-      expect(() => parseAvatarPath(data), throwsFormatException, reason: data);
+      expect(
+          () => parseAvatarPath(data),
+          throwsA(isA<FormatException>()
+              .having((error) => error.message, 'message', message)),
+          reason: data);
     }
     final circle =
         parseAvatarPath('M20 50A30 30 0 0 1 80 50A30 30 0 0 1 20 50Z');

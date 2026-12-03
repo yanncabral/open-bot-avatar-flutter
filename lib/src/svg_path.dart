@@ -14,6 +14,7 @@ const _argumentCount = {
 final _pathToken = RegExp(
   r'([MmLlHhVvCcSsQqTtAaZz])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|[\s,]+',
 );
+final _unsupportedPathChar = RegExp(r'[^MmLlHhVvCcSsQqTtAaZz0-9.,eE+\-\s]');
 
 /// Reads the v1 SVG subset into a nonzero-fill Flutter path. Open contours are
 /// closed implicitly, as they are in the upstream definition renderer.
@@ -29,27 +30,29 @@ Path parseAvatarPath(String data,
     ({Offset center, double scale})? canonicalModel,
     List<Path>? reversedContours}) {
   if (!generated && data.length > 6000) {
-    throw const FormatException(
-        'An avatar path can have at most 6000 characters.');
+    throw const FormatException('path longer than 6000 characters');
+  }
+  final unsupported = _unsupportedPathChar.stringMatch(data);
+  if (unsupported != null) {
+    throw FormatException('unsupported character ${jsonEncode(unsupported)} '
+        '(allowed commands: M L H V C S Q T A Z)');
   }
   final tokens = <Object>[];
   var cursor = 0;
   while (cursor < data.length) {
     final token = _pathToken.matchAsPrefix(data, cursor);
     if (token == null) {
-      throw FormatException('Invalid SVG path token.', data, cursor);
+      final near = data.substring(cursor, math.min(cursor + 12, data.length));
+      throw FormatException('cannot parse path near ${jsonEncode(near)}');
     }
     if (token.group(1) case final command?) {
       tokens.add(command);
     } else if (token.group(2) case final digits?) {
-      final value = double.parse(digits);
-      if (!value.isFinite)
-        throw const FormatException('Path numbers must be finite.');
-      tokens.add(value);
+      tokens.add(double.parse(digits));
     }
     cursor = token.end;
   }
-  if (tokens.isEmpty) throw const FormatException('The SVG path is empty.');
+  if (tokens.isEmpty) throw const FormatException('path is empty');
 
   String number(double value) =>
       preserveCanonicalPrecision ? value.toString() : _pathNumber(value);
@@ -92,16 +95,15 @@ Path parseAvatarPath(String data,
 
   void countSegment() {
     if (++segments > 400) {
-      throw const FormatException(
-          'An avatar path can have at most 400 segments.');
+      throw const FormatException('more than 400 segments');
     }
   }
 
   void check(double coordinate) {
     if (!coordinate.isFinite ||
         (!centered && (coordinate < -20 || coordinate > 120))) {
-      throw const FormatException(
-          'Path coordinate falls outside the supported range.');
+      throw FormatException(
+          'coordinate ${_validationNumber(coordinate)} far outside the 0..100 viewBox');
     }
   }
 
@@ -113,13 +115,9 @@ Path parseAvatarPath(String data,
       i++;
     }
     final upper = command.toUpperCase();
-    if (segments == 0 && upper != 'M') {
-      throw const FormatException('The SVG path must begin with M.');
-    }
     if (upper == 'Z') {
-      if (token is! String || !open) {
-        throw const FormatException('Z must close an open contour.');
-      }
+      if (token is! String) throw const FormatException('numbers after Z');
+      if (!open) throw const FormatException('Z without an open subpath');
       // As with an implicit final close, allow Z at the segment limit.
       // Count it when checking any following drawing command.
       segments++;
@@ -129,14 +127,19 @@ Path parseAvatarPath(String data,
       open = false;
       continue;
     }
+    if (segments == 0 && upper != 'M') {
+      throw const FormatException('path must start with M');
+    }
 
     final count = _argumentCount[upper]!;
     final args = <double>[];
     for (var n = 0; n < count; n++) {
       if (i >= tokens.length || tokens[i] is! double) {
-        throw FormatException('$command expects $count numeric arguments.');
+        throw FormatException('command $command expects $count numbers');
       }
-      args.add(tokens[i++] as double);
+      final value = tokens[i++] as double;
+      if (!value.isFinite) throw const FormatException('non-finite number');
+      args.add(value);
     }
     final origin = upper == command ? Offset.zero : current;
     Offset point(int n) {
@@ -161,8 +164,7 @@ Path parseAvatarPath(String data,
         if (open) countSegment();
         if (open || continuation) closeContour();
         if (++subpaths > 16) {
-          throw const FormatException(
-              'An avatar path can have at most 16 contours.');
+          throw const FormatException('more than 16 subpaths');
         }
         current = start = point(0);
         path.moveTo(current.dx, current.dy);
@@ -252,11 +254,11 @@ Path parseAvatarPath(String data,
       case 'A':
         final [rx, ry, rotation, large, sweep, _, _] = args;
         if (rx < 0 || ry < 0) {
-          throw const FormatException('Arc radii must be non-negative.');
+          throw const FormatException('arc radii must be non-negative');
         }
         if ((large != 0 && large != 1) || (sweep != 0 && sweep != 1)) {
           throw const FormatException(
-              'Arc flags must be separate numbers, 0 or 1.');
+              'arc flags must be 0 or 1, written as separate numbers');
         }
         check(rx);
         check(ry);
