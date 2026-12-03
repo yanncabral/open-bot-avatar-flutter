@@ -121,10 +121,15 @@ Future<Image> renderAvatarImage({
 
       final showBody =
           depth > 0 && AvatarPainter.scaleForBody(current.pose) > .001;
-      if (!fluffy &&
-          (showBody || marks.any((entry) => entry.part.capsule != null))) {
-        surface = await prepare(volume, depth > 0 && highQuality);
-      } else if (fluffy && showBody) {
+      if (!fluffy) {
+        if (showBody) {
+          surface = await prepare(volume, highQuality);
+        } else if (marks.any((entry) => entry.part.capsule != null)) {
+          // Capsules use an analytic distance field. The required sampler can
+          // bind an empty atlas when the body is hidden.
+          surface = await prepare(geometry.volume(0), false);
+        }
+      } else if (showBody) {
         try {
           bodyImage = await renderFluffyBody(
               geometry, volume, current.pose, color, eyeColor, density);
