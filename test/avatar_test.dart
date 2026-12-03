@@ -1133,10 +1133,13 @@ void main() {
     await tester.pumpWidget(avatar(false));
     await tester.pump(const Duration(seconds: 1));
     expect(samples.last.$2, greaterThan(.4));
+    final before = samples.last.$1;
     await tester.pumpWidget(avatar(true));
     expect(samples.last, (0.0, .4));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpWidget(avatar(false));
     expect(samples.last.$2, greaterThan(.4));
+    expect(samples.last.$1, closeTo(before + 1, 1e-8));
   });
 
   testWidgets('still controller updates do not consume the initial live age',

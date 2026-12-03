@@ -460,12 +460,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   final _animator = AvatarAnimator();
   bool _reduce = false;
   double _time = 0;
-  double? _reducedSince;
+  late final double _clockOrigin;
   double? _due;
   bool _highRefresh = false;
   Object? _lastEyes;
   Duration _lastTick = Duration.zero;
-  Duration? _offscreenSince;
+  bool _offscreen = false;
   bool _viewportCheckPending = false;
   _AvatarPointer? _pointer;
   Offset? _sampledPointerTarget;
@@ -484,8 +484,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   double get _hostTime =>
       SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds /
       Duration.microsecondsPerSecond;
+  // A stopped ticker only suspends drawing. Flutter's TickerMode can also
+  // hold the sampled pose until it permits the ticker to run again.
   double get _poseTime =>
-      _time + (_reducedSince == null ? 0 : _hostTime - _reducedSince!);
+      _ticker.muted && !_still ? _time : _hostTime - _clockOrigin;
   Offset? get _lookAt =>
       widget.controller == null ? widget.lookAt : widget.controller!.lookAt;
   bool get _holdGaze => widget.controller?.holdGaze ?? widget.holdGaze;
@@ -499,6 +501,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   @override
   void initState() {
     super.initState();
+    _clockOrigin = _hostTime;
     _prepareFlatResolver();
     _geometry = AvatarGeometry(widget.definition);
     _ticker = createTicker(_tick);
@@ -618,18 +621,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _updateMotionPreference() {
-    final reduce = widget.reducedMotion ??
+    _reduce = widget.reducedMotion ??
         MediaQuery.maybeOf(context)?.disableAnimations ??
         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
             .disableAnimations;
-    if (reduce == _reduce) return;
-    if (reduce) {
-      _reducedSince = _hostTime;
-    } else {
-      _time = _poseTime;
-      _reducedSince = null;
-    }
-    _reduce = reduce;
   }
 
   @override
@@ -640,12 +635,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _refresh() {
+    _time = _poseTime;
     _due = null;
     _publish();
     if (_still) {
-      _offscreenSince = null;
+      _offscreen = false;
       if (_ticker.isActive) _ticker.stop();
-    } else if (!_ticker.isActive && _offscreenSince == null) {
+    } else if (!_ticker.isActive && !_offscreen) {
       _lastTick = Duration.zero;
       _ticker.start();
     }
@@ -656,13 +652,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final dt =
         (elapsed - _lastTick).inMicroseconds / Duration.microsecondsPerSecond;
     _lastTick = elapsed;
-    _time += dt;
+    _time = _poseTime;
     if (dt > .001 && dt < .1) _highRefresh = dt < .0095;
     final due = _due;
     if (due != null && _time + .0015 < due) return;
     final render = context.findRenderObject();
     if (render is RenderBox && render.hasSize && !_nearViewport(render)) {
-      _offscreenSince = SchedulerBinding.instance.currentFrameTimeStamp;
+      _offscreen = true;
       _ticker.stop();
       _watchViewport();
       return;
@@ -689,17 +685,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _viewportCheckPending = true;
     final scheduler = SchedulerBinding.instance;
     // Observe scroll and layout frames already requested by the host.
-    scheduler.addPostFrameCallback((timestamp) {
+    scheduler.addPostFrameCallback((_) {
       _viewportCheckPending = false;
-      final since = _offscreenSince;
-      if (!mounted || since == null) return;
+      if (!mounted || !_offscreen) return;
       if (!_isNearViewport) {
         _watchViewport();
         return;
       }
-      _time +=
-          (timestamp - since).inMicroseconds / Duration.microsecondsPerSecond;
-      _offscreenSince = null;
+      _offscreen = false;
       _due = null;
       _lastTick = Duration.zero;
       _ticker.start();
