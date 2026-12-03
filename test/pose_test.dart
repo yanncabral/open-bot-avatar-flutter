@@ -207,6 +207,17 @@ void main() {
     final fading = AvatarPose.blend(active, hidden, .5);
     expect(fading.sweep, active.sweep);
     expect(fading.cage, active.cage);
+
+    final hiddenDestination = AvatarPose(sweep: 8, cage: .8);
+    final hiddenBlend = AvatarPose.blend(hidden, hiddenDestination, .5);
+    expect(hiddenBlend.sweep, hiddenDestination.sweep);
+    expect(hiddenBlend.cage, hiddenDestination.cage);
+  });
+
+  test('pose blend uses the reference arithmetic for each gaze axis', () {
+    final a = AvatarPose(gaze: const Offset(.4, -.4));
+    final b = AvatarPose(gaze: const Offset(-.7, .7));
+    expect(AvatarPose.blend(a, b, .7).gaze, const Offset(-.37, .37));
   });
 }
 

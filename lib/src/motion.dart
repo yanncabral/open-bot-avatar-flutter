@@ -129,8 +129,7 @@ AvatarPose computeAvatarPose({
   final pose = state is AvatarState ? raw : _finitePose(raw, context.base);
   if (target != null && weight > 0) {
     final share = reducedMotion ? 1.0 : .7;
-    pose.gaze =
-        Offset.lerp(pose.gaze, target * share, weight * (1 - pose.arc))!;
+    pose.gaze += (target * share - pose.gaze) * (weight * (1 - pose.arc));
     if (!reducedMotion) {
       pose.yaw += weight * (target.dx * .32 + .3);
       pose.pitch += weight * (-target.dy * .18 - .1);
@@ -294,11 +293,11 @@ class AvatarPose {
   static AvatarPose blend(AvatarPose a, AvatarPose b, double t) {
     final progress = t.isFinite ? unit(t) : 1.0;
     double mix(double x, double y) => x + (y - x) * progress;
-    double ribbon(double x, double y) => a.ribbons <= 0
-        ? y
-        : b.ribbons <= 0
+    double ribbon(double x, double y) => a.ribbons > 0 && b.ribbons > 0
+        ? mix(x, y)
+        : a.ribbons > 0
             ? x
-            : mix(x, y);
+            : y;
     final result = AvatarPose(
       yaw: mix(a.yaw, b.yaw),
       pitch: mix(a.pitch, b.pitch),
@@ -306,7 +305,7 @@ class AvatarPose {
       lift: mix(a.lift, b.lift),
       sx: mix(a.sx, b.sx),
       sy: mix(a.sy, b.sy),
-      gaze: Offset.lerp(a.gaze, b.gaze, progress)!,
+      gaze: Offset(mix(a.gaze.dx, b.gaze.dx), mix(a.gaze.dy, b.gaze.dy)),
       blink: mix(a.blink, b.blink),
       squintLeft: mix(a.squintLeft, b.squintLeft),
       squintRight: mix(a.squintRight, b.squintRight),
