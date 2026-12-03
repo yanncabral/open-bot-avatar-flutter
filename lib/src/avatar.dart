@@ -3,7 +3,7 @@ import 'dart:ui' show FlutterView, ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/rendering.dart' show RenderView;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -640,19 +640,28 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final view = _view;
     if (view == null || !render.attached) return true;
     const margin = 100.0;
-    final bounds = MatrixUtils.transformRect(
+    var bounds = MatrixUtils.transformRect(
         render.getTransformTo(null), render.paintBounds);
     if (!bounds.isFinite) return true;
     final viewBounds =
         (Offset.zero & (view.physicalSize / view.devicePixelRatio))
             .inflate(margin);
     if (!viewBounds.overlaps(bounds)) return false;
-    final viewport = RenderAbstractViewport.maybeOf(render);
-    return viewport == null ||
-        MatrixUtils.transformRect(
-                viewport.getTransformTo(null), viewport.paintBounds)
-            .inflate(margin)
-            .overlaps(bounds);
+    // Only the root view gets a margin. Scroll and other ancestor clips
+    // still limit visibility to the part of the avatar that can be painted.
+    RenderObject child = render;
+    for (var parent = child.parent;
+        parent != null && parent is! RenderView;
+        parent = child.parent) {
+      final clip = parent.describeApproximatePaintClip(child);
+      if (clip != null) {
+        bounds = bounds.intersect(
+            MatrixUtils.transformRect(parent.getTransformTo(null), clip));
+        if (!viewBounds.overlaps(bounds) || bounds.isEmpty) return false;
+      }
+      child = parent;
+    }
+    return true;
   }
 
   bool _publish() {

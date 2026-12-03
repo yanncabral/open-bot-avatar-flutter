@@ -123,12 +123,49 @@ void main() {
     avatar.mood = AvatarMood.happy;
     expect(draws, greaterThan(offscreen));
     final updated = draws;
-    // The top of the avatar is still 60 px beyond the scroll viewport.
+    // The window's prewarm margin does not extend a scroll container's clip.
     scroll.jumpTo(100);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(draws, updated);
+    // The top of the avatar is now 10 px inside the scroll viewport.
+    scroll.jumpTo(170);
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 50));
     expect(draws, greaterThan(updated));
     expect(clock, greaterThanOrEqualTo(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('prewarms animation just beyond the root view', (tester) async {
+    var draws = 0;
+    final state = AvatarStateDefinition(
+        id: 'prewarm',
+        builder: (context) {
+          draws++;
+          return context.base;
+        });
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top:
+                tester.view.physicalSize.height / tester.view.devicePixelRatio +
+                    60,
+            left: 0,
+            child:
+                OpenBotAvatar(definition: definition, state: state, size: 96),
+          ),
+        ],
+      ),
+    ));
+    final initial = draws;
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(draws, greaterThan(initial));
     await tester.pumpWidget(const SizedBox());
   });
 }
