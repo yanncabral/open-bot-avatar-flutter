@@ -34,7 +34,9 @@ float readTexel(vec2 xy, float z) {
   vec2 tile = vec2(mod(z, atlas.w), floor(z / atlas.w)) * atlas.xy;
   vec3 channels = texture(volumeField, (tile + xy + 0.5) / atlasSize).rgb;
 #ifdef GLASS_FIELD_24_BIT
-  return dot(channels, vec3(65536., 256., 1.)) * (255. / 262144.) - 32.;
+  float distance = dot(channels, vec3(65536., 256., 1.)) * (255. / 262144.) - 32.;
+  float near = clamp(distance, -31., 31.);
+  return near + (distance - near) * 256.;
 #else
   return dot(channels.rg, vec2(256., 1.)) * (255. * 64. / 65535.) - 32.;
 #endif

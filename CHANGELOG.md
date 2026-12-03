@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Preserve the glass distance field beyond the old atlas limits without reducing surface precision.
 - Match fractional-density widget captures when exporting without a custom view box.
 - Preserve glass and fluffy rendering in Flutter 3.27 Web with direct RGBA uploads.
 - Refresh retained fluffy coats and marks when the browser restores WebGL.

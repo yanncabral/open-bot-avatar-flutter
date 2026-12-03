@@ -76,15 +76,23 @@ void main() {
     expect(sample(42, 49, 0), sample(42, 49, 2));
   });
 
-  test('glass field matches reference samples near curved edges', () {
+  test(
+      'glass atlas preserves reference distances near and far from the surface',
+      () {
     // High-resolution binary16 samples from the upstream atlas at depth six.
+    final fields = <String, SurfaceField>{};
     for (final (id, x, y, z, distance) in [
       ('lightbulb', 87, 50, 1, -0.039764404296875),
       ('sprout', 56, 20, 3, -0.035614013671875),
       ('watering-can', 82, 48, 2, -0.031463623046875),
+      ('lightbulb', 0, 103, 12, -33.6875),
+      ('sprout', 0, 0, 35, -36.0),
+      ('watering-can', 100, 0, 32, -38.6875),
     ]) {
-      final geometry = AvatarGeometry(getAvatarExample(id)!);
-      final field = SurfaceField.bake(geometry.volume(6), highQuality: true);
+      final field = fields.putIfAbsent(id, () {
+        final geometry = AvatarGeometry(getAvatarExample(id)!);
+        return SurfaceField.bake(geometry.volume(6), highQuality: true);
+      });
       expect(_atlasDistance(field, x, y, z), closeTo(distance, 1 / 262144),
           reason: id);
     }
@@ -256,5 +264,7 @@ double _atlasDistance(SurfaceField field, int x, int y, int z) {
   final code = (field.bytes[offset] << 16) |
       (field.bytes[offset + 1] << 8) |
       field.bytes[offset + 2];
-  return code / 262144 - 32;
+  final distance = code / 262144 - 32;
+  final near = distance.clamp(-31.0, 31.0);
+  return near + (distance - near) * 256;
 }
