@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Add `AvatarRenderer.scene` to the widget for layered flat rendering with the reference scene's slice spacing, eye transforms, and state marks.
+- Pause animation and pointer tracking outside the visible area, and resume from the current pointer and animation time as the avatar returns.
+- Release pointer gaze when a touch or pen lifts, even after a mouse supplied the most recent position.
+- Reuse the flat bitmap for small live turns and root motion, and improve native edge coverage at the reference sample positions.
+- Match the glass live view cache thresholds and reuse material eye contours while gaze moves.
+- Match the reference root transform precision when compositing live material bitmaps.
 - Match the reference silhouette winding test for eye size and gaze clearance.
 - Match the reference classification of overlapping contours as cutouts or parts.
 - Match the reference symmetry test on fractional contour edges in multipart avatars.
