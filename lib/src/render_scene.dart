@@ -2,8 +2,11 @@ part of 'painter.dart';
 
 const _sceneFill = 'position:absolute;left:0;top:0;width:100%;height:100%;';
 
+double _sceneRound(double value, int scale) =>
+    (value * scale + .5).floorToDouble() / scale;
+
 String _sceneRounded(double value, [int scale = 100]) =>
-    _svgNumber((value * scale + .5).floorToDouble() / scale);
+    _svgNumber(_sceneRound(value, scale));
 
 String _sceneUnit(double value) => '${_sceneRounded(value)}cqw';
 

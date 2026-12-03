@@ -1,10 +1,64 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/painter.dart'
+    show AvatarFrame, AvatarGeometry, AvatarPainter;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('live scene raises eyes above their canvas surface before a turn',
+      () async {
+    const size = 800;
+    const yaw = .3;
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final frame =
+        ValueNotifier(AvatarFrame(AvatarPose(yaw: yaw, pitch: 0), 0, false));
+    addTearDown(frame.dispose);
+
+    Future<double> eyeCenter(AvatarRenderer renderer) async {
+      final painter = AvatarPainter(
+        geometry: geometry,
+        frame: frame,
+        color: const Color(0xffffffff),
+        eyeColor: const Color(0xff151515),
+        depth: 6,
+        material: AvatarMaterial.flat,
+        renderer: renderer,
+      );
+      final recorder = PictureRecorder();
+      painter.paint(Canvas(recorder), Size.square(size.toDouble()));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(size, size);
+      try {
+        final rgba = (await image.toByteData())!;
+        var sum = 0;
+        var count = 0;
+        for (var y = 0; y < size; y++) {
+          for (var x = 0; x < size; x++) {
+            final i = 4 * (y * size + x);
+            if (rgba.getUint8(i + 3) == 255 && rgba.getUint8(i) < 80) {
+              sum += x;
+              count++;
+            }
+          }
+        }
+        expect(count, greaterThan(0));
+        return sum / count;
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    final canvas = await eyeCenter(AvatarRenderer.canvas);
+    final scene = await eyeCenter(AvatarRenderer.scene);
+    // The CSS scene places each eye 1.5 viewBox units above its surface.
+    expect(scene - canvas, closeTo(1.5 * math.sin(yaw) * size / 100, .35));
+  });
 
   test('CSS scene carries both volume stacks and separate eye layers', () {
     final definition = getAvatarExample('controller')!;

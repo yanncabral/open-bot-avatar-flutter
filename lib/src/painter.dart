@@ -737,6 +737,19 @@ class AvatarPainter extends CustomPainter {
       final plane = volume.eyePlanes[i];
       if (project.cy * project.cp - project.normalDepth(plane.slope) <= 1e-6)
         continue;
+      // The CSS eye layer sits above the body and pivots on its rounded box.
+      final paintedPlane = sceneEyes
+          ? (
+              center: Offset(
+                  eyePathCoordinate(plane.center.dx - width / 2) +
+                      eyePathCoordinate(width) / 2,
+                  eyePathCoordinate(plane.center.dy - height / 2) +
+                      eyePathCoordinate(height) / 2),
+              height: eyePathCoordinate(plane.height + 1.5),
+              slope: Offset(_sceneRound(plane.slope.dx, 10000),
+                  _sceneRound(plane.slope.dy, 10000)),
+            )
+          : plane;
       final halfWidth = width * (plain ? .5 : 1.02);
       final open = i == 0 ? eyeInputs.left : eyeInputs.right;
       final Path shape;
@@ -757,14 +770,15 @@ class AvatarPainter extends CustomPainter {
               height: open)
           : null;
       final x = plane.center.dx + gaze.dx;
-      final z =
-          plane.height + plane.slope.dx * gaze.dx + plane.slope.dy * gaze.dy;
+      final z = paintedPlane.height +
+          paintedPlane.slope.dx * gaze.dx +
+          paintedPlane.slope.dy * gaze.dy;
       final front = side
           ? x * order + order.abs() * halfWidth
           : order * z +
               order.abs() *
-                  (plane.slope.dx.abs() * halfWidth +
-                      plane.slope.dy.abs() * height / 2);
+                  (paintedPlane.slope.dx.abs() * halfWidth +
+                      paintedPlane.slope.dy.abs() * height / 2);
       objects.add((
         depth: front + 1e-6,
         path: shape,
@@ -776,7 +790,7 @@ class AvatarPainter extends CustomPainter {
                 ? _happyArcPath(plane.center + gaze, width, height)
                 : eyePaths[i],
         eyePill: pill,
-        matrix: project.eyeMatrix(plane),
+        matrix: project.eyeMatrix(paintedPlane),
         eye: true
       ));
     }
