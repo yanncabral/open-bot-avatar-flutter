@@ -1186,22 +1186,30 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
     for (final p in loop)
       Offset((p.dx * 50 + .5).floor() / 50, (p.dy * 50 + .5).floor() / 50),
   ];
-  final first = (points.last + points.first) / 2;
-  path?.moveTo(first.dx, first.dy);
-  svg?.write('M${point(first)}');
-  var previousCurve = false;
-  for (var i = 0; i < n; i++) {
+  final corners = List<bool>.generate(n, (i) {
     final a = loop[(i + n - 1) % n], p = loop[i], b = loop[(i + 1) % n];
     final before = p - a, after = b - p;
     final cross = _sliceCross(before, after).abs();
     final dot = before.dx * after.dx + before.dy * after.dy;
-    final corner = math.atan2(cross, dot) > .6 || cross > .4 * (b - a).distance;
+    return math.atan2(cross, dot) > .6 || cross > .4 * (b - a).distance;
+  });
+  final first = (points.first + points[1]) / 2;
+  path?.moveTo(first.dx, first.dy);
+  svg?.write('M${point(first)}');
+  var previousCurve = false;
+  for (var k = 1; k <= n; k++) {
+    final i = k % n, next = (i + 1) % n;
     final control = points[i];
-    final end = (control + points[(i + 1) % n]) / 2;
+    final end = (control + points[next]) / 2;
+    final corner = corners[i];
     if (corner) {
       path?.lineTo(control.dx, control.dy);
-      path?.lineTo(end.dx, end.dy);
-      svg?.write('L${point(control)} ${point(end)}');
+      svg?.write('L${point(control)}');
+      // The midpoint only needs an explicit line when starting a curve.
+      if (k < n && !corners[next]) {
+        path?.lineTo(end.dx, end.dy);
+        svg?.write('L${point(end)}');
+      }
     } else {
       path?.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
       // The next control reflects this one about their shared midpoint.

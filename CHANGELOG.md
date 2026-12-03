@@ -9,6 +9,7 @@
 - Reuse silhouette measurements when computing export extents at different depths.
 - Match the reference arithmetic for lateral slice rims and padded CSS boxes.
 - Use the reference even-odd fill rule for each generated slice in Scene rendering and SVG exports.
+- Match the reference contour start and straight-edge commands for generated slices.
 - Round standalone SVG body motion and projection matrices separately, as in the reference, and cancel the root transform for ribbons and marks.
 - Export layered Scene frames through `renderAvatarImage`, including fractional pixel ratios.
 - Keep the full visible slice detail in flat thumbnails, use the same thumbnail rasterization for Scene and Canvas, and expose thumbnail mode in image exports.

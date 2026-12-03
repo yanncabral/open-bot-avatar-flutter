@@ -12,6 +12,14 @@ AvatarVolume volume(String id, [double depth = 6]) {
 }
 
 void main() {
+  test('rounded slice paths omit midpoints between straight corners', () {
+    final path = svgSliceContours(const [
+      [Offset.zero, Offset(10, 0), Offset(10, 10), Offset(0, 10)],
+    ]);
+    // Absolute commands equivalent to the reference's relative path.
+    expect(path, 'M5 0L10 0L10 10L0 10L0 0Z');
+  });
+
   test('compact SVG slice curves retain the Canvas contour geometry', () {
     final controller = volume('controller');
     for (final stack in [controller.depthSlices, controller.horizontalSlices]) {
