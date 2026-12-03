@@ -126,6 +126,7 @@ class SurfaceRenderer {
       {required List<Path> eyes,
       List<Rect>? socketBounds,
       Offset socketOffset = Offset.zero,
+      bool plainPill = false,
       required double eyeScale,
       required Color color,
       required Color ink,
@@ -152,6 +153,7 @@ class SurfaceRenderer {
       eyes: eyes,
       socketBounds: socketBounds,
       socketOffset: socketOffset,
+      plainPill: plainPill,
       eyeScale: eyeScale,
     );
   }
@@ -250,6 +252,7 @@ class SurfaceRenderer {
     required double eyeScale,
     List<Rect>? socketBounds,
     Offset socketOffset = Offset.zero,
+    bool plainPill = false,
     _CapsuleKey? capsuleKey,
   }) {
     final bounds = Rect.fromCircle(center: center, radius: radius);
@@ -273,7 +276,8 @@ class SurfaceRenderer {
     final usesGlassSockets = _fibers == null && boxes.isNotEmpty;
     // The atlas stays in the neutral eye coordinates. The shader moves its
     // sampling regions by the gaze offset.
-    final newSockets = usesGlassSockets && _prepareGlassSockets(eyes, boxes);
+    final newSockets =
+        usesGlassSockets && _prepareGlassSockets(eyes, boxes, plainPill);
     final pigment = srgbColor(color).withValues(alpha: 1);
     final eyeInk = srgbColor(ink);
     if (_fibers != null && _dyeColor != pigment) {
@@ -434,10 +438,11 @@ class SurfaceRenderer {
     }
   }
 
-  bool _prepareGlassSockets(List<Path> eyes, List<Rect> boxes) {
+  bool _prepareGlassSockets(List<Path> eyes, List<Rect> boxes, bool plainPill) {
     final key = [
       for (var i = 0; i < boxes.length; i++)
         [
+          if (plainPill && boxes[i].height < boxes[i].width) 1,
           (boxes[i].width * 10000).round(),
           (boxes[i].height * 10000).round(),
           for (final value in _outline(eyes[i], boxes[i].center, 40))
@@ -450,7 +455,9 @@ class SurfaceRenderer {
     final atlas = Uint8List(width * side)..fillRange(0, width * side, 255);
     for (var i = 0; i < eyes.length; i++) {
       final tile = _glassEyeTiles.putIfAbsent(
-          key[i], () => FluffySocket(eyes[i], 0, bounds: boxes[i]));
+          key[i],
+          () =>
+              FluffySocket(eyes[i], 0, bounds: boxes[i], plainPill: plainPill));
       if (_glassEyeTiles.length > 48) {
         _glassEyeTiles.remove(_glassEyeTiles.keys.first);
       }

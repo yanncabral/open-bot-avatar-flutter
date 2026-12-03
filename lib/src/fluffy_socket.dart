@@ -6,8 +6,9 @@ import 'fluffy_strands.dart';
 
 /// Samples a front-facing eye opening in the material's model coordinates.
 class FluffySocket {
-  FluffySocket(Path path, double hostDepth, {Rect? bounds})
-      : this._(path, hostDepth, bounds ?? path.getBounds());
+  FluffySocket(Path path, double hostDepth,
+      {Rect? bounds, bool plainPill = false})
+      : this._(path, hostDepth, bounds ?? path.getBounds(), plainPill);
 
   FluffySocket._shifted(FluffySocket source, Offset offset)
       : center = source.center + offset,
@@ -21,7 +22,7 @@ class FluffySocket {
   FluffySocket shift(Offset offset) =>
       offset == Offset.zero ? this : FluffySocket._shifted(this, offset);
 
-  FluffySocket._(Path path, this.hostDepth, Rect bounds)
+  FluffySocket._(Path path, this.hostDepth, Rect bounds, bool plainPill)
       : center = bounds.center,
         width = bounds.width,
         span = bounds.longestSide + 2 * _pad {
@@ -38,7 +39,10 @@ class FluffySocket {
       return Offset(p.dx, p.dy * exposure);
     });
     final unit = span / tileSide;
-    final coverage = _coverage(outline, unit, height, ratio);
+    // The reference canvas quantizes coverage in quarter pixels along
+    // the horizontal edges of short, unmorphed eyelids.
+    final subrows = plainPill && ratio < 1 ? 4 : 16;
+    final coverage = _coverage(outline, unit, height, ratio, subrows);
     final distance = Float32List(coverage.length)
       ..fillRange(0, coverage.length, tileSide.toDouble());
     for (var y = 1; y < tileSide - 1; y++) {
@@ -76,11 +80,10 @@ class FluffySocket {
     }
   }
 
-  static Uint8List _coverage(
-      List<Offset> outline, double unit, double height, double ratio) {
+  static Uint8List _coverage(List<Offset> outline, double unit, double height,
+      double ratio, int subrows) {
     // Rasterize the seated outline first, then resample each row through
     // the bead transform. This keeps the antialiasing in the source contour.
-    const subrows = 16;
     const halfTile = tileSide / 2;
     final raster = Float64List(tileSide);
     final coverage = Uint8List(tileSide * tileSide);

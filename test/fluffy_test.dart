@@ -124,6 +124,21 @@ void main() {
     }
   });
 
+  test('a nearly closed pill matches reference coverage on both eyelids', () {
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Rect.fromCenter(
+              center: const Offset(40.5, 49.23), width: 4, height: 2.2),
+          const Radius.circular(1.1)));
+    final socket = FluffySocket(path, 4, plainPill: true);
+    const side = FluffySocket.tileSide;
+    final atlas = Uint8List(2 * side * side);
+    socket.copyTileTo(atlas, 0);
+    // The horizontally flat edges in the Chrome reference tile.
+    expect(atlas[40 * 2 * side + 47], 129);
+    expect(atlas[55 * 2 * side + 47], 129);
+  });
+
   test('a shallow socket gradient keeps its subunit strength', () {
     final socket =
         FluffySocket(Path()..addOval(const Rect.fromLTWH(-3, -3, 6, 6)), 4);

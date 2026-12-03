@@ -69,7 +69,8 @@ List<FluffySocket> _socketsFor(
           eyes[i],
           volume.socketDepth(volume.eyePlanes[i].center, geometry.eyeScale) +
               .8,
-          bounds: bounds?[i]),
+          bounds: bounds?[i],
+          plainPill: inputs.arc == 0 && inputs.slit == 0),
   ];
   _eyeSockets[volume] = (key, sockets);
   return [for (final socket in sockets) socket.shift(inputs.gaze)];

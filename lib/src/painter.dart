@@ -507,6 +507,7 @@ class AvatarPainter extends CustomPainter {
                 : null,
             socketOffset:
                 glass ? geometry.eyeOffset(eyePose.gaze) : Offset.zero,
+            plainPill: glass && eyePose.arc <= 0 && eyePose.slit <= 0,
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,
