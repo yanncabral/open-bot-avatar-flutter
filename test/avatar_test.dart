@@ -141,6 +141,98 @@ void main() {
     expect(uploads, 1);
   }, skip: !kIsWeb);
 
+  for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+    testWidgets('the Web ${material.name} widget composes current ribbons',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final definition = getAvatarExample('mug')!;
+      final effect = AvatarStateDefinition(
+        id: 'test-ribbons',
+        builder: (_) => AvatarPose(
+          yaw: .65,
+          pitch: .26,
+          ribbons: 1,
+          cage: 1,
+          sweep: 36,
+        ),
+      );
+      final controller = AvatarController(state: effect);
+      addTearDown(controller.dispose);
+      final host = GlobalKey();
+      await tester.pumpWidget(Center(
+        child: TickerMode(
+          enabled: false,
+          child: RepaintBoundary(
+            key: host,
+            child: OpenBotAvatar(
+              definition: definition,
+              controller: controller,
+              size: 96,
+              material: material,
+              color: avatarGalleryColors[definition.id]!,
+              reducedMotion: false,
+            ),
+          ),
+        ),
+      ));
+
+      final painter = tester
+          .widget<CustomPaint>(find.byType(CustomPaint))
+          .painter! as AvatarPainter;
+      final live = painter.ribbonCanvasLive!;
+      final boundary =
+          host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final matched = await tester.runAsync(() async {
+        final deadline = DateTime.now().add(_coatTimeout);
+        while (live.resolve(painter, 96, .96, Offset.zero).isEmpty &&
+            DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+        final layers = live.resolve(painter, 96, .96, Offset.zero);
+        expect(layers, isNotEmpty);
+        final old = painter.frame.value;
+        final expected = await renderAvatarImage(
+          definition: definition,
+          pose: old.pose,
+          time: old.time,
+          material: material,
+          color: painter.color,
+          size: 96,
+        );
+        await tester.pump();
+        final observed = await boundary.toImage();
+        try {
+          final a = (await observed.toByteData())!.buffer.asUint8List();
+          final b = (await expected.toByteData())!.buffer.asUint8List();
+          var partialEdges = 0;
+          for (var y = 0; y < 96; y++) {
+            for (final x in [0, 1, 2, 3, 92, 93, 94, 95]) {
+              final offset = 4 * (y * 96 + x) + 3;
+              expect(a[offset], b[offset]);
+              if (a[offset] > 0 && a[offset] < 255) partialEdges++;
+            }
+          }
+          expect(partialEdges, greaterThan(0));
+        } finally {
+          observed.dispose();
+          expected.dispose();
+        }
+
+        final current = painter.frame as ValueNotifier<AvatarFrame>;
+        current.value = AvatarFrame(AvatarPose(), old.time, true);
+        await tester.pump();
+        for (final layer in layers.values) {
+          expect(layer.image.debugDisposed, isTrue);
+        }
+        return true;
+      });
+      expect(matched, isTrue);
+      await tester.pumpWidget(const SizedBox());
+    }, skip: !kIsWeb);
+  }
+
   testWidgets('the scene renderer keeps the controller and uses flat layers',
       (tester) async {
     final controller = AvatarController();

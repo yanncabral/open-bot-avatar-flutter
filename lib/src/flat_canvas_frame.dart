@@ -52,9 +52,12 @@ class FlatCanvasFrame {
   FlatCanvasFrame._(this.draws, this.bounds, this.cap);
 
   static FlatCanvasFrame? capture(AvatarPainter painter, double? sliceSize,
-      {AvatarPose? retainedView}) {
+      {AvatarPose? retainedView,
+      bool ribbonsOnly = false,
+      List<RibbonPiece>? ribbonPieces}) {
     if (painter.color.a < 1) return null;
-    final sink = _FlatCanvasCapture(sliceSize);
+    final sink = _FlatCanvasCapture(sliceSize,
+        ribbonsOnly: ribbonsOnly, ribbonPieces: ribbonPieces);
     final viewFrame = retainedView == null
         ? null
         : ValueNotifier(AvatarFrame(
@@ -121,7 +124,12 @@ class FlatCanvasFrame {
 }
 
 class _FlatCanvasCapture extends _SvgCanvas {
-  _FlatCanvasCapture(double? size) : super(null, size);
+  _FlatCanvasCapture(double? size,
+      {required this.ribbonsOnly, this.ribbonPieces})
+      : super(null, size);
+
+  final bool ribbonsOnly;
+  final List<RibbonPiece>? ribbonPieces;
 
   final draws = <FlatCanvasDraw>[];
   Rect? bounds;
@@ -152,6 +160,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
       final pointBounds = Rect.fromLTRB(x, y, x, y);
       bounds = bounds?.expandToInclude(pointBounds) ?? pointBounds;
     }
+    if (ribbonsOnly && frontRibbon == null) return;
     draws.add((
       data: data,
       pill: pill,
@@ -169,9 +178,11 @@ class _FlatCanvasCapture extends _SvgCanvas {
   void _drawSolidPath(Path path, Color color,
       {String? source, String? Function()? pathData}) {
     if (color.a <= 0) return;
-    final data = source == null
-        ? pathData?.call() ?? _svgPath(path)
-        : _canonicalSvgPath(source);
+    final data = ribbonsOnly
+        ? null
+        : source == null
+            ? pathData?.call() ?? _svgPath(path)
+            : _canonicalSvgPath(source);
     _capture(localBoundsOverride ?? path.getBounds(),
         data: data,
         color: color,

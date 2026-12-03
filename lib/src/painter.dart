@@ -14,6 +14,7 @@ import 'surface_renderer.dart';
 import 'motion.dart';
 import 'marks.dart';
 import 'ribbons.dart';
+import 'ribbon_canvas_live.dart';
 import 'srgb.dart';
 import 'volume.dart';
 
@@ -373,14 +374,15 @@ class AvatarPainter extends CustomPainter {
       this.surface,
       this.bodyImage,
       this.ribbonImages = const {},
+      this.ribbonCanvasLive,
       this.liveBodyImage,
       this.markSurfaces = const {},
       this.markImages = const {},
       this.devicePixelRatio = 1})
       : super(
-            repaint: flatCanvasLive == null
+            repaint: flatCanvasLive == null && ribbonCanvasLive == null
                 ? frame
-                : Listenable.merge([frame, flatCanvasLive]));
+                : Listenable.merge([frame, flatCanvasLive, ribbonCanvasLive]));
 
   final AvatarGeometry geometry;
   final ValueListenable<AvatarFrame> frame;
@@ -400,7 +402,8 @@ class AvatarPainter extends CustomPainter {
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
-  final Map<bool, ({ui.Image image, Rect bounds})> ribbonImages;
+  final RibbonBitmaps ribbonImages;
+  final RibbonCanvasLive? ribbonCanvasLive;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
   final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
@@ -479,6 +482,8 @@ class AvatarPainter extends CustomPainter {
                   canvas.scale(100 / side);
                 })) return;
     }
+    final hasRibbons = !current.still && pose.ribbons > .01;
+    if (!hasRibbons) ribbonCanvasLive?.clear();
     final inset = Offset((size.width - side) / 2, (size.height - side) / 2);
     // Centering a square in a rectangular layout can shift the sample grid.
     final phase = flatPixelPhase + inset * devicePixelRatio;
@@ -493,12 +498,19 @@ class AvatarPainter extends CustomPainter {
       canvas.restore();
       return;
     }
-    final ribbons = !current.still && pose.ribbons > .01
-        ? geometry.ribbons(pose, bounds)
+    final capturedRibbons =
+        canvas is _FlatCanvasCapture ? canvas.ribbonPieces : null;
+    final ribbons = hasRibbons
+        ? capturedRibbons ?? geometry.ribbons(pose, bounds)
         : const <RibbonPiece>[];
+    final layers = ribbons.isEmpty
+        ? ribbonImages
+        : ribbonCanvasLive?.resolve(this, side, density, pixelPhase,
+                ribbons: ribbons) ??
+            ribbonImages;
     final svg = canvas is _SvgCanvas && canvas.commands == null ? canvas : null;
     final svgRoot = svg?._beginFrameTransform(bounds, pose) ?? false;
-    _ribbons(canvas, ribbons, front: false);
+    _ribbons(canvas, ribbons, front: false, image: layers[false]);
     if (bodyScale > 0) {
       // The reference falls back to flat slices for an almost replaced body.
       final useMaterial = depth > 0 && bodyScale > .001;
@@ -589,7 +601,7 @@ class AvatarPainter extends CustomPainter {
         }
       }
     }
-    _ribbons(canvas, ribbons, front: true);
+    _ribbons(canvas, ribbons, front: true, image: layers[true]);
     _marks(canvas, current, bounds, density);
     if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
@@ -1176,9 +1188,9 @@ class AvatarPainter extends CustomPainter {
   }
 
   void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
-      {required bool front}) {
+      {required bool front, ({ui.Image image, Rect bounds})? image}) {
     if (pieces.isEmpty) return;
-    if (ribbonImages[front] case final image?) {
+    if (image != null) {
       _drawMaterialImage(canvas, image, opacity: 1);
       return;
     }
@@ -1243,6 +1255,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
       oldDelegate.ribbonImages != ribbonImages ||
+      oldDelegate.ribbonCanvasLive != ribbonCanvasLive ||
       liveBodyImage != null ||
       oldDelegate.surface != surface ||
       oldDelegate.markSurfaces != markSurfaces ||

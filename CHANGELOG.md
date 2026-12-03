@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Composite fitted Canvas2D ribbon textures in live glass and fluffy Web avatars.
 - Use Canvas2D ribbon coverage in Web image exports of glass and fluffy avatars.
 - Keep custom Web export viewports on the browser rasterizer, including fractional crops and flat thumbnails.
 - Render flat Web thumbnails from the standalone SVG used by the reference still mode.

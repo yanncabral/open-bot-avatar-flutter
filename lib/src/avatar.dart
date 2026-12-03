@@ -20,6 +20,7 @@ import 'volume.dart';
 import 'motion.dart';
 import 'painter.dart';
 import 'render_resources.dart';
+import 'ribbon_canvas_live.dart';
 import 'srgb.dart';
 
 export 'painter.dart' show AvatarMaterial, AvatarRenderer;
@@ -203,6 +204,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   FlatBodyResolver? _flatResolver;
   final _flatBitmapCache = FlatBodyBitmapCache();
   final _flatCanvasLive = kIsWeb ? FlatCanvasLive() : null;
+  final _ribbonCanvasLive = kIsWeb ? RibbonCanvasLive() : null;
   final _sceneLayerCache = AvatarSceneLayerCache();
   FluffyBodyImage? _coat;
   ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
@@ -1089,6 +1091,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             final browserCanvas =
                 _useBrowserCanvas && constraints.biggest.isFinite;
             if (!browserCanvas) _flatCanvasLive?.clear();
+            final browserRibbons = kIsWeb &&
+                widget.renderer == AvatarRenderer.canvas &&
+                !widget.still &&
+                _material != AvatarMaterial.flat &&
+                _customMaterial == null &&
+                widget.color.a >= 1 &&
+                constraints.biggest.isFinite;
+            if (!browserRibbons) _ribbonCanvasLive?.clear();
             return CustomPaint(
               painter: AvatarPainter(
                 geometry: _geometry,
@@ -1107,6 +1117,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 flatResolver: _usesFlatResolver ? _flatResolver : null,
                 flatBitmapCache: _flatBitmapCache,
                 flatCanvasLive: browserCanvas ? _flatCanvasLive : null,
+                ribbonCanvasLive: browserRibbons ? _ribbonCanvasLive : null,
                 retainLiveView: widget.renderer == AvatarRenderer.canvas,
                 surface: _surface,
                 liveBodyImage: _customMaterial == null &&
@@ -1145,6 +1156,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _customMarkCache.clear();
     _flatBitmapCache.clear();
     _flatCanvasLive?.dispose();
+    _ribbonCanvasLive?.dispose();
     _sceneLayerCache.clear();
     _surface?.dispose();
     _coat?.image.dispose();

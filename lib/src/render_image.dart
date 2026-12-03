@@ -11,7 +11,7 @@ import 'fluffy_body.dart';
 import 'marks.dart';
 import 'motion.dart';
 import 'painter.dart';
-import 'render_resources.dart';
+import 'ribbon_canvas_live.dart';
 import 'srgb.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
@@ -115,7 +115,7 @@ Future<Image> renderAvatarImage({
       AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
   SurfaceRenderer? surface;
   FluffyBodyImage? bodyImage;
-  final ribbonImages = <bool, FluffyBodyImage>{};
+  RibbonBitmaps ribbonImages = const {};
   final markImages = <Object, FluffyBodyImage>{};
   final markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer>{};
   final customMarkCache =
@@ -249,23 +249,10 @@ Future<Image> renderAvatarImage({
             color: color,
             eyeColor: eyeColor,
           ),
-          logicalSize);
+          logicalSize,
+          ribbonsOnly: true);
       if (capture != null) {
-        for (final front in [false, true]) {
-          final layer = capture.ribbons(front: front, margin: 3);
-          if (layer.draws.isEmpty) continue;
-          final (texture, _, _) = await loadInRenderZone(
-              () => textureFlatCanvas(layer, density, Offset.zero));
-          if (texture != null) {
-            ribbonImages[front] = (
-              image: texture.image,
-              bounds: (texture.pixelOffset / density) &
-                  (Size(texture.image.width.toDouble(),
-                          texture.image.height.toDouble()) /
-                      density),
-            );
-          }
-        }
+        ribbonImages = await uploadRibbonLayers(capture, density, Offset.zero);
       }
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
@@ -319,9 +306,7 @@ Future<Image> renderAvatarImage({
     customMarkCache?.clear();
     surface?.dispose();
     bodyImage?.image.dispose();
-    for (final ribbon in ribbonImages.values) {
-      ribbon.image.dispose();
-    }
+    disposeRibbonLayers(ribbonImages);
     for (final mark in markImages.values) {
       mark.image.dispose();
     }
