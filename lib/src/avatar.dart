@@ -456,6 +456,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   final _animator = AvatarAnimator();
   bool _reduce = false;
   double _time = 0;
+  double? _reducedSince;
   double? _due;
   bool _highRefresh = false;
   Object? _lastEyes;
@@ -476,6 +477,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
   AvatarMood get _targetMood => widget.controller?.mood ?? widget.mood;
   bool get _still => _reduce || widget.still;
+  double get _hostTime =>
+      SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds /
+      Duration.microsecondsPerSecond;
+  double get _poseTime =>
+      _time + (_reducedSince == null ? 0 : _hostTime - _reducedSince!);
   Offset? get _lookAt =>
       widget.controller == null ? widget.lookAt : widget.controller!.lookAt;
   bool get _holdGaze => widget.controller?.holdGaze ?? widget.holdGaze;
@@ -601,10 +607,18 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _updateMotionPreference() {
-    _reduce = widget.reducedMotion ??
+    final reduce = widget.reducedMotion ??
         MediaQuery.maybeOf(context)?.disableAnimations ??
         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
             .disableAnimations;
+    if (reduce == _reduce) return;
+    if (reduce) {
+      _reducedSince = _hostTime;
+    } else {
+      _time = _poseTime;
+      _reducedSince = null;
+    }
+    _reduce = reduce;
   }
 
   @override
@@ -711,7 +725,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   bool _publish() {
     final current = _advance();
-    final frame = AvatarFrame(current.pose, widget.still ? 0 : _time, _still);
+    final frame =
+        AvatarFrame(current.pose, widget.still ? 0 : _poseTime, _still);
     final bounds = _geometry.volume(_depth).bounds;
     final marks = frame.layoutMarks(bounds, _geometry.seed);
     _prepareMarkSurfaces(marks);
@@ -978,9 +993,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final step = _animator.step(
       // Transitions and state age use the host clock, even when the
       // animation ticker is parked or motion is reduced.
-      now:
-          SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds /
-              Duration.microsecondsPerSecond,
+      now: _hostTime,
       state: state,
       mood: mood,
       target: lookAt ?? _sampledPointerTarget,
@@ -988,8 +1001,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       reducedMotion: _reduce,
     );
     return (
-      pose:
-          step.poseAt(avatarId: widget.definition.id, time: _time, view: view),
+      pose: step.poseAt(
+          avatarId: widget.definition.id, time: _poseTime, view: view),
       moving: step.moving
     );
   }

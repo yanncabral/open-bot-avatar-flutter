@@ -80,7 +80,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('reduced motion advances state age on a controller update',
+  testWidgets('reduced motion samples host clocks on a controller update',
       (tester) async {
     final samples = <(double, double)>[];
     final controller = AvatarController(
@@ -94,19 +94,24 @@ void main() {
       ),
     );
     addTearDown(controller.dispose);
-    await tester.pumpWidget(Center(
-      child: OpenBotAvatar(
-        definition: definition,
-        controller: controller,
-        reducedMotion: true,
-      ),
-    ));
+    Widget avatar(bool reducedMotion) => Center(
+          child: OpenBotAvatar(
+            definition: definition,
+            controller: controller,
+            reducedMotion: reducedMotion,
+          ),
+        );
+    await tester.pumpWidget(avatar(true));
     expect(samples.last, (0.0, .25));
     tester.binding.scheduleFrame();
     await tester.pump(const Duration(seconds: 2));
     controller.mood = AvatarMood.happy;
-    expect(samples.last.$1, 0);
+    expect(samples.last.$1, closeTo(2, .001));
     expect(samples.last.$2, closeTo(2.25, .001));
+    await tester.pumpWidget(avatar(false));
+    expect(samples.last.$1, closeTo(2, .001));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(samples.last.$1, greaterThan(2));
     await tester.pumpWidget(const SizedBox());
   });
 
