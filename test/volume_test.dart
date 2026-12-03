@@ -139,6 +139,18 @@ void main() {
     }
   });
 
+  test('overlapping contours follow the reference cutout threshold', () {
+    const eyes = AvatarEyes(x: 38, y: 50, spacing: 16, scale: 1);
+    const body = 'M20.25 20.25H74.25V79.75H20.25Z';
+    for (final (right, parts) in [(80, 1), (81, 2)]) {
+      final polygons = <List<Offset>>[];
+      final outline = parseAvatarPath('$body M65 39.25V59.75H$right V39.25Z',
+          polygons: polygons);
+      final avatar = AvatarVolume(outline, eyes, 0, polygons: polygons);
+      expect(avatar.depthSlices, hasLength(parts));
+    }
+  });
+
   test('a symmetric cutout prevents a part from revolving', () {
     const body = 'M5 35H55V65H5Z M65 45H95V55H65Z';
     const eyes = AvatarEyes(x: 30, y: 40, spacing: 10, scale: 1);

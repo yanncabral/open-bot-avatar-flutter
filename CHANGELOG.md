@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference classification of overlapping contours as cutouts or parts.
 - Match the reference symmetry test on fractional contour edges in multipart avatars.
 - Reject exterior fluffy triangle samples before interpolating them.
 - Use the reference fiber tile for shading around fluffy eyes and align its mip reduction.

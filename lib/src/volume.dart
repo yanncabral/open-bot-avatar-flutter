@@ -165,43 +165,49 @@ class AvatarVolume {
       return;
     }
 
+    late final edges = [for (final contour in contours) ...contour.edges];
     final solids = <_Contour>[];
     final holes = <({_Contour contour, Offset probe})>[];
     for (final contour in contours) {
-      var filled = 0;
+      if (contours.length == 1) {
+        solids.add(contour);
+        break;
+      }
+      var inside = 0;
       var empty = 0;
       Offset? probe;
       final box = contour.bounds;
-      final probeStep = box.width * box.height < 900 ? .5 : 1.0;
-      for (var y = box.top.floor() + probeStep / 2;
-          y < box.bottom;
-          y += probeStep) {
-        for (var x = box.left.floor() + probeStep / 2;
-            x < box.right;
-            x += probeStep) {
-          final p = Offset(x, y);
-          if (!contour.path.contains(p)) continue;
-          if (outline.contains(p)) {
-            filled++;
-          } else {
+      final step = box.width * box.height < 900 ? .5 : 1.0;
+      final left = box.left.floor() + step / 2;
+      final columns = ((box.right - left) / step).ceil();
+      final own = Uint8List(columns);
+      final whole = Uint8List(columns);
+      for (var y = box.top.floor() + step / 2; y < box.bottom; y += step) {
+        _VolumePart._scanRow(contour.edges, y, left, step, own);
+        _VolumePart._scanRow(edges, y, left, step, whole);
+        for (var column = 0; column < columns; column++) {
+          if (own[column] == 0) continue;
+          inside++;
+          if (whole[column] == 0) {
             empty++;
-            probe ??= p;
+            probe ??= Offset(left + column * step, y);
           }
         }
       }
-      if (probe != null && empty / (filled + empty) > .6) {
+      if (probe != null && empty / inside > .6) {
         holes.add((contour: contour, probe: probe));
       } else {
         solids.add(contour);
       }
     }
 
-    final axis = depth <= 0 ? null : _horizontalAxis(contours, solids, bounds);
+    final axis = depth <= 0 ? null : _horizontalAxis(edges, solids, bounds);
     final parts = _parts;
     for (final solid in solids) {
       final cuts = [
         for (final hole in holes)
-          if (solid.path.contains(hole.probe)) hole.contour,
+          if (_VolumePart._polygonContains(solid.edges, hole.probe))
+            hole.contour,
       ];
       final sources = [solid.index, ...cuts.map((c) => c.index)];
       if (depth <= 0) {
@@ -434,13 +440,11 @@ class _Contour {
   late final Rect bounds;
 }
 
-double? _horizontalAxis(
-    List<_Contour> contours, List<_Contour> solids, Rect bounds) {
+double? _horizontalAxis(List<_Edge> edges, List<_Contour> solids, Rect bounds) {
   if (solids.length < 2 || bounds.width < 1.1 * bounds.height) return null;
   final axis = bounds.center.dy;
   if (solids.any((solid) => (solid.bounds.center.dy - axis).abs() > 1.5))
     return null;
-  final edges = [for (final contour in contours) ...contour.edges];
   final left = bounds.left + .5;
   final columns = (bounds.right - left).ceil();
   final top = Uint8List(columns);
