@@ -1,5 +1,6 @@
 ## 0.6.8
 
+- Match the upstream name trimming and unknown body field diagnostics for JSON imports.
 - Keep still widget updates independent of the live animator.
 - Let custom poses distinguish an omitted state age from an explicit zero.
 - Decode the packed glass distance field accurately before interpolating it.

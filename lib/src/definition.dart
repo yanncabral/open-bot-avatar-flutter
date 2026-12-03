@@ -54,6 +54,10 @@ class AvatarValidation {
   bool get ok => value != null;
 }
 
+// Use the reference's ECMAScript whitespace set. Dart's String.trim also
+// strips U+0085, which counts toward the upstream name length.
+final _nameContent = RegExp(r'\S(?:.*\S)?', dotAll: true);
+
 /// Checks a definition and optionally returns its path in canonical SVG form.
 AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
   final Object? json;
@@ -74,7 +78,8 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
       !RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$').hasMatch(id)) {
     errors.add('id must be a lowercase slug of 1-40 chars [a-z0-9-]');
   }
-  final name = json['name'] is String ? (json['name'] as String).trim() : '';
+  final rawName = json['name'];
+  final name = rawName is String ? _nameContent.stringMatch(rawName) ?? '' : '';
   if (name.isEmpty ||
       name.length > 40 ||
       RegExp(r'[\x00-\x1f<>]').hasMatch(name)) {
@@ -84,7 +89,11 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
   final body = json['body'];
   String? data;
   if (body is Map<Object?, Object?>) {
-    _checkFields(body, 'body.', const ['path'], errors);
+    for (final key in body.keys) {
+      if (key != 'path') {
+        errors.add('unknown field "body.$key" (only "path" is allowed)');
+      }
+    }
     final path = body['path'];
     if (path is String) {
       data = path;

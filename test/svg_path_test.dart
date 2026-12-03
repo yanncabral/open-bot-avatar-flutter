@@ -65,6 +65,18 @@ void main() {
     expect(validateAvatar(input).value?.path, (input['body'] as Map)['path']);
   });
 
+  test('JSON name normalization preserves upstream whitespace semantics', () {
+    final input = {
+      'version': 1,
+      'id': 'name-space',
+      'name': '\uFEFF \u0085Avatar\u0085 \u00A0',
+      'body': {'path': 'M20 20H80V80H20Z'},
+      'eyes': {'x': 50, 'y': 50, 'spacing': 15, 'scale': 1},
+    };
+    expect(validateAvatar(input).value?.name, '\u0085Avatar\u0085');
+    expect(validateAvatar({...input, 'name': '\uFEFF \u00A0'}).ok, isFalse);
+  });
+
   test('accepts a closing command after the maximum number of segments', () {
     AvatarValidation validate(String path) => validateAvatar({
           'version': 1,
@@ -146,7 +158,7 @@ void main() {
     expect(result.errors, [
       'version must be 1',
       startsWith('id must be a lowercase slug'),
-      startsWith('unknown field "body.extra"'),
+      'unknown field "body.extra" (only "path" is allowed)',
       'eyes.spacing, eyes.scale must be finite numbers',
       startsWith('body.path:'),
     ]);
