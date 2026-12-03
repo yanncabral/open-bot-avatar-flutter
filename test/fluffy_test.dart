@@ -21,6 +21,14 @@ import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('very narrow sockets use the reference minimum width for openness', () {
+    const box = Rect.fromLTWH(0, 0, .005, .02);
+    final socket = FluffySocket(Path()..addOval(box), 1, bounds: box);
+    final t = (socket.height / .01 - .35) / 1.15;
+    expect(socket.openness, closeTo(t * t * (3 - 2 * t), 1e-12));
+    expect(socket.openness, lessThan(1));
+  });
+
   test('coat detail matches the upstream on both sides of each threshold', () {
     // fluffyDetail from upstream e10afe4. Values are model pixels per unit.
     const cases = [

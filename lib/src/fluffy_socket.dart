@@ -31,7 +31,7 @@ class FluffySocket {
     final ratio = bounds.height / width;
     final exposure = FluffySocket.exposure(bounds.size);
     height = bounds.height * exposure;
-    final t = ((height / width - .35) / 1.15).clamp(0.0, 1.0);
+    final t = ((height / math.max(.01, width) - .35) / 1.15).clamp(0.0, 1.0);
     openness = t * t * (3 - 2 * t);
     final outline = List.generate(96, (i) {
       final p =
@@ -200,7 +200,8 @@ class FluffySocket {
     }
     return (
       distance: distance * (1.5 - .5 * openness),
-      local: Offset(2 * q.dx / width, 2 * q.dy / math.max(.01, height)),
+      local: Offset(
+          2 * q.dx / math.max(.01, width), 2 * q.dy / math.max(.01, height)),
       openness: openness,
       outward: outward,
     );

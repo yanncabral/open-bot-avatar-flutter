@@ -402,7 +402,7 @@ class FluffyFrame {
                 gathered *
                 lip *
                 (.40 + .60 * (eye?.openness ?? 0)));
-        if (id < 0 && layer == 0 && eye != null) {
+        if (id < 0 && layer == 0 && eye != null && d < 3.7) {
           final curve = eye.local * .94;
           final dome = math.sqrt(math.max(.02, 1 - curve.distanceSquared));
           final norm = math.sqrt(curve.distanceSquared + dome * dome);
