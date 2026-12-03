@@ -924,7 +924,7 @@ class _VolumePart {
         return Offset(math.min(height, rowHeights[inside]), y);
       }
 
-      final path = Path();
+      final path = Path()..fillType = PathFillType.evenOdd;
       final contours = <List<Offset>>[];
       var row = 0;
       while (row < rows) {
@@ -1038,7 +1038,7 @@ class _VolumePart {
           origin.dy + top * step + y * step);
     }
 
-    final path = Path();
+    final path = Path()..fillType = PathFillType.evenOdd;
     final contours = <List<Offset>>[];
     var inset = double.infinity;
     var pointIndex = 0;

@@ -4,7 +4,7 @@
 - Match upstream identifiers for CSS scenes and opaque SVG ribbon gradients.
 - Normalize authored silhouettes before measuring, rendering, and building slices.
 - Match the reference arithmetic for lateral slice rims and padded CSS boxes.
-- Use the reference even-odd fill rule for generated slices in SVG and CSS Scene markup.
+- Use the reference even-odd fill rule for each generated slice in Scene rendering and SVG exports.
 - Round standalone SVG body motion and projection matrices separately, as in the reference, and cancel the root transform for ribbons and marks.
 - Export layered Scene frames through `renderAvatarImage`, including fractional pixel ratios.
 - Keep the full visible slice detail in flat thumbnails, use the same thumbnail rasterization for Scene and Canvas, and expose thumbnail mode in image exports.

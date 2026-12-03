@@ -569,8 +569,13 @@ void main() {
     }
   });
 
-  test('generated slice exports use the reference even-odd fill rule', () {
+  test('generated slice paths use the reference even-odd fill rule', () {
     final definition = getAvatarExample('mug')!;
+    final volume = AvatarGeometry(definition).volume(6);
+    for (final slice in [...volume.depthSlices, ...volume.horizontalSlices]) {
+      expect(slice.outline.fillType,
+          slice.contours == null ? PathFillType.nonZero : PathFillType.evenOdd);
+    }
     final scene = renderAvatarScene(definition: definition);
     for (final axis in ['x', 'z']) {
       final stack =
