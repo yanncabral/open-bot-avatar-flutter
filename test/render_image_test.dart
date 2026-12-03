@@ -583,6 +583,45 @@ void main() {
     expect(rgba.getUint8(4 * (48 * image.width + 1) + 3), 255);
   });
 
+  test('glass SVG marks export without a texture for the hidden body',
+      () async {
+    final mark = AvatarMarkDefinition(
+        id: 'diamond',
+        builder: (_) => [AvatarMarkPart.svg('M0 -16L16 0L0 16L-16 0Z')]);
+    final pose = AvatarPose()..showMark(mark);
+    Future<List<(int, int)>> capture(double depth) async {
+      final allocations = <(int, int)>[];
+      final previous = Image.onCreate;
+      Image.onCreate = (image) {
+        allocations.add((image.width, image.height));
+        previous?.call(image);
+      };
+      try {
+        final image = await renderAvatarImage(
+          definition: getAvatarExample('mug')!,
+          depth: depth,
+          pose: pose,
+          material: AvatarMaterial.glass,
+        );
+        try {
+          final data = (await image.toByteData())!;
+          expect(data.getUint8(4 * (53 * image.width + 50) + 3),
+              inInclusiveRange(30, 245));
+        } finally {
+          image.dispose();
+        }
+        return allocations;
+      } finally {
+        Image.onCreate = previous;
+      }
+    }
+
+    await FlatBodyResolver.load();
+    final withoutBody = await capture(0);
+    expect(withoutBody, isNotEmpty);
+    expect(await capture(6), withoutBody);
+  }, skip: kIsWeb ? 'Image creation hooks are native only' : false);
+
   test('a zoomed flat export limits its sample atlas to the visible crop',
       () async {
     final allocations = <(int, int)>[];

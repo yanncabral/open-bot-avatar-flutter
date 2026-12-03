@@ -119,12 +119,12 @@ Future<Image> renderAvatarImage({
         }
       }
 
+      final showBody =
+          depth > 0 && AvatarPainter.scaleForBody(current.pose) > .001;
       if (!fluffy &&
-          (depth > 0 || marks.any((entry) => entry.part.capsule != null))) {
+          (showBody || marks.any((entry) => entry.part.capsule != null))) {
         surface = await prepare(volume, depth > 0 && highQuality);
-      } else if (fluffy &&
-          depth > 0 &&
-          AvatarPainter.scaleForBody(current.pose) > .001) {
+      } else if (fluffy && showBody) {
         try {
           bodyImage = await renderFluffyBody(
               geometry, volume, current.pose, color, eyeColor, density);
@@ -133,52 +133,46 @@ Future<Image> renderAvatarImage({
           surface = await prepare(volume, highQuality);
         }
       }
-      if (surface != null || fluffy || depth == 0) {
-        final outlines = <AvatarMarkOutlineKey, Path>{};
-        final capsules = <Rect>{};
-        for (final entry in marks) {
-          final part = entry.part;
-          final capsule = part.capsule;
-          if (fluffy &&
-              capsule != null &&
-              !capsule.isEmpty &&
-              capsule.isFinite) {
-            if (capsule.height / capsule.width > 32) {
-              surface ??= await prepare(volume, depth > 0 && highQuality);
-              continue;
-            }
-            capsules.add(capsule);
+      final outlines = <AvatarMarkOutlineKey, Path>{};
+      final capsules = <Rect>{};
+      for (final entry in marks) {
+        final part = entry.part;
+        final capsule = part.capsule;
+        if (fluffy && capsule != null && !capsule.isEmpty && capsule.isFinite) {
+          if (capsule.height / capsule.width > 32) {
+            surface ??= await prepare(volume, depth > 0 && highQuality);
             continue;
           }
-          final key = part.outlineKey;
-          final path = part.outline;
-          if (key == null || path == null) continue;
-          outlines[key] = path;
+          capsules.add(capsule);
+          continue;
         }
-        for (final capsule in capsules) {
+        final key = part.outlineKey;
+        final path = part.outline;
+        if (key == null || path == null) continue;
+        outlines[key] = path;
+      }
+      for (final capsule in capsules) {
+        try {
+          markImages[capsule] =
+              await renderFluffyCapsule(capsule, color, density);
+        } on Exception {
+          surface ??= await prepare(volume, depth > 0 && highQuality);
+        }
+      }
+      for (final MapEntry(key: key, value: path) in outlines.entries) {
+        final model = AvatarVolume.forMark(path, svg: key.svg, box: key.bounds);
+        if (model == null) continue;
+        if (fluffy) {
           try {
-            markImages[capsule] =
-                await renderFluffyCapsule(capsule, color, density);
+            markImages[key] = await renderFluffyMark(model, color, density);
+            continue;
           } on Exception {
-            surface ??= await prepare(volume, depth > 0 && highQuality);
+            // Render the outline with the shader when the mesh fails.
           }
         }
-        for (final MapEntry(key: key, value: path) in outlines.entries) {
-          final model =
-              AvatarVolume.forMark(path, svg: key.svg, box: key.bounds);
-          if (model == null) continue;
-          if (fluffy) {
-            try {
-              markImages[key] = await renderFluffyMark(model, color, density);
-              continue;
-            } on Exception {
-              // Render the outline with the shader when the mesh fails.
-            }
-          }
-          final renderer = await prepare(
-              model, SurfaceRenderer.markHighQuality(model, density));
-          if (renderer != null) markSurfaces[key] = renderer;
-        }
+        final renderer = await prepare(
+            model, SurfaceRenderer.markHighQuality(model, density));
+        if (renderer != null) markSurfaces[key] = renderer;
       }
     }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
