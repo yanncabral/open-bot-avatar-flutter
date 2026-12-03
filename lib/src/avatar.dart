@@ -976,7 +976,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final hold = _holdGaze;
     _sampledPointerTarget = lookAt == null && !hold ? _pointerTarget() : null;
     final step = _animator.step(
-      now: _time,
+      // Transitions and state age use the host clock, even when the
+      // animation ticker is parked or motion is reduced.
+      now:
+          SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds /
+              Duration.microsecondsPerSecond,
       state: state,
       mood: mood,
       target: lookAt ?? _sampledPointerTarget,
