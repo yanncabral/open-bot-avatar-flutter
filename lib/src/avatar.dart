@@ -196,6 +196,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   final _customMarkCache = AvatarMaterialMarkCache();
   SurfaceRenderer? _surface;
   FlatBodyResolver? _flatResolver;
+  final _flatAtlasCache = FlatBodyAtlasCache();
   FluffyBodyImage? _coat;
   ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
   _CoatKey? _coatKey;
@@ -981,6 +982,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 customMaterial: widget.customMaterial,
                 customMarkCache: _customMarkCache,
                 flatResolver: _flatResolver,
+                flatAtlasCache: _flatAtlasCache,
                 retainFlatView: true,
                 surface: _surface,
                 liveBodyImage: widget.customMaterial == null &&
@@ -1017,6 +1019,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _surfaceGeneration++;
     _clearMarkSurfaces();
     _customMarkCache.clear();
+    _flatAtlasCache.clear();
     _surface?.dispose();
     _coat?.image.dispose();
     _previousCoat?.coat.image.dispose();

@@ -46,6 +46,15 @@ class FlatBodyResolver {
 
   void paint(Canvas canvas, Picture body, Rect pixels, double density,
       Offset pixelPhase) {
+    final atlas = bake(body, pixels, density, pixelPhase);
+    try {
+      paintAtlas(canvas, atlas, pixels, density, pixelPhase);
+    } finally {
+      atlas.dispose();
+    }
+  }
+
+  Image bake(Picture body, Rect pixels, double density, Offset pixelPhase) {
     const offsets = [
       Offset(.125, .375),
       Offset(-.375, .125),
@@ -68,35 +77,35 @@ class FlatBodyResolver {
     }
     final tiled = atlas.endRecording();
     try {
-      final image =
-          tiled.toImageSync((2 * width).toInt(), (2 * height).toInt());
-      try {
-        final origin = (pixels.topLeft - pixelPhase) / density;
-        final shader = _program.fragmentShader();
-        try {
-          shader
-            ..setFloat(0, width)
-            ..setFloat(1, height)
-            ..setFloat(2, origin.dx)
-            ..setFloat(3, origin.dy)
-            ..setFloat(4, density)
-            ..setImageSampler(0, image);
-          final bounds = origin & Size(width / density, height / density);
-          if (kIsWeb) {
-            // CanvasKit retains the shader's uniform storage until it
-            // rasterizes the command. Finish that draw before disposing it.
-            _paintWeb(canvas, shader, bounds, width, height, density);
-          } else {
-            canvas.drawRect(bounds, Paint()..shader = shader);
-          }
-        } finally {
-          shader.dispose();
-        }
-      } finally {
-        image.dispose();
-      }
+      return tiled.toImageSync((2 * width).toInt(), (2 * height).toInt());
     } finally {
       tiled.dispose();
+    }
+  }
+
+  void paintAtlas(Canvas canvas, Image atlas, Rect pixels, double density,
+      Offset pixelPhase) {
+    final width = pixels.width, height = pixels.height;
+    final origin = (pixels.topLeft - pixelPhase) / density;
+    final shader = _program.fragmentShader();
+    try {
+      shader
+        ..setFloat(0, width)
+        ..setFloat(1, height)
+        ..setFloat(2, origin.dx)
+        ..setFloat(3, origin.dy)
+        ..setFloat(4, density)
+        ..setImageSampler(0, atlas);
+      final bounds = origin & Size(width / density, height / density);
+      if (kIsWeb) {
+        // CanvasKit retains the shader's uniform storage until it
+        // rasterizes the command. Finish that draw before disposing it.
+        _paintWeb(canvas, shader, bounds, width, height, density);
+      } else {
+        canvas.drawRect(bounds, Paint()..shader = shader);
+      }
+    } finally {
+      shader.dispose();
     }
   }
 
@@ -119,5 +128,25 @@ class FlatBodyResolver {
     } finally {
       resolved.dispose();
     }
+  }
+}
+
+// Owned by the mounted widget so it can release the last atlas on disposal.
+class FlatBodyAtlasCache {
+  Object? _key;
+  Image? _atlas;
+
+  Image? find(Object key) => _key == key ? _atlas : null;
+
+  void replace(Object key, Image atlas) {
+    clear();
+    _key = key;
+    _atlas = atlas;
+  }
+
+  void clear() {
+    _atlas?.dispose();
+    _atlas = null;
+    _key = null;
   }
 }

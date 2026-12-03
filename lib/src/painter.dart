@@ -320,6 +320,7 @@ class AvatarPainter extends CustomPainter {
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
+      this.flatAtlasCache,
       this.retainFlatView = false,
       this.flatPixelPhase = Offset.zero,
       this.surface,
@@ -338,6 +339,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
+  final FlatBodyAtlasCache? flatAtlasCache;
   final bool retainFlatView;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
@@ -422,6 +424,7 @@ class AvatarPainter extends CustomPainter {
       }
     } else {
       _flatView = null;
+      flatAtlasCache?.clear();
     }
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
@@ -453,6 +456,31 @@ class AvatarPainter extends CustomPainter {
               density,
               flatPixelPhase)
           : null;
+      final cache = flatAtlasCache;
+      final atlasKey = cache != null && modelBounds != null && _flatView != null
+          ? (
+              project,
+              modelBounds,
+              density,
+              flatPixelPhase,
+              pose.lift,
+              pose.roll,
+              pose.sx,
+              pose.sy,
+            )
+          : null;
+      if (atlasKey != null) {
+        final atlas = cache!.find(atlasKey);
+        if (atlas != null) {
+          resolver!
+              .paintAtlas(canvas, atlas, modelBounds!, density, flatPixelPhase);
+          // Only bodies without ribbons or marks can have a retained view.
+          canvas.restore();
+          return;
+        }
+      } else {
+        cache?.clear();
+      }
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
@@ -495,8 +523,16 @@ class AvatarPainter extends CustomPainter {
       if (recorder != null) {
         final picture = recorder.endRecording();
         try {
-          resolver!
-              .paint(canvas, picture, modelBounds!, density, flatPixelPhase);
+          if (atlasKey == null) {
+            resolver!
+                .paint(canvas, picture, modelBounds!, density, flatPixelPhase);
+          } else {
+            final atlas =
+                resolver!.bake(picture, modelBounds!, density, flatPixelPhase);
+            cache!.replace(atlasKey, atlas);
+            resolver.paintAtlas(
+                canvas, atlas, modelBounds, density, flatPixelPhase);
+          }
         } finally {
           picture.dispose();
         }
@@ -908,6 +944,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.material != material ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
+      oldDelegate.flatAtlasCache != flatAtlasCache ||
       oldDelegate.retainFlatView != retainFlatView ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
