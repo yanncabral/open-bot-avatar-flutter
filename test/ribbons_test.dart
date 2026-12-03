@@ -108,46 +108,48 @@ void main() {
     }
   });
 
-  test('Canvas paints orbiting ribbons outside the body in a working frame',
-      () async {
-    final avatar = getAvatarExample('mug')!;
-    final geometry = AvatarGeometry(avatar);
-    final scene = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
-    addTearDown(scene.dispose);
-    final painter = AvatarPainter(
-      geometry: geometry,
-      frame: scene,
-      color: const Color(0xffff6a1a),
-      eyeColor: const Color(0xff151515),
-      depth: 6,
-      material: AvatarMaterial.flat,
-    );
-    Future<int> alphaAtRight() async {
-      final recorder = PictureRecorder();
-      painter.paint(Canvas(recorder), const Size.square(100));
-      final picture = recorder.endRecording();
-      final image = await picture.toImage(100, 100);
-      try {
-        final bytes = (await image.toByteData())!;
-        var count = 0;
-        for (var y = 10; y < 90; y++) {
-          for (var x = 90; x < 100; x++) {
-            if (bytes.getUint8((y * 100 + x) * 4 + 3) > 127) count++;
+  for (final renderer in AvatarRenderer.values) {
+    test('${renderer.name} paints orbiting ribbons outside the body', () async {
+      final avatar = getAvatarExample('mug')!;
+      final geometry = AvatarGeometry(avatar);
+      final scene = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+      addTearDown(scene.dispose);
+      final painter = AvatarPainter(
+        geometry: geometry,
+        frame: scene,
+        color: const Color(0xffff6a1a),
+        eyeColor: const Color(0xff151515),
+        depth: 6,
+        material: AvatarMaterial.flat,
+        renderer: renderer,
+      );
+      Future<int> alphaAtRight() async {
+        final recorder = PictureRecorder();
+        painter.paint(Canvas(recorder), const Size.square(100));
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(100, 100);
+        try {
+          final bytes = (await image.toByteData())!;
+          var count = 0;
+          for (var y = 10; y < 90; y++) {
+            for (var x = 90; x < 100; x++) {
+              if (bytes.getUint8((y * 100 + x) * 4 + 3) > 127) count++;
+            }
           }
+          return count;
+        } finally {
+          image.dispose();
+          picture.dispose();
         }
-        return count;
-      } finally {
-        image.dispose();
-        picture.dispose();
       }
-    }
 
-    final idle = await alphaAtRight();
-    scene.value = AvatarFrame(AvatarPose(ribbons: .9, sweep: 4), 0, false);
-    expect(await alphaAtRight(), greaterThan(idle + 10));
-    scene.value = AvatarFrame(AvatarPose(ribbons: .9, sweep: 4), 0, true);
-    expect(await alphaAtRight(), idle);
-  });
+      final idle = await alphaAtRight();
+      scene.value = AvatarFrame(AvatarPose(ribbons: .9, sweep: 4), 0, false);
+      expect(await alphaAtRight(), greaterThan(idle + 10));
+      scene.value = AvatarFrame(AvatarPose(ribbons: .9, sweep: 4), 0, true);
+      expect(await alphaAtRight(), idle);
+    });
+  }
 
   test('ribbon palettes interpret Display P3 in sRGB coordinates', () {
     const p3 = Color.from(

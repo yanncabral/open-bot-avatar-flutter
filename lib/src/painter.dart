@@ -1194,6 +1194,10 @@ class AvatarPainter extends CustomPainter {
       _drawMaterialImage(canvas, image, opacity: 1);
       return;
     }
+    // The CSS scene uses an SVG overlay with coordinates serialized to two
+    // decimals. The live canvas uses the original floating-point vertices.
+    Offset scenePoint(Offset point) =>
+        Offset(eyePathCoordinate(point.dx), eyePathCoordinate(point.dy));
     final palette = geometry.colorsForRibbons(color);
     for (final piece in pieces) {
       if (piece.front != front) continue;
@@ -1220,7 +1224,9 @@ class AvatarPainter extends CustomPainter {
         canvas.drawRibbon(piece.points, piece.start, end, colors, front: front);
         continue;
       }
-      final path = Path()..addPolygon(piece.points, true);
+      final points =
+          _liveScene ? piece.points.map(scenePoint).toList() : piece.points;
+      final path = Path()..addPolygon(points, true);
       if (canvas is _SvgCanvas) {
         canvas.drawGradient(path, piece.start, end, colors,
             pathData: () => _svgRibbonPolygon(piece.points));
@@ -1230,8 +1236,11 @@ class AvatarPainter extends CustomPainter {
         canvas.drawPath(
             path,
             Paint()
-              ..shader =
-                  ui.Gradient.linear(piece.start, end, colors, [0, .5, 1]));
+              ..shader = ui.Gradient.linear(
+                  _liveScene ? scenePoint(piece.start) : piece.start,
+                  _liveScene ? scenePoint(end) : end,
+                  colors,
+                  [0, .5, 1]));
       }
     }
   }

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Use the upstream SVG coordinate precision for ribbons in the layered scene renderer.
 - Preserve group opacity for translucent flat Web avatars in live views, thumbnails, and image exports.
 - Apply fractional Web viewport coverage to the complete material image so the margins agree across Flutter renderers.
 - Keep the Canvas2D ribbon coverage in cropped and zoomed glass and fluffy Web exports.
