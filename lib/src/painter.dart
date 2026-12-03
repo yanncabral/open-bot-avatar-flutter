@@ -781,6 +781,12 @@ class AvatarPainter extends CustomPainter {
                   _sceneRound(plane.slope.dy, 10000)),
             )
           : plane;
+      // CSS also hides backfaces after rounding the scene's transforms.
+      if (sceneEyes &&
+          project.cy * project.cp - project.normalDepth(paintedPlane.slope) <
+              0) {
+        continue;
+      }
       final halfWidth = width * (plain ? .5 : 1.02);
       final open = i == 0 ? eyeInputs.left : eyeInputs.right;
       final pill = plain && (eyePaths != null || flatThumbnail)

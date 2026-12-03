@@ -202,6 +202,33 @@ void main() {
         isNot(orderedEquals(baseline)));
   });
 
+  test('Scene hides eye layers turned away by rounded CSS rotation', () {
+    final definition = getAvatarExample('mug')!;
+    final pose = AvatarPose(yaw: math.pi / 2 - .000002, pitch: 0);
+    final css = buildAvatarSceneFrame(
+      definition: definition,
+      pose: pose,
+      depth: 0,
+    );
+    expect(css.eyes.map((eye) => eye.visible), everyElement(isTrue));
+    expect(css.view, contains('rotateY(1.5708rad)'));
+
+    const ink = Color(0xff151515);
+    final frame = ValueNotifier(AvatarFrame(pose, 0, false));
+    addTearDown(frame.dispose);
+    final capture = _SceneMatrixCapture();
+    AvatarPainter(
+      geometry: AvatarGeometry(definition),
+      frame: frame,
+      color: const Color(0xffffffff),
+      eyeColor: ink,
+      depth: 0,
+      material: AvatarMaterial.flat,
+      renderer: AvatarRenderer.scene,
+    ).paint(capture, const Size.square(96));
+    expect(capture.pathColors, isEmpty);
+  });
+
   test('live scene raises eyes above their canvas surface before a turn',
       () async {
     const size = 800;
@@ -492,9 +519,19 @@ void main() {
 
 class _SceneMatrixCapture implements Canvas {
   final matrices = <Float64List>[];
+  final pathColors = <Color>[];
 
   @override
   void transform(Float64List matrix4) => matrices.add(matrix4);
+
+  @override
+  void translate(double dx, double dy) {}
+
+  @override
+  void scale(double sx, [double? sy]) {}
+
+  @override
+  void rotate(double radians) {}
 
   @override
   void save() {}
@@ -503,7 +540,7 @@ class _SceneMatrixCapture implements Canvas {
   void restore() {}
 
   @override
-  void drawPath(Path path, Paint paint) {}
+  void drawPath(Path path, Paint paint) => pathColors.add(paint.color);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
