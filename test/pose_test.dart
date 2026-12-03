@@ -26,6 +26,33 @@ List<double> values(AvatarPose p) => [
     ];
 
 void main() {
+  test('custom states receive signed explicit ages during pose sampling', () {
+    AvatarStateDefinition state(String id) => AvatarStateDefinition(
+          id: id,
+          startAge: 2,
+          builder: (context) => context.pose(lift: context.stateAge),
+        );
+    final current = state('current');
+    final previous = state('previous');
+    expect(
+        computeAvatarPose(avatarId: 'mug', state: current, stateAge: -.75).lift,
+        -.75);
+    expect(computeAvatarPose(avatarId: 'mug', state: current).lift, 2);
+    expect(
+        computeAvatarPose(
+          avatarId: 'mug',
+          state: current,
+          stateAge: 1,
+          motionBlend: AvatarMotionBlend(
+            state: previous,
+            mood: AvatarMood.neutral,
+            stateAge: -3,
+            progress: .5,
+          ),
+        ).lift,
+        -1);
+  });
+
   test('custom eye arcs use upstream gaze interpolation', () {
     for (final (arc, expected) in [(1.2, .28), (-.2, 1.12)]) {
       final pose = computeAvatarPose(

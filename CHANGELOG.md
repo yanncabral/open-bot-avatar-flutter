@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Pass explicit negative frame times relative to state entry through to custom poses.
 - Preserve the upstream gaze interpolation for custom eye arcs.
 - Match upstream eye clearance when an eye touches the silhouette boundary.
 - Accept a final SVG close command at the upstream drawing-segment limit.

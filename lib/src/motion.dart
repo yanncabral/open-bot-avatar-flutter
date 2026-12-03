@@ -103,7 +103,11 @@ AvatarPose computeAvatarPose({
   mood ??= motion == AvatarMotion.happy ? AvatarMood.happy : AvatarMood.neutral;
   final clock = time.isFinite ? time : 0.0;
   final fallbackAge = state == AvatarState.working ? clock : state.startAge;
-  final age = stateAge != null && stateAge.isFinite ? stateAge : fallbackAge;
+  final age = stateAge != null && stateAge.isFinite
+      ? stateAge
+      : fallbackAge.isFinite
+          ? math.max(0.0, fallbackAge)
+          : 0.0;
   final target = lookAt != null && lookAt.isFinite
       ? Offset(lookAt.dx.clamp(-1.0, 1.0), lookAt.dy.clamp(-1.0, 1.0))
       : null;
@@ -115,7 +119,7 @@ AvatarPose computeAvatarPose({
   final context = AvatarStateContext(
     seed: avatarSeed(avatarId),
     time: clock,
-    stateAge: age.isFinite ? math.max(0.0, age) : 0,
+    stateAge: state is AvatarState ? math.max(0.0, age) : age,
     mood: mood,
     reducedMotion: reducedMotion,
     sway: 1 - .7 * weight,
@@ -393,7 +397,11 @@ class AvatarStateContext {
   });
 
   final int seed;
-  final double time, stateAge, sway;
+  final double time, sway;
+
+  /// Seconds since the state began. Custom poses can use a negative explicit
+  /// age to sample before the start of their animation.
+  final double stateAge;
   final AvatarMood mood;
   final bool reducedMotion;
   double get t => reducedMotion ? 0 : time + noise(seed, 7) * 10;
