@@ -196,7 +196,7 @@ class AvatarVolume {
       }
     }
 
-    final axis = depth <= 0 ? null : _horizontalAxis(outline, solids, bounds);
+    final axis = depth <= 0 ? null : _horizontalAxis(contours, solids, bounds);
     final parts = _parts;
     for (final solid in solids) {
       final cuts = [
@@ -427,21 +427,32 @@ class _Contour {
 
   final Path path;
   final List<Offset> points;
+  late final edges = [
+    for (var i = 0; i < points.length; i++)
+      _Edge(points[i], points[(i + 1) % points.length]),
+  ];
   late final Rect bounds;
 }
 
-double? _horizontalAxis(Path path, List<_Contour> solids, Rect bounds) {
+double? _horizontalAxis(
+    List<_Contour> contours, List<_Contour> solids, Rect bounds) {
   if (solids.length < 2 || bounds.width < 1.1 * bounds.height) return null;
   final axis = bounds.center.dy;
   if (solids.any((solid) => (solid.bounds.center.dy - axis).abs() > 1.5))
     return null;
+  final edges = [for (final contour in contours) ...contour.edges];
+  final left = bounds.left + .5;
+  final columns = (bounds.right - left).ceil();
+  final top = Uint8List(columns);
+  final bottom = Uint8List(columns);
   var filled = 0;
   var off = 0;
   for (var y = bounds.top + .5; y < axis; y++) {
-    for (var x = bounds.left + .5; x < bounds.right; x++) {
-      final a = path.contains(Offset(x, y));
-      final b = path.contains(Offset(x, 2 * axis - y));
-      if (a || b) filled++;
+    _VolumePart._scanRow(edges, y, left, 1, top);
+    _VolumePart._scanRow(edges, 2 * axis - y, left, 1, bottom);
+    for (var x = 0; x < columns; x++) {
+      final a = top[x], b = bottom[x];
+      if (a != 0 || b != 0) filled++;
       if (a != b) off++;
     }
   }
@@ -521,10 +532,7 @@ class _VolumePart {
         outline = Path()..addPath(solid.path, Offset.zero),
         _coreWinding = _orientedCore(solid, holes),
         segments = [
-          for (final contour in [solid, ...holes])
-            for (var i = 0; i < contour.points.length; i++)
-              _Edge(contour.points[i],
-                  contour.points[(i + 1) % contour.points.length]),
+          for (final contour in [solid, ...holes]) ...contour.edges
         ] {
     for (final hole in holes) {
       outline.addPath(hole.path, Offset.zero);
@@ -642,17 +650,19 @@ class _VolumePart {
   }
 
   // Use the tessellated outline for both the distance and its sign.
-  void _insideRow(double y, double startX, double spacing, Uint8List inside) {
+  void _insideRow(double y, double startX, double spacing, Uint8List inside) =>
+      _scanRow(segments, y, startX, spacing, inside);
+
+  static void _scanRow(List<_Edge> segments, double y, double startX,
+      double spacing, Uint8List inside) {
     final crossings = <(double, int)>[];
     for (final edge in segments) {
       final from = edge.start;
       final to = edge.end;
       if (from.dy <= y && y < to.dy || to.dy <= y && y < from.dy) {
         final direction = to.dy > from.dy ? 1 : -1;
-        final lower = direction > 0 ? from : to;
-        final upper = direction > 0 ? to : from;
-        final x = lower.dx +
-            (y - lower.dy) * (upper.dx - lower.dx) / (upper.dy - lower.dy);
+        final x =
+            from.dx + (y - from.dy) * (to.dx - from.dx) / (to.dy - from.dy);
         crossings.add((x, direction));
       }
     }

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the reference symmetry test on fractional contour edges in multipart avatars.
 - Reject exterior fluffy triangle samples before interpolating them.
 - Use the reference fiber tile for shading around fluffy eyes and align its mip reduction.
 - Match the brush texture mipmaps more closely to the reference WebGL renderer.

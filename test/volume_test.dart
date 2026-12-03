@@ -126,6 +126,19 @@ void main() {
     expect(largest, closeTo(66, .08));
   });
 
+  test('multipart symmetry matches reference scanlines at fractional edges',
+      () {
+    const eyes = AvatarEyes(x: 28, y: 50, spacing: 16, scale: 1);
+    const right = 'M62.5 43H89.5V57H62.5Z';
+    for (final (top, expectedDepth) in [(33.25, 33.25), (33.5, 36.0)]) {
+      final polygons = <List<Offset>>[];
+      final outline = parseAvatarPath('M10.5 $top H46.5V66.5H10.5Z $right',
+          polygons: polygons);
+      final avatar = AvatarVolume(outline, eyes, 6, polygons: polygons);
+      expect(avatar.maxDepth, closeTo(expectedDepth, 1e-9));
+    }
+  });
+
   test('a symmetric cutout prevents a part from revolving', () {
     const body = 'M5 35H55V65H5Z M65 45H95V55H65Z';
     const eyes = AvatarEyes(x: 30, y: 40, spacing: 10, scale: 1);
