@@ -215,12 +215,13 @@ void main() {
   test('animated ribbon gradients track the reference working and done frames',
       () {
     final mug = getAvatarExample('mug')!;
-    // The endpoint colors and positions come from upstream liveFrame.
-    for (final (state, time, count, first, last) in [
+    // Endpoints, colors, and ordered digests come from upstream e10afe4 liveFrame.
+    for (final (state, time, count, expectedDigest, first, last) in [
       (
         AvatarState.working,
         2.6,
         27,
+        219350351,
         (
           const Offset(46.02787355371153, 69.09053625664961),
           [0xffffce94, 0xffffd398, 0xffffd79c]
@@ -234,6 +235,7 @@ void main() {
         AvatarState.done,
         1.1,
         49,
+        899698894,
         (
           const Offset(4.0519681348846674, 49.16751151504209),
           [0xffffce94, 0xffffcf95, 0xffffcf95]
@@ -256,6 +258,18 @@ void main() {
           .map((command) => command.gradient)
           .whereType<AvatarLinearGradient>();
       expect(fill, hasLength(count));
+      var digest = 0;
+      void add(int value) => digest = (31 * digest + value) % 1000000007;
+      for (final ribbon in fill) {
+        for (final point in [ribbon.from, ribbon.to]) {
+          add((point.dx * 10000 + .5).floor());
+          add((point.dy * 10000 + .5).floor());
+        }
+        for (final color in ribbon.colors) {
+          add(color.argbBits & 0xffffff);
+        }
+      }
+      expect(digest, expectedDigest, reason: state.name);
       for (final (ribbon, expected) in [
         (fill.first, first),
         (fill.last, last)
