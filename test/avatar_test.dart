@@ -308,6 +308,61 @@ void main() {
     expect(notifications, 4);
   });
 
+  testWidgets('Scene export matches a fractional-density widget capture',
+      (tester) async {
+    const pixelRatio = 2.335;
+    const logicalSize = 60;
+    const view = (yaw: .43, pitch: -.15);
+    final definition = getAvatarExample('sprout')!;
+    final key = GlobalKey();
+    tester.view.devicePixelRatio = pixelRatio;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(Center(
+      child: RepaintBoundary(
+        key: key,
+        child: OpenBotAvatar(
+          definition: definition,
+          size: logicalSize.toDouble(),
+          view: view,
+          renderer: AvatarRenderer.scene,
+          reducedMotion: true,
+        ),
+      ),
+    ));
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final capture = await boundary.toImage(pixelRatio: pixelRatio);
+      final exported = await renderAvatarImage(
+        definition: definition,
+        size: logicalSize,
+        pixelRatio: pixelRatio,
+        material: AvatarMaterial.glass,
+        renderer: AvatarRenderer.scene,
+        view: view,
+        reducedMotion: true,
+      );
+      try {
+        expect(
+            (exported.width, exported.height), (capture.width, capture.height));
+        final expected = (await capture.toByteData())!.buffer.asUint8List();
+        final actual = (await exported.toByteData())!.buffer.asUint8List();
+        var error = 0;
+        var peak = 0;
+        for (var i = 0; i < actual.length; i++) {
+          final delta = (actual[i] - expected[i]).abs();
+          error += delta;
+          if (delta > peak) peak = delta;
+        }
+        expect(peak, lessThanOrEqualTo(6));
+        expect(error / actual.length, lessThan(.005));
+      } finally {
+        capture.dispose();
+        exported.dispose();
+      }
+    });
+  });
+
   for (final (material, pixelRatio) in [
     for (final material in AvatarMaterial.values)
       for (final pixelRatio in [2.0, 2.335]) (material, pixelRatio),

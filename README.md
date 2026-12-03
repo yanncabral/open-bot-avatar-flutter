@@ -134,6 +134,7 @@ to export a frame halfway through a transition from `working` into the chosen st
 Set `renderer: AvatarRenderer.scene` on `OpenBotAvatar` to use Flutter's
 layered flat drawing with the scene's slice spacing, eye expressions, and state
 marks. The default canvas renderer supports the Fluffy, Glass, and custom finishes.
+Pass the same renderer to `renderAvatarImage` to capture a scene frame.
 
 For a host that uses CSS 3D, `renderAvatarScene` provides the HTML layer
 structure and `buildAvatarSceneFrame` samples its transforms and SVG effects.

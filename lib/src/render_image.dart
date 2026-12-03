@@ -24,6 +24,7 @@ import 'volume.dart';
 /// is the logical side length. [pixelRatio] scales the output pixels and material
 /// density while preserving the logical slice selection. Fractional output
 /// dimensions round up, as in a Flutter repaint boundary capture.
+/// Pass [AvatarRenderer.scene] as [renderer] to capture the layered flat scene.
 Future<Image> renderAvatarImage({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -36,6 +37,7 @@ Future<Image> renderAvatarImage({
   Offset? lookAt,
   double gazeWeight = 1,
   AvatarMaterial material = AvatarMaterial.flat,
+  AvatarRenderer renderer = AvatarRenderer.canvas,
   AvatarCustomMaterial? customMaterial,
   Color color = avatarDefaultColor,
   Color eyeColor = avatarDefaultEyeColor,
@@ -57,6 +59,11 @@ Future<Image> renderAvatarImage({
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final scale = size / (viewBox?.longestSide ?? 100);
+  final scene = renderer == AvatarRenderer.scene;
+  if (scene) {
+    material = AvatarMaterial.flat;
+    customMaterial = null;
+  }
   final logicalSize = viewBox == null ? size.toDouble() : 100 * scale;
   final density = logicalSize / 100 * pixelRatio;
   depth = avatarRenderDepth(depth);
@@ -89,6 +96,7 @@ Future<Image> renderAvatarImage({
   final markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer>{};
   final customMarkCache =
       customMaterial == null ? null : AvatarMaterialMarkCache();
+  final sceneLayerCache = scene ? AvatarSceneLayerCache() : null;
   try {
     if (customMaterial == null &&
         material != AvatarMaterial.flat &&
@@ -167,7 +175,7 @@ Future<Image> renderAvatarImage({
         }
       }
     }
-    final flatResolver = await FlatBodyResolver.load();
+    final flatResolver = scene ? null : await FlatBodyResolver.load();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
     var flatPixelPhase = Offset.zero;
@@ -195,6 +203,8 @@ Future<Image> renderAvatarImage({
           frame: frame,
           depth: depth,
           material: material,
+          renderer: renderer,
+          sceneLayerCache: sceneLayerCache,
           customMaterial: customMaterial,
           customMarkCache: customMarkCache,
           flatResolver: flatResolver,
@@ -214,6 +224,7 @@ Future<Image> renderAvatarImage({
       picture.dispose();
     }
   } finally {
+    sceneLayerCache?.clear();
     customMarkCache?.clear();
     surface?.dispose();
     bodyImage?.image.dispose();
