@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Avoid an extra texture pixel at exact material raster sizes.
 - Match the original order of pixel-density calculations at material detail thresholds.
 - Support authored model bounds on custom SVG marks and cache each outline with its bounds.
 - Pass explicit negative frame times relative to state entry through to custom poses.

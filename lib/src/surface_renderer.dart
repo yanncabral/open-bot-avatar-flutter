@@ -122,7 +122,7 @@ class SurfaceRenderer {
       required double eyeScale,
       required Color color,
       required Color ink,
-      required double pixelSize,
+      required double pixelsPerUnit,
       required double cy,
       required double sy,
       required double cp,
@@ -137,7 +137,7 @@ class SurfaceRenderer {
       halfDepth: _field.halfDepth,
       capsuleRadius: 0,
       capsuleStem: 0,
-      pixelSize: pixelSize,
+      pixelsPerUnit: pixelsPerUnit,
       view: [cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp],
       color: color,
       ink: ink,
@@ -164,7 +164,7 @@ class SurfaceRenderer {
           eyeScale: 1,
           color: color,
           ink: const Color(0),
-          pixelSize: 1 / outlineDensity(_volume, pixelsPerUnit),
+          pixelsPerUnit: outlineDensity(_volume, pixelsPerUnit),
           cy: 1,
           sy: 0,
           cp: 1,
@@ -211,7 +211,7 @@ class SurfaceRenderer {
           halfDepth: r,
           capsuleRadius: r,
           capsuleStem: h,
-          pixelSize: 1 / density,
+          pixelsPerUnit: density,
           view: const [1, 0, 0, 0, 1, 0, 0, 0, 1],
           color: color,
           ink: const Color(0),
@@ -232,7 +232,7 @@ class SurfaceRenderer {
     required double halfDepth,
     required double capsuleRadius,
     required double capsuleStem,
-    required double pixelSize,
+    required double pixelsPerUnit,
     required List<double> view,
     required Color color,
     required Color ink,
@@ -249,7 +249,8 @@ class SurfaceRenderer {
       _drawRaster(canvas, sprite, bounds, color.a);
       return;
     }
-    final pixels = (bounds.width / pixelSize).ceil().clamp(32, 1024);
+    final diameter = 2 * radius;
+    final pixels = (diameter * pixelsPerUnit).ceil().clamp(32, 1024);
     final field = _field;
     final boxes = ink.a == 0
         ? const <Rect>[]
@@ -291,7 +292,7 @@ class SurfaceRenderer {
       bottom,
       // The glass edge filter uses the spacing of the allocated bitmap.
       // Its dimensions are rounded and clamped on the CPU.
-      _fibers == null ? bounds.width / pixels : pixelSize,
+      _fibers == null ? diameter / pixels : 1 / pixelsPerUnit,
       capsuleRadius > 0 ? 1 : 0,
       capsuleRadius,
       capsuleStem,

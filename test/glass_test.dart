@@ -31,6 +31,40 @@ void main() {
     }
   });
 
+  test('glass raster keeps the reference size at an integer pixel boundary',
+      () async {
+    final volume = AvatarGeometry(getAvatarExample('mug')!).volume(6);
+    final renderer = await SurfaceRenderer.load(volume, highQuality: false);
+    addTearDown(renderer.dispose);
+    final recorder = PictureRecorder();
+    final widths = <int>[];
+    final previous = Image.onCreate;
+    Image.onCreate = (image) {
+      widths.add(image.width);
+      previous?.call(image);
+    };
+    try {
+      renderer.body(
+        Canvas(recorder),
+        eyes: const [],
+        eyeScale: 1,
+        color: avatarDefaultColor,
+        ink: const Color(0),
+        // Upstream Mug has a 124-unit square at depth 6. Multiplication
+        // yields 44 here, while 124 / (1 / (44 / 124)) rounds above it.
+        pixelsPerUnit: 44 / 124,
+        cy: 1,
+        sy: 0,
+        cp: 1,
+        sp: 0,
+      );
+      expect(widths, [44]);
+    } finally {
+      Image.onCreate = previous;
+      recorder.endRecording().dispose();
+    }
+  });
+
   test('glass capsules reuse a sprite across renderers and mark sizes',
       () async {
     final mug = getAvatarExample('mug')!;
@@ -119,7 +153,7 @@ void main() {
         eyeScale: 1.45,
         color: const Color(0xffff6a1a),
         ink: const Color(0xff151515),
-        pixelSize: 100 / 48,
+        pixelsPerUnit: .48,
         cy: 1,
         sy: 0,
         cp: 1,
@@ -160,7 +194,7 @@ void main() {
           eyeScale: 1.45,
           color: const Color(0xffff6a1a),
           ink: const Color(0xff151515),
-          pixelSize: 2,
+          pixelsPerUnit: .5,
           cy: 1,
           sy: 0,
           cp: 1,
