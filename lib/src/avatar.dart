@@ -456,6 +456,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool _highRefresh = false;
   (int, int, int, int)? _lastEyes;
   Duration _lastTick = Duration.zero;
+  Duration? _offscreenSince;
+  bool _viewportCheckPending = false;
   _AvatarPointer? _pointer;
   Offset? _sampledPointerTarget;
   bool _pointerLayoutCheckPending = false;
@@ -599,9 +601,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void _refresh() {
     _due = null;
     _publish();
-    if (_still && _ticker.isActive) {
-      _ticker.stop();
-    } else if (!_still && !_ticker.isActive) {
+    if (_still) {
+      _offscreenSince = null;
+      if (_ticker.isActive) _ticker.stop();
+    } else if (!_ticker.isActive && _offscreenSince == null) {
       _lastTick = Duration.zero;
       _ticker.start();
     }
@@ -618,9 +621,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (due != null && _time + .0015 < due) return;
     final render = context.findRenderObject();
     if (render is RenderBox && render.hasSize && !_nearViewport(render)) {
-      // Keep advancing time and checking for scroll or layout changes.
-      // Controller updates can still publish an offscreen frame via _refresh.
-      _due = _time + 1 / 30;
+      _offscreenSince = SchedulerBinding.instance.currentFrameTimeStamp;
+      _ticker.stop();
+      _watchViewport();
       return;
     }
     final calm = _publish();
@@ -638,6 +641,28 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         : next > _time + .0015
             ? next
             : _time + interval;
+  }
+
+  void _watchViewport() {
+    if (_viewportCheckPending) return;
+    _viewportCheckPending = true;
+    final scheduler = SchedulerBinding.instance;
+    // Observe scroll and layout frames already requested by the host.
+    scheduler.addPostFrameCallback((timestamp) {
+      _viewportCheckPending = false;
+      final since = _offscreenSince;
+      if (!mounted || since == null) return;
+      if (!_isNearViewport) {
+        _watchViewport();
+        return;
+      }
+      _time +=
+          (timestamp - since).inMicroseconds / Duration.microsecondsPerSecond;
+      _offscreenSince = null;
+      _due = null;
+      _lastTick = Duration.zero;
+      _ticker.start();
+    });
   }
 
   bool _nearViewport(RenderBox render) {
@@ -965,7 +990,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pointerLayoutCheckPending = false;
       if (!mounted || !_checkPointerLayout) return;
-      if (_visibleForPointer && _sampledPointerTarget != _pointerTarget()) {
+      if (_isNearViewport && _sampledPointerTarget != _pointerTarget()) {
         _refresh();
       } else {
         _watchPointerLayout();
@@ -983,14 +1008,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   void _pointerChanged() {
     if (!_still || _lookAt != null || _holdGaze) return;
-    if (_visibleForPointer) {
+    if (_isNearViewport) {
       _refresh();
     } else {
       _watchPointerLayout();
     }
   }
 
-  bool get _visibleForPointer {
+  bool get _isNearViewport {
     final render = context.findRenderObject();
     return render is! RenderBox || !render.hasSize || _nearViewport(render);
   }

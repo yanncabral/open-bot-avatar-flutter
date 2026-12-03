@@ -120,8 +120,10 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 50));
     final offscreen = draws;
+    expect(tester.binding.transientCallbackCount, 0);
     await tester.pump(const Duration(seconds: 2));
     expect(draws, offscreen);
+    expect(tester.binding.transientCallbackCount, 0);
     avatar.mood = AvatarMood.happy;
     expect(draws, greaterThan(offscreen));
     final updated = draws;
