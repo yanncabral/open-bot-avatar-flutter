@@ -156,12 +156,15 @@ class AvatarAnimator {
           );
   }
 
+  /// Releases the current gaze without restarting the state clock.
+  void resetGaze() => _follow = avatarFollowRest;
+
   /// Clears gaze and transition history before beginning another animation.
   void reset() {
     _time = null;
     _state = null;
     _before = null;
-    _follow = avatarFollowRest;
+    resetGaze();
   }
 }
 

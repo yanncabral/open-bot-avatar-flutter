@@ -859,26 +859,19 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   ({AvatarPose pose, bool moving}) _advance() {
-    final controller = widget.controller;
     final lookAt = _lookAt;
-    _sampledPointerTarget =
-        lookAt == null && !_holdGaze ? _pointerTarget() : null;
-    final step = _animator.step(
-      now: _time,
-      state: _targetState,
-      mood: _targetMood,
-      target: lookAt ?? _sampledPointerTarget,
-      holdGaze: !widget.still && _holdGaze,
-      reducedMotion: _still,
-    );
-    final view = controller?.view ?? widget.view;
+    final state = _targetState;
+    final mood = _targetMood;
+    final view = widget.controller?.view ?? widget.view;
     if (widget.still) {
-      // Sample a static pose independently of the live animation's clock.
+      // A snapshot has no live transition history to advance.
+      _sampledPointerTarget = null;
+      _animator.resetGaze();
       return (
         pose: computeAvatarPose(
           avatarId: widget.definition.id,
-          state: step.state,
-          mood: step.mood,
+          state: state,
+          mood: mood,
           lookAt: lookAt,
           reducedMotion: true,
           view: view,
@@ -886,6 +879,17 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         moving: false
       );
     }
+
+    final hold = _holdGaze;
+    _sampledPointerTarget = lookAt == null && !hold ? _pointerTarget() : null;
+    final step = _animator.step(
+      now: _time,
+      state: state,
+      mood: mood,
+      target: lookAt ?? _sampledPointerTarget,
+      holdGaze: hold,
+      reducedMotion: _reduce,
+    );
     return (
       pose:
           step.poseAt(avatarId: widget.definition.id, time: _time, view: view),

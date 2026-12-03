@@ -1016,4 +1016,35 @@ void main() {
     await tester.pumpWidget(avatar(false));
     expect(samples.last.$2, greaterThan(.4));
   });
+
+  testWidgets('still controller updates do not consume the initial live age',
+      (tester) async {
+    final controller = AvatarController();
+    final sampled = <double?>[];
+    final liveState = AvatarStateDefinition(
+      id: 'live-start',
+      startAge: .75,
+      builder: (context) {
+        sampled.add(context.explicitStateAge);
+        return context.base;
+      },
+    );
+    Widget avatar(bool still) => Center(
+          child: OpenBotAvatar(
+            definition: avatarExamples.first,
+            controller: controller,
+            still: still,
+          ),
+        );
+
+    await tester.pumpWidget(avatar(true));
+    controller.state = liveState;
+    await tester.pump();
+    expect(sampled.last, isNull);
+    await tester.pumpWidget(avatar(false));
+    expect(sampled.last, .75);
+
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
 }

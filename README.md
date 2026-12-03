@@ -66,7 +66,7 @@ When building without a controller, set `lookAt`, `holdGaze`, and `view` directl
 
 Use `still: true` for a fixed pose. In still mode, use `lookAt` to set gaze explicitly. By default the widget respects Flutter's system animation preference. Override it with `reducedMotion`. The avatar's name is its default accessibility label. Pass an empty label to make the image decorative.
 
-Custom behavior uses `AvatarStateDefinition` with a stable ID and a pose builder. The builder receives the animation time, state age, mood, and reduced-motion preference. Use `context.pose(yaw: .25)` to override just the fields you need while retaining the current mood. Use `context.rest()` when the pose should include the standard breathing and blinking.
+Custom behavior uses `AvatarStateDefinition` with a stable ID and a pose builder. The builder receives the animation time, state age, mood, and reduced-motion preference. Use `context.pose(yaw: .25)` to override just the fields you need while retaining the current mood. Use `context.rest()` when the pose should include the standard breathing and blinking. Read `context.explicitStateAge` when a custom pose needs to distinguish an omitted age from zero.
 
 A custom behavior can replace the body with an animated mark. The layout
 callback receives the mark unit, animation time and still-mode preference.
