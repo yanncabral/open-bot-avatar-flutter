@@ -271,7 +271,7 @@ class FluffyFrame {
     final band = pixels * 4 * 8;
     for (var pixel = 0; pixel < pixelsRgba.length; pixel += 4) {
       if (pixel > 0 && pixel % band == 0) yield null;
-      var red = 0.0, green = 0.0, blue = 0.0, coverage = 0;
+      var red = 0, green = 0, blue = 0, coverage = 0;
       if (raster.triangle[pixel] == -1 &&
           raster.triangle[pixel + 1] == -1 &&
           raster.triangle[pixel + 2] == -1 &&
@@ -456,15 +456,16 @@ class FluffyFrame {
           g = channel(color.g, ink.g, g);
           bColor = channel(color.b, ink.b, bColor);
         }
-        red += r * samples;
-        green += g * samples;
-        blue += bColor * samples;
+        // WebGL stores each covered sample in RGBA8 before resolving MSAA.
+        red += (r * 255).round() * samples;
+        green += (g * 255).round() * samples;
+        blue += (bColor * 255).round() * samples;
         coverage += samples;
       }
       if (coverage == 0) continue;
-      pixelsRgba[pixel] = (255 * red / 4).round();
-      pixelsRgba[pixel + 1] = (255 * green / 4).round();
-      pixelsRgba[pixel + 2] = (255 * blue / 4).round();
+      pixelsRgba[pixel] = (red / 4).round();
+      pixelsRgba[pixel + 1] = (green / 4).round();
+      pixelsRgba[pixel + 2] = (blue / 4).round();
       pixelsRgba[pixel + 3] = (255 * coverage / 4).round();
     }
     yield pixelsRgba;
