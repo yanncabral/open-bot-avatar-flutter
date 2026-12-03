@@ -87,6 +87,20 @@ void main() {
     expect(svg, contains('d="$spaced"'));
   });
 
+  test('custom marks close contours that continue after an SVG close', () {
+    const path = 'M0 0H8V8ZZv-8h-8z';
+    const expanded = 'M0 0L8 0L8 8ZM0 0L0 -8L-8 -8Z';
+    final part = AvatarMarkPart.svg(path);
+    expect(part.outline!.contains(const Offset(6, 2)), isTrue);
+    expect(part.outline!.contains(const Offset(-2, -6)), isTrue);
+    final mark = AvatarMarkDefinition(id: 'closed', builder: (_) => [part]);
+    expect(
+        renderAvatarSvg(
+            definition: getAvatarExample('mug')!,
+            pose: AvatarPose()..showMark(mark)),
+        contains('d="$expanded"'));
+  });
+
   test('marks discard authored boxes with overflowing dimensions', () {
     const path = 'M-2 -2H2V2H-2Z';
     final valid = AvatarMarkPart.svg(path);

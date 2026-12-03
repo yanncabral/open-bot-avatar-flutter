@@ -8,20 +8,20 @@ typedef AvatarMarkContext = ({double unit, double time, bool still});
 typedef AvatarMarkOutlineKey = ({String svg, Rect bounds});
 
 Path parseAvatarMarkPath(String source, {StringBuffer? canonical}) {
-  Path parse({required bool compactArcFlags}) => parseAvatarPath(source,
+  Path parse({required bool markSvgSyntax}) => parseAvatarPath(source,
       centered: true,
       canonical: canonical,
       preserveCanonicalPrecision: true,
       splitContinuations: canonical != null,
-      compactArcFlags: compactArcFlags);
+      markSvgSyntax: markSvgSyntax);
 
   try {
     // Interpret valid SVG first. Repeated arcs with joined flags can also
     // look like a shorter sequence when read as groups of seven numbers.
-    return parse(compactArcFlags: true);
+    return parse(markSvgSyntax: true);
   } on FormatException {
     canonical?.clear();
-    return parse(compactArcFlags: false);
+    return parse(markSvgSyntax: false);
   }
 }
 

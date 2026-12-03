@@ -26,7 +26,7 @@ Path parseAvatarPath(String data,
     StringBuffer? canonical,
     bool preserveCanonicalPrecision = false,
     bool splitContinuations = false,
-    bool compactArcFlags = false,
+    bool markSvgSyntax = false,
     bool generated = false,
     ({Offset center, double scale})? canonicalModel,
     List<Path>? reversedContours}) {
@@ -59,7 +59,7 @@ Path parseAvatarPath(String data,
     }
     if (token.group(1) case final command?) {
       tokens.add(command);
-      inArc = compactArcFlags && command.toUpperCase() == 'A';
+      inArc = markSvgSyntax && command.toUpperCase() == 'A';
       arcArgument = 0;
     } else if (token.group(2) case final digits?) {
       tokens.add(double.parse(digits));
@@ -137,7 +137,10 @@ Path parseAvatarPath(String data,
     final upper = command.toUpperCase();
     if (upper == 'Z') {
       if (token is! String) throw const FormatException('numbers after Z');
-      if (!open) throw const FormatException('Z without an open subpath');
+      if (!open && !(markSvgSyntax && continuation)) {
+        if (markSvgSyntax && segments > 0) continue;
+        throw const FormatException('Z without an open subpath');
+      }
       // As with an implicit final close, allow Z at the segment limit.
       // Count it when checking any following drawing command.
       segments++;
