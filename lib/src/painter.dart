@@ -824,8 +824,10 @@ class AvatarPainter extends CustomPainter {
             eyePathCoordinate(eyeInputs.gaze.dy))
         : eyeInputs.gaze;
     final width = 4 * geometry.eyeScale, height = 11 * geometry.eyeScale;
-    final eyePaths =
-        canvas is _SvgCanvas && canvas.commands == null ? <String>[] : null;
+    final eyePaths = canvas is _SvgCanvas &&
+            (canvas.commands == null || canvas._captureSvgPaths)
+        ? <String>[]
+        : null;
     // An invisible eye must not split the body into separately composited
     // runs, which would darken overlapping translucent slices.
     final shapes = eyeColor.a == 0
@@ -981,7 +983,9 @@ class AvatarPainter extends CustomPainter {
       if (object.contours case final contours? when canvas is _SvgCanvas) {
         canvas.drawSlicePath(object.path, bodyPaint, contours);
       } else if (object.eyeSvg case final data? when canvas is _SvgCanvas) {
-        if (pose.arc >= 1) {
+        if (canvas.commands != null) {
+          canvas.drawPath(object.path, eyePaint, pathData: () => data);
+        } else if (pose.arc >= 1) {
           canvas.drawEyeArc(data, 4 * geometry.eyeScale * .6, eyePaint.color);
         } else if (object.eyePill case final pill?) {
           canvas.drawEyePill(pill, eyePaint.color);

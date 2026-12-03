@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart' show parseAvatarPath;
@@ -444,7 +445,18 @@ void main() {
     final raster = (await direct.toByteData(format: ImageByteFormat.rawRgba))!
         .buffer
         .asUint8List();
-    expect(captured, orderedEquals(raster));
+    if (kIsWeb) {
+      // The export rasterizes in Canvas2D and replay rasterizes in Flutter.
+      var error = 0;
+      var coverage = 0;
+      for (var i = 0; i < captured.length; i++) {
+        error += (captured[i] - raster[i]).abs();
+        if (i % 4 == 3) coverage += raster[i];
+      }
+      expect(error / coverage, lessThan(.035));
+    } else {
+      expect(captured, orderedEquals(raster));
+    }
   });
 
   test('invisible eyes do not split translucent body layers', () {
@@ -604,11 +616,22 @@ void main() {
     );
     // Both the handle and its cutout must have cubic commands in one path.
     final path = RegExp(
-      r'<path id="([^"]+)" fill-rule="nonzero" d="M68(?:\.0)? 36(?:\.0)?C[^"]+'
-      r'ZM69(?:\.0)? 45(?:\.0)?L[^"]*C[^"]+Z"',
+      r'<path id="([^"]+)" fill-rule="nonzero" d="(M68(?:\.0)? 36(?:\.0)?C[^"]+'
+      r'ZM69(?:\.0)? 45(?:\.0)?L[^"]*C[^"]+Z)"',
     ).firstMatch(svg);
     expect(path, isNotNull);
     expect(svg, contains('href="#${path![1]}" fill="#ff6a1a"'));
+    final frame = buildAvatarFrame(
+      definition: definition,
+      depth: 6,
+      reducedMotion: true,
+      view: (yaw: .3, pitch: 0),
+    );
+    final command = frame.commands
+        .whereType<AvatarPathCommand>()
+        .singleWhere((command) => command.svgPath == path[2]);
+    expect(command.fillType, PathFillType.nonZero);
+    expect(command.path.computeMetrics(), hasLength(2));
   });
 
   test('SVG preserves quadratic curves on depth and side slices', () {
@@ -648,6 +671,7 @@ void main() {
     for (final stroke in strokes) {
       expect(stroke.strokeWidth, closeTo(4.002, .00001));
       expect(stroke.path.computeMetrics().single.isClosed, isFalse);
+      expect(stroke.svgPath, matches(r'^M[^Q]+Q[^Z]+$'));
     }
   });
 
@@ -686,6 +710,8 @@ void main() {
       expect(ink, hasLength(2));
       for (final (index, id) in ink.indexed) {
         final source = paths[id]!;
+        expect(captured[index].svgPath, source);
+        expect(captured[index].fillType, PathFillType.nonZero);
         expect(source, contains('Q'));
         if (arc == .4 && gaze == Offset.zero && index == 0) {
           // Coordinates from the original Mug's eyePath at this blend.

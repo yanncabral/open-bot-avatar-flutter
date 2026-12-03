@@ -129,7 +129,7 @@ final image = await renderAvatarImage(
 
 Use `renderAvatarSvg(definition: definition, pose: pose)` for a standalone
 vector export in the flat material. SVG output includes the pose's eyes, marks
-and ribbon gradients. Use `buildAvatarFrame(definition: definition, pose: pose)` to inspect the ordered vector commands or replay them on a Canvas with `frame.paint(canvas)`. Pass `size` in logical pixels to select the same slices as a live widget of that size. Use `renderAvatarImage` to capture fluffy or glass. Set `pixelRatio: 2` to double the image dimensions while keeping `size` as the logical display size.
+and ribbon gradients. Use `buildAvatarFrame(definition: definition, pose: pose)` to inspect the ordered vector commands or replay them on a Canvas with `frame.paint(canvas)`. Pass `size` in logical pixels to select the same slices as a live widget of that size. Each path command exposes its local `svgPath` and `fillType` for use outside Flutter Canvas. Use `renderAvatarImage` to capture fluffy or glass. Set `pixelRatio: 2` to double the image dimensions while keeping `size` as the logical display size.
 Pass `motionBlend: AvatarMotionBlend(state: AvatarState.working, stateAge: 2, progress: .5)`
 to export a frame halfway through a transition from `working` into the chosen state.
 

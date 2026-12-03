@@ -75,7 +75,7 @@ AvatarVectorFrame buildAvatarFrame({
 }) {
   final commands = <AvatarDrawCommand>[];
   _paintFlatFrame(
-      _SvgCanvas(commands, size),
+      _SvgCanvas.vector(commands, size),
       definition,
       pose,
       state,
@@ -190,11 +190,20 @@ sealed class AvatarDrawCommand {
 /// A filled or stroked path with its local transformation and paint.
 final class AvatarPathCommand extends AvatarDrawCommand {
   AvatarPathCommand._(Path path, this.transform,
-      {this.color, this.gradient, this.strokeWidth})
-      : _path = Path.from(path);
+      {this.color, this.gradient, this.strokeWidth, String? sourcePath})
+      : _sourcePath = sourcePath,
+        _path = Path.from(path);
 
   final Path _path;
+  final String? _sourcePath;
   Path get path => Path.from(_path);
+
+  /// SVG path data in local coordinates. Apply [transform] and [fillType]
+  /// when reproducing this command outside Flutter.
+  late final String svgPath = _sourcePath ?? _svgPath(_path);
+
+  /// Fill rule used by both the Flutter path and its SVG equivalent.
+  PathFillType get fillType => _path.fillType;
   final AvatarAffineTransform transform;
   final Color? color;
   final AvatarLinearGradient? gradient;
@@ -291,16 +300,24 @@ typedef AvatarAffineTransform = ({
 /// Records the affine transforms and filled geometry emitted by the flat
 /// painter. The other Canvas operations are outside this vector export path.
 class _SvgCanvas implements Canvas {
-  _SvgCanvas([this.commands, this.sliceSize]) : _sceneOverlay = false;
+  _SvgCanvas([this.commands, this.sliceSize])
+      : _sceneOverlay = false,
+        _captureSvgPaths = false;
+
+  _SvgCanvas.vector(this.commands, this.sliceSize)
+      : _sceneOverlay = false,
+        _captureSvgPaths = true;
 
   _SvgCanvas.sceneOverlay()
       : commands = null,
         sliceSize = null,
-        _sceneOverlay = true;
+        _sceneOverlay = true,
+        _captureSvgPaths = false;
 
   final List<AvatarDrawCommand>? commands;
   final double? sliceSize;
   final bool _sceneOverlay;
+  final bool _captureSvgPaths;
   static const _identity = (a: 1.0, b: 0.0, c: 0.0, d: 1.0, x: 0.0, y: 0.0);
   final _defs = StringBuffer();
   final _draws = StringBuffer();
@@ -371,6 +388,7 @@ class _SvgCanvas implements Canvas {
       if (paint.color.a > 0) {
         commands.add(AvatarPathCommand._(path, _matrix,
             color: paint.color,
+            sourcePath: _captureSvgPaths ? pathData?.call() : null,
             strokeWidth: paint.style == PaintingStyle.stroke
                 ? paint.strokeWidth
                 : null));
@@ -383,7 +401,7 @@ class _SvgCanvas implements Canvas {
   void drawMarkCapsule(Rect rect, Color color, {required bool builtIn}) {
     final radius = rect.width / 2;
     final path = Path()..addRRect(_markCapsuleOutline(rect, builtIn: builtIn));
-    if (commands != null) {
+    if (commands != null && !_captureSvgPaths) {
       drawPath(path, Paint()..color = color);
       return;
     }
@@ -398,7 +416,11 @@ class _SvgCanvas implements Canvas {
             'A$r $r 0 1 1 $right ${_sceneRounded(rect.center.dy)}Z'
         : 'M$left ${top}A$r $r 0 0 1 $right ${top}L$right $bottom'
             'A$r $r 0 0 1 $left ${bottom}Z';
-    _drawSolidPath(path, color, source: source);
+    if (commands != null) {
+      drawPath(path, Paint()..color = color, pathData: () => source);
+    } else {
+      _drawSolidPath(path, color, source: source);
+    }
   }
 
   // The reference nests the whole frame under the body transform, then
@@ -460,6 +482,7 @@ class _SvgCanvas implements Canvas {
       {required String Function() pathData}) {
     if (commands case final commands?) {
       commands.add(AvatarPathCommand._(path, _matrix,
+          sourcePath: _captureSvgPaths ? pathData() : null,
           gradient: AvatarLinearGradient._(from, to, colors)));
       return;
     }
@@ -498,7 +521,7 @@ class _SvgCanvas implements Canvas {
 
   void drawSourcePath(Path path, Paint paint, String source) {
     if (commands != null) {
-      drawPath(path, paint);
+      drawPath(path, paint, pathData: () => _canonicalSvgPath(source));
     } else {
       _drawSolidPath(path, paint.color, source: source);
     }
