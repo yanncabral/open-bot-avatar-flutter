@@ -3,14 +3,16 @@ import 'dart:ui';
 import 'painter.dart';
 
 Future<Image>? rasterizeFlatCanvas(
-        FlatCanvasFrame frame, int pixels, double scale) =>
+        FlatCanvasFrame frame, int pixels, double scale,
+        {Offset origin = Offset.zero, Rect? clip}) =>
     null;
 
 Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
         FlatCanvasFrame frame, double scale, Offset phase) async =>
     null;
 
-Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels) async =>
+Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels,
+        {Rect? clip}) async =>
     null;
 
 Future<({Image image, Offset pixelOffset})?> textureFlatThumbnail(

@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Keep custom Web export viewports on the browser rasterizer, including fractional crops and flat thumbnails.
 - Render flat Web thumbnails from the standalone SVG used by the reference still mode.
 - Use the reference Canvas2D rasterization for zero-depth flat Web avatars and image exports.
 - Preserve full ribbon vertex precision when drawing flat frames on Canvas2D.

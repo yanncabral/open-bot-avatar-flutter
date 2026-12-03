@@ -16,10 +16,17 @@ typedef FlatThumbnail = ({String svg, int side, int left, int top});
 
 /// Uses the standalone SVG commands that the original flat still embeds.
 FlatThumbnail? captureFlatThumbnail(
-    AvatarPainter painter, double scale, Offset phase) {
-  final frame = FlatCanvasFrame.capture(painter, null);
-  if (frame == null) return null;
-  final fit = frame.layout(scale, phase);
+    AvatarPainter painter, double scale, Offset origin,
+    {int? viewportSide}) {
+  final ({int left, int top, int side}) fit;
+  if (viewportSide != null) {
+    if (painter.color.a < 1) return null;
+    fit = (left: 0, top: 0, side: viewportSide);
+  } else {
+    final frame = FlatCanvasFrame.capture(painter, null);
+    if (frame == null) return null;
+    fit = frame.layout(scale, origin);
+  }
   final sink = _SvgCanvas();
   AvatarPainter(
     geometry: painter.geometry,
@@ -31,8 +38,8 @@ FlatThumbnail? captureFlatThumbnail(
     flatThumbnail: true,
   ).paint(sink, const Size.square(100));
   // Keep the fractional part of the fitted viewBox and its original scale.
-  final left = (fit.left - phase.dx) / scale;
-  final top = (fit.top - phase.dy) / scale;
+  final left = (fit.left - origin.dx) / scale;
+  final top = (fit.top - origin.dy) / scale;
   final size = fit.side / scale;
   final svg = '<svg xmlns="http://www.w3.org/2000/svg" '
       'width="${fit.side}" height="${fit.side}" '

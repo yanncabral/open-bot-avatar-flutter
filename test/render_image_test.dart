@@ -641,9 +641,11 @@ void main() {
     );
     addTearDown(image.dispose);
     final rgba = (await image.toByteData())!;
-    // The edge is at x = .4 px. Two of the four sample positions in pixel
-    // zero are inside the body. The next pixel is completely covered.
-    expect(rgba.getUint8(4 * (48 * image.width) + 3), closeTo(128, 1));
+    // The edge is at x = .4 px. Canvas2D can integrate the 60% coverage;
+    // the four-sample resolver sees two covered sample positions.
+    final edgeAlpha = rgba.getUint8(4 * (48 * image.width) + 3);
+    expect(edgeAlpha,
+        kIsWeb ? anyOf(closeTo(153, 1), closeTo(128, 1)) : closeTo(128, 1));
     expect(rgba.getUint8(4 * (48 * image.width + 1) + 3), 255);
   });
 
@@ -720,21 +722,29 @@ void main() {
     }
   }, skip: kIsWeb ? 'Image creation hooks are native only' : false);
 
-  test('a rectangular view box clips content in the square padding', () async {
-    final image = await renderAvatarImage(
-      definition: getAvatarExample('mug')!,
-      view: (yaw: 0, pitch: 0),
-      reducedMotion: true,
-      viewBox: const Rect.fromLTWH(10, 35, 80, 30),
-      size: 80,
-    );
-    addTearDown(image.dispose);
-    final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
-    int alpha(int x, int y) => data.getUint8((y * 80 + x) * 4 + 3);
-    expect(alpha(30, 20), 0);
-    expect(alpha(30, 40), 255);
-    expect(alpha(30, 60), 0);
-  });
+  for (final still in [false, true]) {
+    test('a rectangular view box clips the square padding (still: $still)',
+        () async {
+      final image = await renderAvatarImage(
+        definition: getAvatarExample('mug')!,
+        view: (yaw: 0, pitch: 0),
+        reducedMotion: true,
+        still: still,
+        viewBox: const Rect.fromLTWH(10, 35, 80, 30),
+        size: 80,
+        pixelRatio: 1.335,
+      );
+      addTearDown(image.dispose);
+      expect(image.width, 107);
+      expect(image.height, 107);
+      final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
+      int alpha(int x, int y) => data.getUint8((y * image.width + x) * 4 + 3);
+      expect(alpha(40, 26), 0);
+      if (kIsWeb) expect(alpha(40, 33), closeTo(159, 2));
+      expect(alpha(40, 53), 255);
+      expect(alpha(40, 80), 0);
+    });
+  }
 
   test('material extents include the finish margin', () {
     final definition = getAvatarExample('mug')!;

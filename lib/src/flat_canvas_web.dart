@@ -7,8 +7,18 @@ import 'render_resources.dart';
 import 'srgb.dart';
 
 Future<Image>? rasterizeFlatCanvas(
-    FlatCanvasFrame frame, int pixels, double scale) {
+    FlatCanvasFrame frame, int pixels, double scale,
+    {Offset origin = Offset.zero, Rect? clip}) {
   try {
+    if (clip != null) {
+      // Bound zoomed exports to the output and apply the viewport clip once
+      // to the composed avatar, including where multiple slices overlap.
+      final canvas = _canvas(pixels);
+      final ctx = canvas.getContext('2d');
+      if (ctx == null) return null;
+      _drawFrame(ctx, frame, scale, origin);
+      return _exportBitmap(canvas, 0, 0, pixels, clip: clip);
+    }
     final bitmap = _paintBitmap(frame, scale, Offset.zero);
     if (bitmap == null) return null;
     final (canvas, left, top, _) = bitmap;
@@ -19,10 +29,23 @@ Future<Image>? rasterizeFlatCanvas(
   }
 }
 
-Future<Image>? _exportBitmap(_Canvas canvas, int left, int top, int pixels) {
+Future<Image>? _exportBitmap(_Canvas canvas, int left, int top, int pixels,
+    {Rect? clip}) {
   final output = _canvas(pixels).getContext('2d');
   if (output == null) return null;
+  if (clip != null) _clip(output, clip);
   output.drawImage(canvas, left, top);
+  return _readBitmap(output, pixels);
+}
+
+void _clip(_Context ctx, Rect box) {
+  ctx
+    ..beginPath()
+    ..rect(box.left, box.top, box.width, box.height)
+    ..clip();
+}
+
+Future<Image> _readBitmap(_Context output, int pixels) {
   final rgba = output.getImageData(0, 0, pixels, pixels).data.toDart;
   for (var i = 0; i < rgba.length; i += 4) {
     final alpha = rgba[i + 3];
@@ -36,12 +59,14 @@ Future<Image>? _exportBitmap(_Canvas canvas, int left, int top, int pixels) {
       pixels);
 }
 
-Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels) async {
+Future<Image?> rasterizeFlatThumbnail(FlatThumbnail frame, int pixels,
+    {Rect? clip}) async {
   try {
     final canvas = await _paintThumbnail(frame);
     return canvas == null
         ? null
-        : await _exportBitmap(canvas, frame.left, frame.top, pixels);
+        : await _exportBitmap(canvas, frame.left, frame.top, pixels,
+            clip: clip);
   } catch (_) {
     return null;
   }
@@ -86,16 +111,18 @@ Future<({Image image, Offset pixelOffset})> _texture(
   final canvas = _canvas(layout.side);
   final ctx = canvas.getContext('2d');
   if (ctx == null) return null;
+  _drawFrame(ctx, frame, scale, phase, left: layout.left, top: layout.top);
+  return (canvas, layout.left, layout.top, layout.side);
+}
+
+void _drawFrame(
+    _Context ctx, FlatCanvasFrame frame, double scale, Offset origin,
+    {int left = 0, int top = 0}) {
   ctx.lineCap = 'round';
   for (final draw in frame.draws) {
     final m = draw.transform;
-    ctx.setTransform(
-        m.a * scale,
-        m.b * scale,
-        m.c * scale,
-        m.d * scale,
-        m.x * scale + phase.dx - layout.left,
-        m.y * scale + phase.dy - layout.top);
+    ctx.setTransform(m.a * scale, m.b * scale, m.c * scale, m.d * scale,
+        m.x * scale + origin.dx - left, m.y * scale + origin.dy - top);
     final gradient = draw.gradient;
     final color = draw.color;
     if (draw.strokeWidth case final width?) {
@@ -131,7 +158,6 @@ Future<({Image image, Offset pixelOffset})> _texture(
       }
     }
   }
-  return (canvas, layout.left, layout.top, layout.side);
 }
 
 final _paths = <String, _Path>{};
@@ -174,6 +200,8 @@ extension type _Context(JSObject _) implements JSObject {
   external set lineCap(String value);
   external set lineWidth(double value);
   external void beginPath();
+  external void rect(double x, double y, double width, double height);
+  external void clip();
   external void moveTo(double x, double y);
   external void lineTo(double x, double y);
   external void closePath();

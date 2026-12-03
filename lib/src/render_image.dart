@@ -17,7 +17,7 @@ import 'volume.dart';
 
 /// Rasterizes a frame using the same pose and geometry as OpenBotAvatar.
 ///
-/// On the web, opaque flat exports with the default viewport use the
+/// On the web, opaque flat exports use the
 /// browser renderer when available. Animated frames use Canvas2D paths.
 /// Thumbnails rasterize the standalone SVG.
 ///
@@ -78,6 +78,16 @@ Future<Image> renderAvatarImage({
   if (still) reducedMotion = true;
   final logicalSize = viewBox == null ? size.toDouble() : 100 * scale;
   final density = logicalSize / 100 * pixelRatio;
+  final center = Offset(size / 2, size / 2);
+  final offset =
+      viewBox == null ? Offset.zero : center - viewBox.center * scale;
+  final clip = viewBox == null
+      ? null
+      : Rect.fromCenter(
+          center: center,
+          width: viewBox.width * scale,
+          height: viewBox.height * scale,
+        );
   depth = avatarRenderDepth(depth);
   final clock = !still && time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
@@ -188,10 +198,14 @@ Future<Image> renderAvatarImage({
     }
     if (kIsWeb &&
         (!scene || still) &&
-        viewBox == null &&
         (material == AvatarMaterial.flat ||
             (!still && depth == 0 && marks.isEmpty)) &&
         customMaterial == null) {
+      final pixelOrigin = offset * pixelRatio;
+      final pixelClip = clip == null
+          ? null
+          : Rect.fromPoints(
+              clip.topLeft * pixelRatio, clip.bottomRight * pixelRatio);
       final painter = AvatarPainter(
         geometry: geometry,
         frame: frame,
@@ -202,15 +216,18 @@ Future<Image> renderAvatarImage({
         flatThumbnail: still,
       );
       if (still) {
-        final thumbnail = captureFlatThumbnail(painter, density, Offset.zero);
+        final thumbnail = captureFlatThumbnail(painter, density, pixelOrigin,
+            viewportSide: clip == null ? null : pixelSize);
         if (thumbnail != null) {
-          final image = await rasterizeFlatThumbnail(thumbnail, pixelSize);
+          final image = await rasterizeFlatThumbnail(thumbnail, pixelSize,
+              clip: pixelClip);
           if (image != null) return image;
         }
       } else {
         final flat = FlatCanvasFrame.capture(painter, logicalSize);
         if (flat != null) {
-          final image = rasterizeFlatCanvas(flat, pixelSize, density);
+          final image = rasterizeFlatCanvas(flat, pixelSize, density,
+              origin: pixelOrigin, clip: pixelClip);
           if (image != null) return await image;
         }
       }
@@ -221,18 +238,12 @@ Future<Image> renderAvatarImage({
     var flatPixelPhase = Offset.zero;
     // Let the image bounds crop the default viewport, as a repaint boundary
     // does. An extra clip can change image filtering on fractional Web frames.
-    if (viewBox != null) {
-      final outputCenter = Offset(size / 2, size / 2);
-      final offset = outputCenter - viewBox.center * scale;
+    if (clip != null) {
       // The sample grid stays anchored to the output pixels as the crop moves.
       final pixels = offset * pixelRatio;
       flatPixelPhase = Offset(pixels.dx % 1, pixels.dy % 1);
       canvas
-        ..clipRect(Rect.fromCenter(
-          center: outputCenter,
-          width: viewBox.width * scale,
-          height: viewBox.height * scale,
-        ))
+        ..clipRect(clip)
         ..translate(offset.dx, offset.dy);
     }
     final picture = _paintFrame(
