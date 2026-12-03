@@ -14,6 +14,42 @@ import 'package:open_bot_avatar/src/painter.dart'
 const _coatTimeout = Duration(seconds: 30);
 
 void main() {
+  testWidgets('the scene renderer keeps the controller and uses flat layers',
+      (tester) async {
+    final controller = AvatarController();
+    addTearDown(controller.dispose);
+    Future<void> mount(AvatarRenderer renderer) => tester.pumpWidget(Center(
+          child: OpenBotAvatar(
+            definition: getAvatarExample('mug')!,
+            controller: controller,
+            material: AvatarMaterial.glass,
+            renderer: renderer,
+            still: true,
+          ),
+        ));
+    AvatarPainter painter() =>
+        tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+            as AvatarPainter;
+
+    await mount(AvatarRenderer.scene);
+    expect(painter().renderer, AvatarRenderer.scene);
+    expect(painter().material, AvatarMaterial.flat);
+    expect(painter().flatResolver, isNull);
+    expect(painter().surface, isNull);
+    final idle = painter().frame.value;
+    controller.state = AvatarState.waiting;
+    expect(painter().frame.value, isNot(same(idle)));
+    expect(painter().frame.value.pose.slit, greaterThan(0));
+
+    await mount(AvatarRenderer.canvas);
+    expect(painter().material, AvatarMaterial.glass);
+    expect(painter().frame.value.pose.slit, greaterThan(0));
+    await mount(AvatarRenderer.scene);
+    expect(painter().material, AvatarMaterial.flat);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('widget uses the reference half-unit depth steps',
       (tester) async {
     Future<void> mount(double depth) => tester.pumpWidget(Center(

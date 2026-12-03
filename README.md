@@ -131,6 +131,10 @@ and ribbon gradients. Use `buildAvatarFrame(definition: definition, pose: pose)`
 Pass `motionBlend: AvatarMotionBlend(state: AvatarState.working, stateAge: 2, progress: .5)`
 to export a frame halfway through a transition from `working` into the chosen state.
 
+Set `renderer: AvatarRenderer.scene` on `OpenBotAvatar` to use Flutter's
+layered flat drawing with the scene's slice spacing, eye expressions, and state
+marks. The default canvas renderer supports the Fluffy, Glass, and custom finishes.
+
 For a host that uses CSS 3D, `renderAvatarScene` provides the HTML layer
 structure and `buildAvatarSceneFrame` samples its transforms and SVG effects.
 The host applies `motion` and `view` to the corresponding layers, shows the

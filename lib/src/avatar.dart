@@ -22,7 +22,7 @@ import 'painter.dart';
 import 'render_resources.dart';
 import 'srgb.dart';
 
-export 'painter.dart' show AvatarMaterial;
+export 'painter.dart' show AvatarMaterial, AvatarRenderer;
 
 /// Owns the live behavior, mood and gaze of one or more avatar widgets.
 /// The caller owns its lifecycle and should call [dispose].
@@ -113,6 +113,7 @@ class OpenBotAvatar extends StatefulWidget {
     AvatarMood? mood,
     AvatarMotion? motion,
     this.material = AvatarMaterial.flat,
+    this.renderer = AvatarRenderer.canvas,
     this.customMaterial,
     this.size = 100,
     this.depth = avatarDefaultDepth,
@@ -139,6 +140,9 @@ class OpenBotAvatar extends StatefulWidget {
   final AvatarBehavior state;
   final AvatarMood mood;
   final AvatarMaterial material;
+
+  /// Scene draws the layered flat avatar, including its eyes and state marks.
+  final AvatarRenderer renderer;
 
   /// Experimental finish. When supplied, it takes precedence over [material].
   final AvatarCustomMaterial? customMaterial;
@@ -230,8 +234,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool get _mayReuseCoat => !_still;
 
   _CoatKey? _desiredCoat(AvatarPose pose, bool reuse) =>
-      widget.customMaterial == null &&
-              widget.material == AvatarMaterial.fluffy &&
+      _customMaterial == null &&
+              _material == AvatarMaterial.fluffy &&
               AvatarPainter.scaleForBody(pose) > .001 &&
               _depth > 0 &&
               _surfacePixelsPerUnit.isFinite &&
@@ -463,6 +467,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   bool _pointerLayoutCheckPending = false;
 
   double get _depth => avatarRenderDepth(widget.depth);
+  AvatarMaterial get _material => widget.renderer == AvatarRenderer.scene
+      ? AvatarMaterial.flat
+      : widget.material;
+  AvatarCustomMaterial? get _customMaterial =>
+      widget.renderer == AvatarRenderer.scene ? null : widget.customMaterial;
 
   AvatarBehavior get _targetState => widget.controller?.state ?? widget.state;
   AvatarMood get _targetMood => widget.controller?.mood ?? widget.mood;
@@ -490,8 +499,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _restoreFluffyContext() {
-    if (widget.material != AvatarMaterial.fluffy ||
-        widget.customMaterial != null) return;
+    if (_material != AvatarMaterial.fluffy || _customMaterial != null) return;
     _clearMarkSurfaces();
     _refresh();
   }
@@ -516,7 +524,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       oldWidget.controller?.removeListener(_refresh);
       widget.controller?.addListener(_refresh);
     }
-    if (oldWidget.customMaterial != widget.customMaterial) {
+    if (oldWidget.customMaterial != widget.customMaterial ||
+        oldWidget.renderer != widget.renderer) {
       _customMarkCache.clear();
     }
     if (oldWidget.definition != widget.definition)
@@ -525,11 +534,14 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         widget.still != oldWidget.still) {
       _syncPointer(View.maybeOf(context)?.viewId);
     }
+    if (oldWidget.renderer != widget.renderer) _prepareFlatResolver();
     _updateMotionPreference();
     _refresh();
   }
 
   void _prepareFlatResolver() {
+    if (widget.renderer == AvatarRenderer.scene || _flatResolver != null)
+      return;
     FlatBodyResolver.load().then((resolver) {
       if (!mounted || resolver == null || _flatResolver != null) return;
       setState(() => _flatResolver = resolver);
@@ -540,17 +552,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final pixelsPerUnit = logicalSize / 100 * _devicePixelRatio;
     final resized = pixelsPerUnit != _surfacePixelsPerUnit;
     _surfacePixelsPerUnit = pixelsPerUnit;
-    final request =
-        widget.customMaterial == null && widget.material != AvatarMaterial.flat
-            ? (
-                geometry: _geometry,
-                depth: _depth,
-                highQuality: widget.material == AvatarMaterial.glass &&
-                    _depth > 0 &&
-                    pixelsPerUnit >= 1.4,
-                fluffy: widget.material == AvatarMaterial.fluffy
-              )
-            : null;
+    final request = _customMaterial == null && _material != AvatarMaterial.flat
+        ? (
+            geometry: _geometry,
+            depth: _depth,
+            highQuality: _material == AvatarMaterial.glass &&
+                _depth > 0 &&
+                pixelsPerUnit >= 1.4,
+            fluffy: _material == AvatarMaterial.fluffy
+          )
+        : null;
     if (request == _surfaceRequest) {
       if (resized) _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
       return;
@@ -1054,15 +1065,18 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 color: widget.color,
                 eyeColor: widget.eyeColor,
                 depth: _depth,
-                material: widget.material,
-                customMaterial: widget.customMaterial,
+                material: _material,
+                renderer: widget.renderer,
+                customMaterial: _customMaterial,
                 customMarkCache: _customMarkCache,
-                flatResolver: _flatResolver,
+                flatResolver: widget.renderer == AvatarRenderer.canvas
+                    ? _flatResolver
+                    : null,
                 flatBitmapCache: _flatBitmapCache,
-                retainLiveView: true,
+                retainLiveView: widget.renderer == AvatarRenderer.canvas,
                 surface: _surface,
-                liveBodyImage: widget.customMaterial == null &&
-                        widget.material == AvatarMaterial.fluffy
+                liveBodyImage: _customMaterial == null &&
+                        _material == AvatarMaterial.fluffy
                     ? () => _coat
                     : null,
                 markSurfaces: _markSurfaces,

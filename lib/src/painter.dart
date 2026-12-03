@@ -22,6 +22,9 @@ part 'render_scene.dart';
 /// Surface finish for the silhouette and state marks.
 enum AvatarMaterial { flat, fluffy, glass }
 
+/// Chooses the canvas or layered scene rendering of a live avatar.
+enum AvatarRenderer { canvas, scene }
+
 /// Depth that preserves the natural proportions of the inferred volume.
 const double avatarDefaultDepth = 6;
 
@@ -317,6 +320,7 @@ class AvatarPainter extends CustomPainter {
       required this.eyeColor,
       required this.depth,
       required this.material,
+      this.renderer = AvatarRenderer.canvas,
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
@@ -336,6 +340,7 @@ class AvatarPainter extends CustomPainter {
   final Color color, eyeColor;
   final double depth;
   final AvatarMaterial material;
+  final AvatarRenderer renderer;
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
@@ -674,6 +679,7 @@ class AvatarPainter extends CustomPainter {
       sweep: Offset(project.sy, project.cy * project.sp).distance,
       insetScale: math.min(project.cy.abs(), project.cp.abs()),
       logicalSize: logicalSize,
+      screenSpacing: renderer == AvatarRenderer.canvas,
     );
     final order = side ? -project.sy * project.cp : project.cy * project.cp;
     final objects = <({
@@ -1015,6 +1021,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.eyeColor != eyeColor ||
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
+      oldDelegate.renderer != renderer ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
       oldDelegate.flatBitmapCache != flatBitmapCache ||
