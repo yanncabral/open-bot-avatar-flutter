@@ -520,6 +520,41 @@ class AvatarPainter extends CustomPainter {
     });
   }
 
+  static void _applyBitmapRoot(
+      Canvas canvas, Rect bounds, AvatarPose pose, double side) {
+    final radians = pose.roll * math.pi / 180;
+    final cos = math.cos(radians);
+    final sin = math.sin(radians);
+    final a = cos * pose.sx, b = sin * pose.sx;
+    final c = -sin * pose.sy, d = cos * pose.sy;
+    final x = bounds.center.dx, y = bounds.bottom;
+    final tx = x - (a * x + c * y);
+    final ty = y - (b * x + d * y) + pose.lift;
+    final logicalScale = side / 100;
+    double round(double value, double scale) =>
+        (value * scale + .5).floorToDouble() / scale;
+    // The original applies a CSS matrix to the already-rendered bitmap.
+    // Its linear terms have four decimals and translations have two in pixels.
+    canvas.transform(Float64List.fromList([
+      round(a, 10000),
+      round(b, 10000),
+      0,
+      0,
+      round(c, 10000),
+      round(d, 10000),
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      round(tx * logicalScale, 100) / logicalScale,
+      round(ty * logicalScale, 100) / logicalScale,
+      0,
+      1,
+    ]));
+  }
+
   bool _paintRetainedFlat(
       Canvas canvas,
       AvatarVolume volume,
@@ -562,7 +597,7 @@ class AvatarPainter extends CustomPainter {
         picture.dispose();
       }
     }
-    _applyRoot(canvas, volume.bounds, pose);
+    _applyBitmapRoot(canvas, volume.bounds, pose, side);
     canvas.drawImageRect(
         bitmap,
         Offset.zero & pixels.size,

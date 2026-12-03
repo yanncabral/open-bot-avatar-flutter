@@ -161,6 +161,8 @@ void main() {
     expect(renderedTextures, 2);
     expect(await paint(AvatarPose(yaw: .41)), orderedEquals(initial));
     expect(
+        await paint(AvatarPose(yaw: .41, lift: .004)), orderedEquals(initial));
+    expect(
         await paint(
             AvatarPose(yaw: .41, blink: .0001, gaze: const Offset(.0001, 0))),
         orderedEquals(initial));
