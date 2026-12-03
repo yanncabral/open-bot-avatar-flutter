@@ -540,6 +540,19 @@ void main() {
     }
   });
 
+  test('Scene uses the reference geometry of fractional authored paths', () {
+    const definition = AvatarDefinition(
+      id: 'fractional-rect',
+      name: 'Fractional rectangle',
+      path: 'M19.996 19.996H80.004V80.004H19.996Z',
+      eyes: AvatarEyes(x: 50, y: 50, spacing: 16, scale: 1),
+    );
+    final markup = renderAvatarScene(definition: definition, depth: 0);
+    // The reference rounds the path before measuring the slice box.
+    expect(markup, contains('viewBox="19.7 19.7 60.6 60.6"'));
+    expect(markup, isNot(contains('19.996')));
+  });
+
   test('a zero-depth scene keeps each authored front layer', () {
     final definition = getAvatarExample('mug')!;
     final scene = renderAvatarScene(definition: definition, depth: 0);

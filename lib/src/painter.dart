@@ -90,7 +90,8 @@ class AvatarGeometry {
       : sourcePath = definition.path,
         eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
-    path = parseAvatarPath(definition.path,
+    // The reference validates and rounds the source before building geometry.
+    path = parseAvatarPath(_normalizedSource,
         polygons: _polygons, reversedContours: _reversedContours);
     var scale = eyes.scale;
     for (final boost in [1.45, 1.38, 1.3, 1.22, 1.15, 1.08]) {
@@ -108,7 +109,7 @@ class AvatarGeometry {
     parseAvatarPath(sourcePath, canonical: canonical);
     return canonical.toString();
   }();
-  late final _svgSource = _canonicalSvgPath(sourcePath);
+  late final _svgSource = _canonicalSvgPath(_normalizedSource);
   late final _svgContours = RegExp('M[^M]*')
       .allMatches(_svgSource)
       .map((match) => match[0]!)
