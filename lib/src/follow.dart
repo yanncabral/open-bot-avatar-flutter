@@ -37,9 +37,19 @@ Offset avatarPointerGaze(Offset pointer, Rect bounds,
   final goal = valid ? 1.0 : 0.0;
   final elapsed = dt.isNaN ? 0.0 : dt.clamp(0.0, .1);
   double ease(double tau) => reducedMotion ? 1 : 1 - math.exp(-elapsed / tau);
+  final weight = ease(valid ? .12 : .3);
+  double approach(double current, double next) {
+    final delta = next - current;
+    // Opposite finite coordinates can overflow when subtracted.
+    return delta.isFinite
+        ? current + delta * weight
+        : current * (1 - weight) + next * weight;
+  }
+
   final direction = reducedMotion
       ? wanted
-      : state.direction + (wanted - state.direction) * ease(valid ? .12 : .3);
+      : Offset(approach(state.direction.dx, wanted.dx),
+          approach(state.direction.dy, wanted.dy));
   final attention = state.attention + (goal - state.attention) * ease(.3);
   final moving = (wanted.dx - direction.dx).abs() > .002 ||
       (wanted.dy - direction.dy).abs() > .002 ||

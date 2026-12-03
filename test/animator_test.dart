@@ -138,6 +138,15 @@ void main() {
     expect(step.poseAt(avatarId: 'mug').gaze, const Offset(1, -1));
   });
 
+  test('opposite finite gaze targets do not overflow during easing', () {
+    final animator = AvatarAnimator();
+    animator.step(now: 0, target: const Offset(1e308, 0), reducedMotion: true);
+    final step = animator.step(now: .1, target: const Offset(-1e308, .5));
+    expect(step.gaze!.isFinite, isTrue);
+    expect(step.gaze!.dx, lessThan(-1));
+    expect(step.poseAt(avatarId: 'mug').gaze.dx, closeTo(-.7, 1e-12));
+  });
+
   test('animator matches the reference across interrupted transitions', () {
     final animator = AvatarAnimator();
     // age, gaze weight, transition, yaw, roll, arc, dots and bang from e10afe4.
