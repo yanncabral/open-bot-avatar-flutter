@@ -120,6 +120,7 @@ AvatarPose computeAvatarPose({
     seed: avatarSeed(avatarId),
     time: clock,
     stateAge: state is AvatarState ? math.max(0.0, age) : age,
+    explicitStateAge: stateAge,
     mood: mood,
     reducedMotion: reducedMotion,
     sway: 1 - .7 * weight,
@@ -149,7 +150,8 @@ AvatarPose computeAvatarPose({
     state: motionBlend.state,
     mood: motionBlend.mood,
     time: clock,
-    stateAge: motionBlend.state.id == state.id ? age : motionBlend.stateAge,
+    stateAge:
+        motionBlend.state.id == state.id ? stateAge : motionBlend.stateAge,
     motionBlend: motionBlend.previous,
     lookAt: lookAt,
     gazeWeight: gazeWeight,
@@ -389,6 +391,7 @@ class AvatarStateContext {
     required this.seed,
     required this.time,
     required this.stateAge,
+    this.explicitStateAge,
     required this.mood,
     required this.reducedMotion,
     required this.sway,
@@ -400,6 +403,10 @@ class AvatarStateContext {
   /// Seconds since the state began. Custom poses can use a negative explicit
   /// age to sample before the start of their animation.
   final double stateAge;
+
+  /// The age supplied by the caller, or null for a frame with no explicit
+  /// age. Use [stateAge] for the resolved clock with its default applied.
+  final double? explicitStateAge;
   final AvatarMood mood;
   final bool reducedMotion;
   double get t => reducedMotion ? 0 : time + noise(seed, 7) * 10;

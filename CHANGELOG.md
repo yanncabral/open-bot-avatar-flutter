@@ -1,5 +1,6 @@
 ## 0.6.8
 
+- Let custom poses distinguish an omitted state age from an explicit zero.
 - Decode the packed glass distance field accurately before interpolating it.
 - Match WebGL color quantization before resolving fluffy antialiasing on native Flutter.
 - Avoid an extra texture pixel at exact material raster sizes.

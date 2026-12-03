@@ -52,6 +52,28 @@ void main() {
         -1);
   });
 
+  test('custom states can distinguish an unspecified age from zero', () {
+    final providedAges = <double?>[];
+    final state = AvatarStateDefinition(
+      id: 'optional-age',
+      builder: (context) {
+        providedAges.add(context.explicitStateAge);
+        return context.base;
+      },
+    );
+    computeAvatarPose(
+      avatarId: 'mug',
+      state: state,
+      motionBlend: AvatarMotionBlend(
+        state: state,
+        stateAge: 5,
+        progress: .5,
+      ),
+    );
+    computeAvatarPose(avatarId: 'mug', state: state, stateAge: 0);
+    expect(providedAges, [null, null, 0]);
+  });
+
   test('custom eye arcs use upstream gaze interpolation', () {
     for (final (arc, expected) in [(1.2, .28), (-.2, 1.12)]) {
       final pose = computeAvatarPose(
