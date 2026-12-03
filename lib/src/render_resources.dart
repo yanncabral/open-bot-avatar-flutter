@@ -17,20 +17,16 @@ Future<RenderLoadResult<T>> loadInRenderZone<T>(Future<T> Function() load) =>
       }
     });
 
-Future<Image> decodeRenderPixels(Uint8List pixels, int width, int height,
-    {bool premultiplied = false}) async {
-  if (kIsWeb && premultiplied) {
-    // The web engine premultiplies RGBA input to ImageDescriptor.raw.
-    // Supply straight RGB so it does not darken partially covered pixels.
-    pixels = Uint8List.fromList(pixels);
-    for (var i = 0; i < pixels.length; i += 4) {
-      final alpha = pixels[i + 3];
-      if (alpha == 0 || alpha == 255) continue;
-      for (var channel = i; channel < i + 3; channel++) {
-        pixels[channel] =
-            ((pixels[channel] * 255 + alpha ~/ 2) ~/ alpha).clamp(0, 255);
-      }
-    }
+Future<Image> decodeRenderPixels(
+    Uint8List pixels, int width, int height) async {
+  if (kIsWeb) {
+    // Decode directly into the renderer's premultiplied pixel format. The
+    // web ImageDescriptor.raw path can return images backed by the browser
+    // image codec that CanvasKit cannot draw.
+    final image = Completer<Image>();
+    decodeImageFromPixels(
+        pixels, width, height, PixelFormat.rgba8888, image.complete);
+    return image.future;
   }
   final buffer = await ImmutableBuffer.fromUint8List(pixels);
   ImageDescriptor? descriptor;

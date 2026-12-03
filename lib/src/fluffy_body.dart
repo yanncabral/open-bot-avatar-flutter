@@ -219,8 +219,7 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
         trackBodySpeed: reuseWorker);
     if (gpuPixels != null) {
       return (
-        image: await decodeRenderPixels(gpuPixels, pixels, pixels,
-            premultiplied: true),
+        image: await decodeRenderPixels(gpuPixels, pixels, pixels),
         bounds: bounds
       );
     }
@@ -261,7 +260,7 @@ Future<FluffyBodyImage> _renderImage(_CoatJob job, Rect bounds,
   }
   if (isObsolete?.call() == true) throw const _CoatCancelled();
   return (
-    image: await decodeRenderPixels(bytes, pixels, pixels, premultiplied: true),
+    image: await decodeRenderPixels(bytes, pixels, pixels),
     bounds: bounds
   );
 }

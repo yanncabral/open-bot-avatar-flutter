@@ -115,13 +115,23 @@ void main() {
     expect(pixels.getUint8((53 * 100 + 82) * 4 + 3), 255);
   });
 
-  test('decodes premultiplied coat pixels without darkening the edge',
+  test('decodes and paints premultiplied pixels without darkening the edge',
       () async {
     final pixels = Uint8List.fromList([64, 32, 16, 128, 255, 106, 26, 255]);
-    final image = await decodeRenderPixels(pixels, 2, 1, premultiplied: true);
+    final image = await decodeRenderPixels(pixels, 2, 1);
     addTearDown(image.dispose);
     final rgba = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
     expect(rgba.buffer.asUint8List(), orderedEquals(pixels));
+
+    final recorder = PictureRecorder();
+    Canvas(recorder).drawImage(image, Offset.zero, Paint());
+    final picture = recorder.endRecording();
+    addTearDown(picture.dispose);
+    final composed = await picture.toImage(2, 1);
+    addTearDown(composed.dispose);
+    final actual =
+        (await composed.toByteData(format: ImageByteFormat.rawRgba))!;
+    expect(actual.buffer.asUint8List(), orderedEquals(pixels));
   });
 
   test('exports interrupted animator transitions in each material', () async {
