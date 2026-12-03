@@ -259,7 +259,7 @@ class AvatarPose {
   ///
   /// Replaces the previous mark with the same ID. A zero weight removes it.
   void showMark(AvatarMarkShape mark, [double weight = 1]) {
-    final value = weight.isFinite ? unit(weight) : 0.0;
+    final value = weight > 0 ? math.min(1.0, weight) : 0.0;
     final id = mark.id;
     if (id == AvatarMark.dots.id) {
       dots = identical(mark, AvatarMark.dots) ? value : 0;
@@ -275,10 +275,8 @@ class AvatarPose {
 
   List<WeightedMark> get marks {
     final entries = <String, WeightedMark>{
-      if (dots.isFinite && dots > 0)
-        'dots': (mark: AvatarMark.dots, weight: unit(dots)),
-      if (bang.isFinite && bang > 0)
-        'bang': (mark: AvatarMark.bang, weight: unit(bang)),
+      if (dots > 0) 'dots': (mark: AvatarMark.dots, weight: unit(dots)),
+      if (bang > 0) 'bang': (mark: AvatarMark.bang, weight: unit(bang)),
       ..._customMarks,
     };
     return entries.values.toList()

@@ -58,6 +58,22 @@ void main() {
     expect(mixed.bang, .5);
   });
 
+  test('positive infinite weights reach full growth like upstream', () {
+    final state = AvatarStateDefinition(
+      id: 'mark-weights',
+      builder: (_) => AvatarPose(dots: double.infinity)
+        ..showMark(diamond, double.infinity)
+        ..showMark(AvatarMark.bang, double.nan),
+    );
+    final pose = computeAvatarPose(avatarId: 'mug', state: state);
+    expect(pose.marks, [
+      (mark: diamond, weight: 1.0),
+      (mark: AvatarMark.dots, weight: 1.0),
+    ]);
+    pose.showMark(diamond, double.negativeInfinity);
+    expect(pose.marks.single.mark, AvatarMark.dots);
+  });
+
   test('setting a mark replaces or clears any previous mark with its ID', () {
     final custom = AvatarMarkDefinition(id: 'dots', builder: (_) => []);
     final pose = AvatarPose(dots: 1)..showMark(custom, .75);
