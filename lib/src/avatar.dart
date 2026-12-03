@@ -597,10 +597,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (request == null || _surfaceRequested) return;
     _surfaceRequested = true;
     final generation = _surfaceGeneration;
+    bool obsolete() => !mounted || generation != _surfaceGeneration;
     SurfaceRenderer.load(request.geometry.volume(request.depth),
-            highQuality: request.highQuality, fluffy: request.fluffy)
+            highQuality: request.highQuality,
+            fluffy: request.fluffy,
+            isObsolete: obsolete)
         .then((renderer) {
-      if (!mounted || generation != _surfaceGeneration) {
+      if (obsolete()) {
         renderer.dispose();
         return;
       }
