@@ -100,6 +100,30 @@ void main() {
     }
   });
 
+  test('fluffy gaze translates the socket without changing its distance tile',
+      () {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final pose = AvatarPose(arc: .43, slit: .29, gaze: const Offset(.4, -.3));
+    final path =
+        geometry.eyeShapes(pose, materialSockets: true, applyGaze: false).first;
+    final source = FluffySocket(path, 4);
+    final gaze = geometry.eyeOffset(pose.gaze);
+    final shifted = source.shift(gaze);
+    final atlas = Uint8List(2 * FluffySocket.tileSide * FluffySocket.tileSide);
+    source.copyTileTo(atlas, 0);
+    shifted.copyTileTo(atlas, 1);
+    final side = FluffySocket.tileSide;
+
+    expect(shifted.center, source.center + gaze);
+    expect(shifted.sample(shifted.center, 2, 1),
+        source.sample(source.center, 2, 1));
+    for (var row = 0; row < side; row++) {
+      final start = row * 2 * side;
+      expect(atlas.sublist(start, start + side),
+          atlas.sublist(start + side, start + 2 * side));
+    }
+  });
+
   test('a shallow socket gradient keeps its subunit strength', () {
     final socket =
         FluffySocket(Path()..addOval(const Rect.fromLTWH(-3, -3, 6, 6)), 4);

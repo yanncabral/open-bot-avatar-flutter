@@ -47,15 +47,22 @@ typedef _CoatJob = ({
 
 final _meshes = Expando<Map<double, Future<RenderLoadResult<FluffyStrands>>>>();
 final _capsuleMeshes = <(double aspect, double cell), FluffyStrands>{};
-final _eyeSockets = Expando<(AvatarEyeShapeInputs, List<FluffySocket>)>();
+final _eyeSockets =
+    Expando<((double, double, double, double), List<FluffySocket>)>();
 
 List<FluffySocket> _socketsFor(
     AvatarGeometry geometry, AvatarVolume volume, AvatarPose pose) {
   final inputs = geometry.eyeShapeInputs(pose);
+  // Gaze moves the socket region. Only its expression changes the distance tile.
+  final key = (inputs.left, inputs.right, inputs.arc, inputs.slit);
   final previous = _eyeSockets[volume];
-  if (previous != null && previous.$1 == inputs) return previous.$2;
-  final eyes = geometry.eyeShapes(pose, materialSockets: true).toList();
-  final bounds = geometry.happySocketBounds(pose);
+  if (previous != null && previous.$1 == key) {
+    return [for (final socket in previous.$2) socket.shift(inputs.gaze)];
+  }
+  final eyes = geometry
+      .eyeShapes(pose, materialSockets: true, applyGaze: false)
+      .toList();
+  final bounds = geometry.happySocketBounds(pose, applyGaze: false);
   final sockets = [
     for (var i = 0; i < math.min(eyes.length, volume.eyePlanes.length); i++)
       FluffySocket(
@@ -64,8 +71,8 @@ List<FluffySocket> _socketsFor(
               .8,
           bounds: bounds?[i]),
   ];
-  _eyeSockets[volume] = (inputs, sockets);
-  return sockets;
+  _eyeSockets[volume] = (key, sockets);
+  return [for (final socket in sockets) socket.shift(inputs.gaze)];
 }
 
 Future<FluffyBodyImage?> renderFluffyBody(

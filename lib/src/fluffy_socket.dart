@@ -9,6 +9,18 @@ class FluffySocket {
   FluffySocket(Path path, double hostDepth, {Rect? bounds})
       : this._(path, hostDepth, bounds ?? path.getBounds());
 
+  FluffySocket._shifted(FluffySocket source, Offset offset)
+      : center = source.center + offset,
+        hostDepth = source.hostDepth,
+        width = source.width,
+        span = source.span,
+        height = source.height,
+        openness = source.openness,
+        _tile = source._tile;
+
+  FluffySocket shift(Offset offset) =>
+      offset == Offset.zero ? this : FluffySocket._shifted(this, offset);
+
   FluffySocket._(Path path, this.hostDepth, Rect bounds)
       : center = bounds.center,
         width = bounds.width,

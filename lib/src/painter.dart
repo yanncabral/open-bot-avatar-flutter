@@ -200,11 +200,11 @@ class AvatarGeometry {
 
   // The reference sizes a happy socket from the control hull of the
   // stroked quadratic, including a full stroke of padding on each side.
-  List<Rect>? happySocketBounds(AvatarPose pose) {
+  List<Rect>? happySocketBounds(AvatarPose pose, {bool applyGaze = true}) {
     if (unit(pose.arc) < 1) return null;
     final w = 4 * eyeScale;
     final h = 11 * eyeScale;
-    final gaze = eyeOffset(pose.gaze);
+    final gaze = applyGaze ? eyeOffset(pose.gaze) : Offset.zero;
     final stroke = w * .6;
     // Canvas derives the control hull from coordinates serialized to .01.
     return [
@@ -220,16 +220,19 @@ class AvatarGeometry {
   }
 
   Iterable<Path> eyeShapes(AvatarPose pose,
-      {List<String>? svgPaths, bool materialSockets = false}) sync* {
+      {List<String>? svgPaths,
+      bool materialSockets = false,
+      bool applyGaze = true}) sync* {
     final inputs = eyeShapeInputs(pose);
+    final gaze = applyGaze ? inputs.gaze : Offset.zero;
     for (final side in [-1, 1]) {
       final origin = Offset(eyes.x + side * eyes.spacing / 2, eyes.y);
       if (materialSockets && inputs.arc == 1) {
         yield happySocketOutline(origin, 4 * eyeScale, 11 * eyeScale)
-            .shift(inputs.gaze);
+            .shift(gaze);
         continue;
       }
-      final center = origin + inputs.gaze;
+      final center = origin + gaze;
       final open = side < 0 ? inputs.left : inputs.right;
       final svg = svgPaths == null ? null : StringBuffer();
       final shape = eyeShape(
