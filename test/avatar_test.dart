@@ -35,7 +35,6 @@ void main() {
     expect(painter().renderer, AvatarRenderer.scene);
     expect(painter().flatThumbnail, isTrue);
     expect(painter().material, AvatarMaterial.flat);
-    expect(painter().flatResolver, isNull);
     expect(painter().surface, isNull);
     final idle = painter().frame.value;
     controller.state = AvatarState.waiting;

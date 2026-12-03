@@ -11,6 +11,30 @@ import 'package:open_bot_avatar/src/painter.dart'
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('still Scene and Canvas exports use the same flat thumbnail', () async {
+    final definition = getAvatarExample('mug')!;
+    final pose = AvatarPose(yaw: .65, pitch: .17, blink: .5);
+    Future<Uint8List> pixels(AvatarRenderer renderer) async {
+      final image = await renderAvatarImage(
+        definition: definition,
+        renderer: renderer,
+        pose: pose,
+        size: 72,
+        pixelRatio: 1.25,
+        still: true,
+      );
+      try {
+        final data = (await image.toByteData())!;
+        return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      } finally {
+        image.dispose();
+      }
+    }
+
+    expect(await pixels(AvatarRenderer.scene),
+        orderedEquals(await pixels(AvatarRenderer.canvas)));
+  });
+
   test('translucent Scene tint accumulates across overlapping body layers',
       () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);

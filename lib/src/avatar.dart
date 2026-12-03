@@ -540,19 +540,23 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         widget.still != oldWidget.still) {
       _syncPointer(View.maybeOf(context)?.viewId);
     }
-    if (oldWidget.renderer != widget.renderer) {
+    if (oldWidget.renderer != widget.renderer ||
+        (!oldWidget.still && widget.still)) {
       _sceneLayerCache.clear();
+    }
+    if (oldWidget.renderer != widget.renderer ||
+        oldWidget.still != widget.still) {
       _prepareFlatResolver();
-    } else if (!oldWidget.still && widget.still) {
-      _sceneLayerCache.clear();
     }
     _updateMotionPreference();
     _refresh();
   }
 
+  bool get _usesFlatResolver =>
+      widget.renderer == AvatarRenderer.canvas || widget.still;
+
   void _prepareFlatResolver() {
-    if (widget.renderer == AvatarRenderer.scene || _flatResolver != null)
-      return;
+    if (!_usesFlatResolver || _flatResolver != null) return;
     FlatBodyResolver.load().then((resolver) {
       if (!mounted || resolver == null || _flatResolver != null) return;
       setState(() => _flatResolver = resolver);
@@ -1086,9 +1090,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 sceneLayerCache: _sceneLayerCache,
                 customMaterial: _customMaterial,
                 customMarkCache: _customMarkCache,
-                flatResolver: widget.renderer == AvatarRenderer.canvas
-                    ? _flatResolver
-                    : null,
+                flatResolver: _usesFlatResolver ? _flatResolver : null,
                 flatBitmapCache: _flatBitmapCache,
                 retainLiveView: widget.renderer == AvatarRenderer.canvas,
                 surface: _surface,

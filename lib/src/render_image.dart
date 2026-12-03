@@ -179,7 +179,7 @@ Future<Image> renderAvatarImage({
         }
       }
     }
-    final flatResolver = scene ? null : await FlatBodyResolver.load();
+    final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
     var flatPixelPhase = Offset.zero;

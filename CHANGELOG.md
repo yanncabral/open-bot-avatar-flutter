@@ -2,7 +2,7 @@
 
 - Add `AvatarRenderer.scene` to the widget for layered flat rendering with the reference scene's slice spacing, eye transforms, and state marks.
 - Export layered Scene frames through `renderAvatarImage`, including fractional pixel ratios.
-- Keep the full visible slice detail in flat thumbnails and expose the thumbnail mode in image exports.
+- Keep the full visible slice detail in flat thumbnails, use the same thumbnail rasterization for Scene and Canvas, and expose thumbnail mode in image exports.
 - Pause animation and pointer tracking outside the visible area, and resume from the current pointer and animation time as the avatar returns.
 - Release pointer gaze when a touch or pen lifts, even after a mouse supplied the most recent position.
 - Reuse the flat bitmap for small live turns and root motion, and improve native edge coverage at the reference sample positions.
