@@ -708,19 +708,19 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     const margin = 100.0;
     var bounds = MatrixUtils.transformRect(
         render.getTransformTo(null), render.paintBounds);
-    if (!bounds.isFinite) return true;
     final viewBounds =
         (Offset.zero & (view.physicalSize / view.devicePixelRatio))
             .inflate(margin);
-    if (!viewBounds.overlaps(bounds)) return false;
+    if (bounds.isFinite && !viewBounds.overlaps(bounds)) return false;
     // Only the root view gets a margin. Scroll and other ancestor clips
     // still limit visibility to the part of the avatar that can be painted.
     RenderObject child = render;
     for (var parent = child.parent;
         parent != null && parent is! RenderView;
         parent = child.parent) {
+      if (!parent.paintsChild(child)) return false;
       final clip = parent.describeApproximatePaintClip(child);
-      if (clip != null) {
+      if (clip != null && bounds.isFinite) {
         bounds = bounds.intersect(
             MatrixUtils.transformRect(parent.getTransformTo(null), clip));
         if (!viewBounds.overlaps(bounds) || bounds.isEmpty) return false;

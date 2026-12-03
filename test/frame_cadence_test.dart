@@ -206,6 +206,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('offstage avatars resume when their parent paints them again',
+      (tester) async {
+    var draws = 0;
+    final controller = AvatarController(
+      state: AvatarStateDefinition(
+        id: 'offstage',
+        builder: (context) {
+          draws++;
+          return context.base;
+        },
+      ),
+    );
+    final offstage = ValueNotifier(true);
+    addTearDown(controller.dispose);
+    addTearDown(offstage.dispose);
+    await tester.pumpWidget(ValueListenableBuilder<bool>(
+      valueListenable: offstage,
+      builder: (_, hidden, child) => Offstage(offstage: hidden, child: child),
+      child: OpenBotAvatar(definition: definition, controller: controller),
+    ));
+    await tester.pump(const Duration(milliseconds: 50));
+    final hiddenDraws = draws;
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(draws, hiddenDraws);
+
+    offstage.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(draws, greaterThan(hiddenDraws));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('prewarms animation just beyond the root view', (tester) async {
     var draws = 0;
     final state = AvatarStateDefinition(
