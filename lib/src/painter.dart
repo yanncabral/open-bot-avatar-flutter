@@ -343,6 +343,7 @@ class AvatarPainter extends CustomPainter {
       required this.material,
       this.renderer = AvatarRenderer.canvas,
       this.sceneThumbnail = false,
+      this.sceneLayerCache,
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
@@ -364,6 +365,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarMaterial material;
   final AvatarRenderer renderer;
   final bool sceneThumbnail;
+  final AvatarSceneLayerCache? sceneLayerCache;
   bool get _liveScene => renderer == AvatarRenderer.scene && !sceneThumbnail;
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
@@ -863,6 +865,12 @@ class AvatarPainter extends CustomPainter {
       return;
     }
     // Composite the body once when the host supplies a translucent tint.
+    final density = (logicalSize ?? 100) / 100 * devicePixelRatio;
+    final layers =
+        _liveScene && canvas is! _SvgCanvas && density.isFinite && density > 0
+            ? sceneLayerCache
+            : null;
+    layers?.prepare(volume, density, bodyPaint.color);
     var groupOpen = false;
     for (final object in objects) {
       if (object.eye && groupOpen) {
@@ -893,6 +901,8 @@ class AvatarPainter extends CustomPainter {
         canvas.drawPath(object.path, bodyPaint,
             pathData: () => volume.coreSvgOutline(
                 object.path, geometry._svgContours, geometry._svgSource));
+      } else if (layers != null && !object.eye) {
+        layers.draw(canvas, object.path, bodyPaint, density);
       } else {
         canvas.drawPath(object.path, object.eye ? eyePaint : bodyPaint);
       }
@@ -1093,6 +1103,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.material != material ||
       oldDelegate.renderer != renderer ||
       oldDelegate.sceneThumbnail != sceneThumbnail ||
+      oldDelegate.sceneLayerCache != sceneLayerCache ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
       oldDelegate.flatBitmapCache != flatBitmapCache ||

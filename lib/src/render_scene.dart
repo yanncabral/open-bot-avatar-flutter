@@ -10,6 +10,71 @@ String _sceneRounded(double value, [int scale = 100]) =>
 
 String _sceneUnit(double value) => '${_sceneRounded(value)}cqw';
 
+/// Retains the unprojected CSS-like layers of one mounted Flutter scene.
+class AvatarSceneLayerCache {
+  static const _maxPixels = 1024 * 1024;
+  final _layers = <Path, ({ui.Image image, Rect bounds})>{};
+  (AvatarVolume, double, Color)? _style;
+  int _pixels = 0;
+
+  void prepare(AvatarVolume volume, double density, Color color) {
+    final style = (volume, density, color);
+    if (style == _style) return;
+    clear();
+    _style = style;
+  }
+
+  void draw(Canvas canvas, Path path, Paint paint, double density) {
+    var layer = _layers[path];
+    if (layer == null) {
+      final box = path.getBounds().inflate(.3);
+      final origin =
+          Offset(eyePathCoordinate(box.left), eyePathCoordinate(box.top));
+      // Keep one transparent pixel for filtering beyond the SVG box.
+      final width = (eyePathCoordinate(box.width) * density).ceil() + 2;
+      final height = (eyePathCoordinate(box.height) * density).ceil() + 2;
+      if (width > 1024 ||
+          height > 1024 ||
+          _pixels + width * height > _maxPixels) {
+        canvas.drawPath(path, paint);
+        return;
+      }
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..translate(1, 1)
+        ..scale(density)
+        ..translate(-origin.dx, -origin.dy)
+        ..drawPath(path, paint);
+      final picture = recorder.endRecording();
+      try {
+        final image = picture.toImageSync(width, height);
+        final bounds = (origin - Offset(1 / density, 1 / density)) &
+            Size(width / density, height / density);
+        layer = (image: image, bounds: bounds);
+      } finally {
+        picture.dispose();
+      }
+      _layers[path] = layer;
+      _pixels += width * height;
+    }
+    final image = layer.image;
+    canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        layer.bounds,
+        Paint()..filterQuality = FilterQuality.low);
+  }
+
+  void clear() {
+    for (final layer in _layers.values) {
+      layer.image.dispose();
+    }
+    _layers.clear();
+    _pixels = 0;
+    _style = null;
+  }
+}
+
 /// Creates the HTML layer structure for a flat CSS 3D avatar scene.
 ///
 /// The host supplies a square container and controls the body tint with CSS

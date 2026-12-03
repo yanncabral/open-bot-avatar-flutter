@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart'
-    show AvatarFrame, AvatarGeometry, AvatarPainter;
+    show AvatarFrame, AvatarGeometry, AvatarPainter, AvatarSceneLayerCache;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -22,8 +22,10 @@ void main() {
     );
     final frame = ValueNotifier(AvatarFrame(pose, 1.25, false));
     addTearDown(frame.dispose);
+    final layers = AvatarSceneLayerCache();
+    addTearDown(layers.clear);
     final recorder = PictureRecorder();
-    AvatarPainter(
+    final painter = AvatarPainter(
       geometry: AvatarGeometry(definition),
       frame: frame,
       color: const Color(0xffff6a1a),
@@ -31,7 +33,23 @@ void main() {
       depth: 6,
       material: AvatarMaterial.flat,
       renderer: AvatarRenderer.scene,
-    ).paint(Canvas(recorder), const Size.square(96));
+      sceneLayerCache: layers,
+    );
+    var allocations = 0;
+    final onCreate = Image.onCreate;
+    Image.onCreate = (image) {
+      allocations++;
+      onCreate?.call(image);
+    };
+    addTearDown(() => Image.onCreate = onCreate);
+    painter.paint(Canvas(recorder), const Size.square(96));
+    final firstPaint = allocations;
+    expect(firstPaint, greaterThan(0));
+    final moved = PictureRecorder();
+    frame.value = AvatarFrame(pose..lift += 2, 1.25, false);
+    painter.paint(Canvas(moved), const Size.square(96));
+    moved.endRecording().dispose();
+    expect(allocations, firstPaint);
     final picture = recorder.endRecording();
     addTearDown(picture.dispose);
     final image = await picture.toImage(96, 96);

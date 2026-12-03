@@ -201,6 +201,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   SurfaceRenderer? _surface;
   FlatBodyResolver? _flatResolver;
   final _flatBitmapCache = FlatBodyBitmapCache();
+  final _sceneLayerCache = AvatarSceneLayerCache();
   FluffyBodyImage? _coat;
   ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
   _CoatKey? _coatKey;
@@ -533,7 +534,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         widget.still != oldWidget.still) {
       _syncPointer(View.maybeOf(context)?.viewId);
     }
-    if (oldWidget.renderer != widget.renderer) _prepareFlatResolver();
+    if (oldWidget.renderer != widget.renderer) {
+      _sceneLayerCache.clear();
+      _prepareFlatResolver();
+    } else if (!oldWidget.still && widget.still) {
+      _sceneLayerCache.clear();
+    }
     _updateMotionPreference();
     _refresh();
   }
@@ -1059,6 +1065,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 renderer: widget.renderer,
                 sceneThumbnail:
                     widget.still && widget.renderer == AvatarRenderer.scene,
+                sceneLayerCache: _sceneLayerCache,
                 customMaterial: _customMaterial,
                 customMarkCache: _customMarkCache,
                 flatResolver: widget.renderer == AvatarRenderer.canvas
@@ -1102,6 +1109,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _clearMarkSurfaces();
     _customMarkCache.clear();
     _flatBitmapCache.clear();
+    _sceneLayerCache.clear();
     _surface?.dispose();
     _coat?.image.dispose();
     _previousCoat?.coat.image.dispose();
