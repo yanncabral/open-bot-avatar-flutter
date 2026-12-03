@@ -864,10 +864,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         final outline = part.outline!;
         final volume = _markModels.putIfAbsent(key,
             () => AvatarVolume.forMark(outline, svg: key.svg, box: key.bounds));
-        if (volume == null) {
-          _markModels.remove(key);
-          continue;
-        }
+        // Outlines the material cannot model keep their flat fallback.
+        if (volume == null) continue;
         density = SurfaceRenderer.outlineDensity(volume, pixelsPerUnit);
         render = (obsolete) => renderFluffyMark(volume, color, pixelsPerUnit,
             isObsolete: obsolete);
@@ -932,7 +930,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _prepareFluffyMarks(value.placedMarks ?? const []);
       });
     }
-    for (final key in _inactiveMarkOverflow(_markImageDensity.keys, active)) {
+    final cached = <Object>{..._markImageDensity.keys, ..._markModels.keys};
+    for (final key in _inactiveMarkOverflow(cached, active)) {
       _markImageDensity.remove(key);
       _markModels.remove(key);
       _markImages.remove(key)?.image.dispose();
