@@ -29,7 +29,7 @@
 - Apply the visible gaze limit after easing toward an explicit target.
 - Preserve a held gaze when resuming live animation after a still pose.
 - Keep the animation clock advancing between still poses and live rendering.
-- Share pose time across mounted avatars while keeping each avatar's state age independent.
+- Share a continuous pose clock across avatar mounts while keeping each avatar's state age independent.
 - Match reference gaze interpolation in tracking and pose transitions, and retain the destination ribbon layout when both blended poses hide ribbons.
 - Match the reference eye opening for custom poses with signed or extended blink and squint values.
 

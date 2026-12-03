@@ -230,6 +230,13 @@ void main() {
     expect(samples['first']!.$1, samples['second']!.$1);
     expect(samples['first']!.$2, closeTo(1, .001));
     expect(samples['second']!.$2, 0);
+    final before = samples['second']!.$1;
+    await tester.pumpWidget(const SizedBox());
+    tester.binding.scheduleFrame();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpWidget(group(false));
+    expect(samples['first']!.$1, closeTo(before + 2, .001));
+    expect(samples['first']!.$2, 0);
     await tester.pumpWidget(const SizedBox());
   });
 

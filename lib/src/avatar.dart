@@ -459,7 +459,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   double _devicePixelRatio = 1;
   final _animator = AvatarAnimator();
   static double? _sharedClockOrigin;
-  static int _clockUsers = 0;
   bool _reduce = false;
   double _time = 0;
   late final double _clockOrigin;
@@ -503,8 +502,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   @override
   void initState() {
     super.initState();
-    _clockOrigin = _sharedClockOrigin ??= _hostTime;
-    _clockUsers++;
+    final now = _hostTime;
+    // Keep the shared timeline even when no avatars are currently mounted.
+    _clockOrigin =
+        _sharedClockOrigin = math.min(_sharedClockOrigin ?? now, now);
     _prepareFlatResolver();
     _geometry = AvatarGeometry(widget.definition);
     _ticker = createTicker(_tick);
@@ -1121,7 +1122,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   @override
   void dispose() {
-    if (--_clockUsers == 0) _sharedClockOrigin = null;
     WidgetsBinding.instance.removeObserver(this);
     if (kIsWeb) webFluffyContextEpoch.removeListener(_restoreFluffyContext);
     widget.controller?.removeListener(_refresh);
