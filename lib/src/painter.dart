@@ -126,6 +126,8 @@ class AvatarGeometry {
   late final _down = _reach(const Offset(0, 1));
   final _volumes = <double, AvatarVolume>{};
   final _customMarkVolumes = <AvatarMarkOutlineKey, AvatarVolume?>{};
+  Rect? _bounds;
+  double? _depthPerUnit;
   RibbonRim? _rim;
   Color? _ribbonColor;
   List<List<Color>>? _ribbonPalette;
@@ -133,9 +135,13 @@ class AvatarGeometry {
   RibbonRim _rims(Rect bounds) => _rim ??= RibbonRim(_polygons, bounds, seed);
 
   Rect extent(double depth) {
-    final model = volume(depth);
-    final bounds = model.bounds;
-    final z = model.maxDepth + 3;
+    // The silhouette is fixed and the thickest part scales with depth.
+    // Reuse those measurements when only the export padding is requested.
+    if (_bounds == null || (depth > 0 && _depthPerUnit == null)) {
+      volume(depth);
+    }
+    final bounds = _bounds!;
+    final z = depth * (_depthPerUnit ?? 0) + 3;
     final radius = math.sqrt(bounds.width * bounds.width +
             bounds.height * bounds.height +
             z * z) /
@@ -164,6 +170,8 @@ class AvatarGeometry {
             polygons: _polygons, reversedContours: _reversedContours);
     _volumes[depth] = volume;
     if (_volumes.length > 4) _volumes.remove(_volumes.keys.first);
+    _bounds ??= volume.bounds;
+    if (depth > 0) _depthPerUnit ??= volume.maxDepth / depth;
     return volume;
   }
 
