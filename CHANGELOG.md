@@ -1,5 +1,6 @@
 ## 0.6.8
 
+- Match the reference rounding when resolving flat body colors.
 - Align flat subsamples to the output pixel grid when a crop has a fractional origin.
 - Size the flat sample texture to the visible crop when exporting close-ups.
 - Resolve four subpixel samples on opaque flat body edges in widgets and raster exports.
