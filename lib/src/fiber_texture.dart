@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
 import 'render_resources.dart';
+
+part 'fiber_tile.dart';
 
 /// Packs the repeating root volume and its mip levels in an opaque texture.
 class FiberTexture {
@@ -41,71 +44,8 @@ class FiberTexture {
     return decodeRenderPixels(pixels, side, side);
   }
 
-  // The reference tile repeats across the seams of each planar projection.
-  static Future<SocketFibers> _buildSocketTile() async {
-    const size = 128;
-    const span = size * 1.0;
-    final recorder = PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawColor(const Color(0xff252525), BlendMode.src);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    var seed = 9213;
-    double random() {
-      seed = (seed * 1664525 + 1013904223).toUnsigned(32);
-      return seed / 4294967296;
-    }
-
-    for (var i = 0; i < 1400; i++) {
-      final x = span * random(), y = span * random();
-      final angle = 2.4 * math.sin(y * math.pi / 32) +
-          1.4 * math.cos(x * math.pi / 32) +
-          (random() - .5) * 3.3;
-      final direction = Offset.fromDirection(angle);
-      final length = 3 + random() * 8;
-      final curl = (random() - .5) * length;
-      final gray = (55 + 200 * random()).round();
-      paint
-        ..color = Color.fromARGB(255, gray, gray, gray)
-        ..strokeWidth = .8 + random() * 1.5;
-      final end = direction * length;
-      final control = end * .5 + Offset(-direction.dy, direction.dx) * curl;
-      for (final ox in [-span, 0.0, span]) {
-        for (final oy in [-span, 0.0, span]) {
-          final start = Offset(x + ox, y + oy);
-          if (start.dx < -12 ||
-              start.dx > span + 12 ||
-              start.dy < -12 ||
-              start.dy > span + 12) continue;
-          canvas.drawPath(
-            Path()
-              ..moveTo(start.dx, start.dy)
-              ..quadraticBezierTo(start.dx + control.dx, start.dy + control.dy,
-                  start.dx + end.dx, start.dy + end.dy),
-            paint,
-          );
-        }
-      }
-    }
-
-    final picture = recorder.endRecording();
-    try {
-      final image = await picture.toImage(size, size);
-      try {
-        final data = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
-        final tile = Uint8List(size * size);
-        for (var i = 0; i < tile.length; i++) {
-          tile[i] = data.getUint8(i * 4);
-        }
-        return SocketFibers(tile);
-      } finally {
-        image.dispose();
-      }
-    } finally {
-      picture.dispose();
-    }
-  }
+  static Future<SocketFibers> _buildSocketTile() async =>
+      SocketFibers(base64Decode(_fiberTileBytes));
 
   // The CPU rasterizer and shader atlas use the same immutable mip chain.
   static final rootMips = List<Uint8List>.unmodifiable(_buildRootMips());
@@ -141,14 +81,7 @@ class FiberTexture {
             }
             final index = (z * half + y) * half + x;
             nextSums[index] = sum;
-            final value = sum ~/ samples;
-            final remainder = sum % samples;
-            // The reference R8 reduction resolves half values toward 128.
-            next[index] = value +
-                (2 * remainder > samples ||
-                        (2 * remainder == samples && value < 128)
-                    ? 1
-                    : 0);
+            next[index] = _roundedMipByte(sum, samples);
           }
         }
       }
@@ -181,24 +114,37 @@ class FiberTexture {
   }
 }
 
+// The reference texture reduction resolves exact half values toward 128.
+int _roundedMipByte(int sum, int samples) {
+  final value = sum ~/ samples;
+  final twiceRemainder = 2 * (sum % samples);
+  return value +
+      (twiceRemainder > samples || (twiceRemainder == samples && value < 128)
+          ? 1
+          : 0);
+}
+
 /// The repeating fiber tile and its mip levels for model-space socket shading.
 class SocketFibers {
   SocketFibers(Uint8List tile) : levels = [tile] {
+    var sums = Int32List.fromList(tile);
+    var samples = 1;
     for (var side = 128; side > 1; side ~/= 2) {
-      final previous = levels.last;
       final half = side ~/ 2;
       final next = Uint8List(half * half);
+      final nextSums = Int32List(next.length);
+      samples *= 4;
       for (var y = 0; y < half; y++) {
         for (var x = 0; x < half; x++) {
           final a = 2 * (y * side + x);
-          next[y * half + x] = (previous[a] +
-                  previous[a + 1] +
-                  previous[a + side] +
-                  previous[a + side + 1] +
-                  2) ~/
-              4;
+          final sum =
+              sums[a] + sums[a + 1] + sums[a + side] + sums[a + side + 1];
+          final index = y * half + x;
+          nextSums[index] = sum;
+          next[index] = _roundedMipByte(sum, samples);
         }
       }
+      sums = nextSums;
       levels.add(next);
     }
   }
