@@ -27,6 +27,7 @@
 - Use the reference fiber tile for shading around fluffy eyes and align its mip reduction.
 - Match the brush texture mipmaps more closely to the reference WebGL renderer.
 - Apply the visible gaze limit after easing toward an explicit target.
+- Preserve a held gaze when resuming live animation after a still pose.
 - Match reference gaze interpolation in tracking and pose transitions, and retain the destination ribbon layout when both blended poses hide ribbons.
 - Match the reference eye opening for custom poses with signed or extended blink and squint values.
 

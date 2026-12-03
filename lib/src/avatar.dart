@@ -982,9 +982,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final mood = _targetMood;
     final view = widget.controller?.view ?? widget.view;
     if (widget.still) {
-      // A snapshot has no live transition history to advance.
+      // A snapshot does not advance the live state, transition, or gaze.
       _sampledPointerTarget = null;
-      _animator.resetGaze();
       return (
         pose: computeAvatarPose(
           avatarId: widget.definition.id,

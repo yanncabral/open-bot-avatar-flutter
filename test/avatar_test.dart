@@ -679,6 +679,7 @@ void main() {
     await mouse.moveTo(const Offset(610, 300));
     expect(gaze(), greaterThan(0));
     controller.holdGaze = true;
+    final heldGaze = gaze();
 
     await tester.pumpWidget(avatar(true));
     expect(gaze(), 0);
@@ -689,7 +690,7 @@ void main() {
     controller.lookAt = null;
 
     await tester.pumpWidget(avatar(false));
-    expect(gaze(), 0);
+    expect(gaze(), heldGaze);
     controller.holdGaze = false;
     await mouse.moveTo(const Offset(630, 300));
     expect(gaze(), greaterThan(0));
