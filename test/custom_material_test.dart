@@ -119,6 +119,45 @@ void main() {
     }
   });
 
+  test('SVG marks with identical paths use their authored model bounds',
+      () async {
+    const path = 'M-10 -10H10V10H-10Z';
+    const firstBounds = Rect.fromLTWH(-10, -10, 20, 20);
+    const secondBounds = Rect.fromLTWH(-30, -20, 50, 50);
+    final mark = AvatarMarkDefinition(
+      id: 'authored-bounds',
+      builder: (_) => [
+        AvatarMarkPart.svg(path, bounds: firstBounds),
+        AvatarMarkPart.svg(path, bounds: secondBounds),
+        AvatarMarkPart.svg(path, bounds: firstBounds),
+      ],
+    );
+    final models = <AvatarVolume>[];
+    final finish = AvatarCustomMaterial(
+      id: 'capture-mark-bounds',
+      render: (request) {
+        final shape = request.shape as AvatarMaterialVolume;
+        models.add(shape.volume);
+        return null;
+      },
+    );
+    final image = await renderAvatarImage(
+        definition: getAvatarExample('mug')!,
+        customMaterial: finish,
+        reducedMotion: true,
+        pose: AvatarPose()..showMark(mark));
+    addTearDown(image.dispose);
+    expect(models.map((model) => model.markPlacement!.center),
+        [firstBounds.center, secondBounds.center, firstBounds.center]);
+    expect(models[0], same(models[2]));
+    // Model scales and extents from upstream e10afe4 outlineModel.
+    expect(models[0].markPlacement!.scale, closeTo(2.4, 1e-9));
+    expect(models[0].bounds, const Rect.fromLTRB(26, 26, 74, 74));
+    expect(models[1].markPlacement!.scale, closeTo(1.68, 1e-9));
+    expect(models[1].bounds.left, closeTo(41.6, 1e-9));
+    expect(models[1].bounds.top, closeTo(24.8, 1e-9));
+  });
+
   test('null images fall back to the flat finish', () async {
     final finish = AvatarCustomMaterial(id: 'unavailable', render: (_) => null);
     for (final state in [AvatarState.idle, AvatarState.blocked]) {

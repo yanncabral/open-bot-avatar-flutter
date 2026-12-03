@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/fluffy_body.dart'
     show webFluffyContextEpoch;
-import 'package:open_bot_avatar/src/painter.dart' show AvatarFrame, AvatarPainter;
+import 'package:open_bot_avatar/src/painter.dart'
+    show AvatarFrame, AvatarPainter;
 
 // Flutter widget tests use software rendering for the asynchronous coat.
 const _coatTimeout = Duration(seconds: 30);
@@ -937,7 +938,8 @@ void main() {
       expect(painter().surface, isNull);
       controller.state = state;
       await tester.pump();
-      bool? quality() => painter().markSurfaces[outline]?.highQuality;
+      final outlineKey = AvatarMarkPart.svg(outline).outlineKey;
+      bool? quality() => painter().markSurfaces[outlineKey]?.highQuality;
       Future<void> expectQuality(bool expected) async {
         final deadline = DateTime.now().add(const Duration(seconds: 5));
         while ((quality() != expected || painter().surface == null) &&

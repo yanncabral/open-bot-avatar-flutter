@@ -5,6 +5,7 @@ import 'definition.dart';
 
 /// Geometry and time available to a mark's layout callback.
 typedef AvatarMarkContext = ({double unit, double time, bool still});
+typedef AvatarMarkOutlineKey = ({String svg, Rect bounds});
 
 /// Shape that can replace the body in an avatar pose.
 abstract interface class AvatarMarkShape {
@@ -31,12 +32,16 @@ class AvatarMarkDefinition implements AvatarMarkShape {
 class AvatarMarkPart {
   /// A closed SVG path drawn in coordinates local to the part. The part is
   /// attached to the mark at the origin of those coordinates.
+  /// An explicit [bounds] sets the box used to build the material model.
+  /// Omit it to use the path bounds.
   AvatarMarkPart.svg(
     String path, {
+    Rect? bounds,
     this.offset = Offset.zero,
     this.turn = 0,
     this.scale = 1,
-  })  : svg = path,
+  })  : _authoredBounds = bounds,
+        svg = path,
         outline = parseAvatarPath(path, centered: true),
         capsule = null;
 
@@ -48,6 +53,7 @@ class AvatarMarkPart {
     this.turn = 0,
     this.scale = 1,
   })  : assert(width > 0 && height >= width && height < double.infinity),
+        _authoredBounds = null,
         svg = null,
         outline = null,
         capsule =
@@ -65,6 +71,13 @@ class AvatarMarkPart {
   final String? svg;
   final Path? outline;
   final Rect? capsule;
+  final Rect? _authoredBounds;
+
+  /// The box used to size and place the part's material model.
+  late final Rect bounds = _authoredBounds ?? capsule ?? outline!.getBounds();
+
+  late final AvatarMarkOutlineKey? outlineKey =
+      svg == null ? null : (svg: svg!, bounds: bounds);
 }
 
 enum AvatarMark implements AvatarMarkShape {

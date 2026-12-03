@@ -203,7 +203,7 @@ void main() {
         material: material,
         color: const Color(0xffff6a1a),
         eyeColor: const Color(0xff151515),
-        markSurfaces: {part.svg!: renderer},
+        markSurfaces: {part.outlineKey!: renderer},
       ).paint(Canvas(recorder), const Size(100, 100));
       final picture = recorder.endRecording();
       final image = await picture.toImage(100, 100);

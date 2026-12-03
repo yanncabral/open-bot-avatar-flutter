@@ -429,9 +429,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   Color? _markImagePigment;
   int _markImageGeneration = 0;
 
-  final _markSurfaces = <String, SurfaceRenderer?>{};
-  final _markModels = <String, AvatarVolume?>{};
-  final _markSurfaceRequests = <String, ({bool highQuality, Object token})>{};
+  final _markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer?>{};
+  final _markModels = <AvatarMarkOutlineKey, AvatarVolume?>{};
+  final _markSurfaceRequests =
+      <AvatarMarkOutlineKey, ({bool highQuality, Object token})>{};
   double _surfacePixelsPerUnit = 1;
   ({
     AvatarGeometry geometry,
@@ -659,9 +660,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       _prepareFluffyMarks(marks);
       return;
     }
-    final active = <String>{
+    final active = <AvatarMarkOutlineKey>{
       for (final entry in marks)
-        if (entry.part.svg case final path?) path,
+        if (entry.part.outlineKey case final key?) key,
     };
     _markSurfaceRequests.removeWhere((key, _) {
       if (active.contains(key)) return false;
@@ -669,27 +670,27 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       return true;
     });
     for (final entry in marks) {
-      final svg = entry.part.svg;
+      final key = entry.part.outlineKey;
       final outline = entry.part.outline;
-      if (svg == null || outline == null || outline.getBounds().isEmpty) {
+      if (key == null || outline == null) {
         continue;
       }
-      final volume = _markModels.putIfAbsent(
-          svg, () => AvatarVolume.forMark(outline, svg: svg));
+      final volume = _markModels.putIfAbsent(key,
+          () => AvatarVolume.forMark(outline, svg: key.svg, box: key.bounds));
       if (volume == null) continue;
       final pixelsPerUnit = _surfacePixelsPerUnit;
       final highQuality = pixelsPerUnit.isFinite &&
           pixelsPerUnit > 0 &&
           SurfaceRenderer.markHighQuality(volume, pixelsPerUnit);
-      if (_markSurfaceRequests[svg]?.highQuality == highQuality) continue;
+      if (_markSurfaceRequests[key]?.highQuality == highQuality) continue;
       final markRequest = (highQuality: highQuality, token: Object());
-      _markSurfaceRequests[svg] = markRequest;
-      if (_markSurfaces[svg]?.highQuality == highQuality) continue;
+      _markSurfaceRequests[key] = markRequest;
+      if (_markSurfaces[key]?.highQuality == highQuality) continue;
       bool obsolete() =>
           !mounted ||
           generation != _surfaceGeneration ||
-          !identical(_markModels[svg], volume) ||
-          _markSurfaceRequests[svg] != markRequest;
+          !identical(_markModels[key], volume) ||
+          _markSurfaceRequests[key] != markRequest;
       SurfaceRenderer.load(volume,
               highQuality: highQuality, isObsolete: obsolete)
           .then((renderer) {
@@ -697,8 +698,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           renderer.dispose();
           return;
         }
-        _markSurfaces[svg]?.dispose();
-        _markSurfaces[svg] = renderer;
+        _markSurfaces[key]?.dispose();
+        _markSurfaces[key] = renderer;
         _repaintMaterial();
       }, onError: (Object error, StackTrace stack) {
         // The Canvas outline remains available while the shader is unavailable.
@@ -720,7 +721,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     final active = <Object>{
       for (final entry in marks)
-        if (entry.part.capsule ?? entry.part.svg case final Object key) key,
+        if (entry.part.capsule ?? entry.part.outlineKey case final Object key)
+          key,
     };
     _markImageJobs.removeWhere((key, _) {
       if (active.contains(key)) return false;
@@ -731,7 +733,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     for (final entry in marks) {
       final part = entry.part;
       final pixelsPerUnit = _surfacePixelsPerUnit;
-      final key = part.capsule ?? part.svg;
+      final key = part.capsule ?? part.outlineKey;
       if (key == null || !pixelsPerUnit.isFinite || pixelsPerUnit <= 0)
         continue;
       final double density;
@@ -743,10 +745,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         density = SurfaceRenderer.capsuleDensity(key, pixelsPerUnit);
         render = (obsolete) => renderFluffyCapsule(key, color, pixelsPerUnit,
             isObsolete: obsolete);
-      } else if (key is String && part.outline != null) {
+      } else if (key is AvatarMarkOutlineKey && part.outline != null) {
         final outline = part.outline!;
-        final volume = _markModels.putIfAbsent(
-            key, () => AvatarVolume.forMark(outline, svg: key));
+        final volume = _markModels.putIfAbsent(key,
+            () => AvatarVolume.forMark(outline, svg: key.svg, box: key.bounds));
         if (volume == null) {
           _markModels.remove(key);
           continue;
@@ -801,7 +803,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           _markImages[key] = mark;
           _markSurfaces.remove(key)?.dispose();
         } else if (fallback != null &&
-            key is String &&
+            key is AvatarMarkOutlineKey &&
             _markImages[key] == null) {
           _markSurfaces.remove(key)?.dispose();
           _markSurfaces[key] = fallback;

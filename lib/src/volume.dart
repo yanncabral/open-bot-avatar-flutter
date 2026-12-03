@@ -38,8 +38,8 @@ typedef EyePlane = ({Offset center, double height, Offset slope});
 /// The implied volume is symmetric in depth. Its front is a height field
 /// built from the distance to the outline or from a profile of revolution.
 class AvatarVolume {
-  static AvatarVolume? forMark(Path outline, {String? svg}) {
-    final bounds = outline.getBounds();
+  static AvatarVolume? forMark(Path outline, {String? svg, Rect? box}) {
+    final bounds = box ?? outline.getBounds();
     if (svg != null) return _svgMarkVolume(svg, bounds);
     final step = bounds.longestSide / 84;
     final perimeter = outline

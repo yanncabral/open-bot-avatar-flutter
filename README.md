@@ -87,6 +87,8 @@ controller.state = AvatarStateDefinition(
 Use `AvatarMarkPart.capsule` for circles and rounded bars. Keep an SVG outline
 stable and animate its offset, rotation or scale in the layout callback so the
 renderer can reuse its volume.
+Pass `bounds` to `AvatarMarkPart.svg` to use an authored box for the material
+model. The box uses the same local coordinates as the path.
 
 For custom render loops, keep one `AvatarAnimator` per avatar. Call
 `step(now: seconds, state: state, target: pointer)` to ease gaze and state

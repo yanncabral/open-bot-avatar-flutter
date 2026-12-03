@@ -318,8 +318,10 @@ void main() {
     const path = 'M0 -16L16 0L0 16L-16 0Z';
     final small =
         AvatarMarkPart.svg(path, offset: const Offset(0, -24), scale: .5);
-    final large =
-        AvatarMarkPart.svg(path, offset: const Offset(0, 20), scale: 1.5);
+    final large = AvatarMarkPart.svg(path,
+        bounds: const Rect.fromLTWH(-20, -24, 40, 48),
+        offset: const Offset(0, 20),
+        scale: 1.5);
 
     Future<List<int>> pixels(List<AvatarMarkPart> parts) async {
       final mark = AvatarMarkDefinition(id: 'diamonds', builder: (_) => parts);

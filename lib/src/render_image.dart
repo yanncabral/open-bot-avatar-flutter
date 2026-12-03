@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'custom_material.dart';
 import 'definition.dart';
 import 'fluffy_body.dart';
+import 'marks.dart';
 import 'motion.dart';
 import 'painter.dart';
 import 'srgb.dart';
@@ -84,7 +85,7 @@ Future<Image> renderAvatarImage({
   SurfaceRenderer? surface;
   FluffyBodyImage? bodyImage;
   final markImages = <Object, FluffyBodyImage>{};
-  final markSurfaces = <String, SurfaceRenderer>{};
+  final markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer>{};
   try {
     if (customMaterial == null &&
         material != AvatarMaterial.flat &&
@@ -116,7 +117,7 @@ Future<Image> renderAvatarImage({
         }
       }
       if (surface != null || fluffy || depth == 0) {
-        final outlines = <String, Path>{};
+        final outlines = <AvatarMarkOutlineKey, Path>{};
         final capsules = <Rect>{};
         for (final entry in marks) {
           final part = entry.part;
@@ -132,9 +133,9 @@ Future<Image> renderAvatarImage({
             capsules.add(capsule);
             continue;
           }
-          final key = part.svg;
+          final key = part.outlineKey;
           final path = part.outline;
-          if (key == null || path == null || path.getBounds().isEmpty) continue;
+          if (key == null || path == null) continue;
           outlines[key] = path;
         }
         for (final capsule in capsules) {
@@ -145,12 +146,13 @@ Future<Image> renderAvatarImage({
             surface ??= await prepare(volume, depth > 0 && highQuality);
           }
         }
-        for (final MapEntry(key: svg, value: path) in outlines.entries) {
-          final model = AvatarVolume.forMark(path, svg: svg);
+        for (final MapEntry(key: key, value: path) in outlines.entries) {
+          final model =
+              AvatarVolume.forMark(path, svg: key.svg, box: key.bounds);
           if (model == null) continue;
           if (fluffy) {
             try {
-              markImages[svg] = await renderFluffyMark(model, color, density);
+              markImages[key] = await renderFluffyMark(model, color, density);
               continue;
             } on Exception {
               // Render the outline with the shader when the mesh fails.
@@ -158,7 +160,7 @@ Future<Image> renderAvatarImage({
           }
           final renderer = await prepare(
               model, SurfaceRenderer.markHighQuality(model, density));
-          if (renderer != null) markSurfaces[svg] = renderer;
+          if (renderer != null) markSurfaces[key] = renderer;
         }
       }
     }

@@ -115,7 +115,7 @@ class AvatarGeometry {
   late final _up = _reach(const Offset(0, -1));
   late final _down = _reach(const Offset(0, 1));
   final _volumes = <double, AvatarVolume>{};
-  final _customMarkVolumes = <String, AvatarVolume?>{};
+  final _customMarkVolumes = <AvatarMarkOutlineKey, AvatarVolume?>{};
   RibbonRim? _rim;
   Color? _ribbonColor;
   List<List<Color>>? _ribbonPalette;
@@ -157,11 +157,11 @@ class AvatarGeometry {
     return volume;
   }
 
-  AvatarVolume? customMarkVolume(String svg, Path outline) {
-    final volume = _customMarkVolumes.containsKey(svg)
-        ? _customMarkVolumes.remove(svg)
-        : AvatarVolume.forMark(outline, svg: svg);
-    _customMarkVolumes[svg] = volume;
+  AvatarVolume? customMarkVolume(AvatarMarkOutlineKey key, Path outline) {
+    final volume = _customMarkVolumes.containsKey(key)
+        ? _customMarkVolumes.remove(key)
+        : AvatarVolume.forMark(outline, svg: key.svg, box: key.bounds);
+    _customMarkVolumes[key] = volume;
     if (_customMarkVolumes.length > 32) {
       _customMarkVolumes.remove(_customMarkVolumes.keys.first);
     }
@@ -260,8 +260,8 @@ class AvatarFrame {
       final growth = smooth((entry.weight - .45) / .55);
       for (final part in entry.mark.parts(context)) {
         if (part.scale == 0) continue;
-        final bounds = part.capsule ?? part.outline?.getBounds();
-        if (bounds == null || !bounds.isFinite || bounds.isEmpty) continue;
+        final bounds = part.bounds;
+        if (!bounds.isFinite || bounds.isEmpty) continue;
         placed.add(
             (part: part, growth: growth, builtIn: entry.mark is AvatarMark));
       }
@@ -300,7 +300,7 @@ class AvatarPainter extends CustomPainter {
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
-  final Map<String, SurfaceRenderer?> markSurfaces;
+  final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
   final double devicePixelRatio;
 
@@ -584,10 +584,10 @@ class AvatarPainter extends CustomPainter {
           Rect.fromLTRB(-12, -halfHeight, 12, halfHeight));
       center = Offset.zero;
     } else {
-      final svg = part.svg;
+      final key = part.outlineKey;
       final outline = part.outline;
-      if (svg == null || outline == null) return null;
-      final volume = geometry.customMarkVolume(svg, outline);
+      if (key == null || outline == null) return null;
+      final volume = geometry.customMarkVolume(key, outline);
       if (volume == null) return null;
       shape = AvatarMaterialVolume(volume);
       final placement = volume.markPlacement!;
@@ -641,7 +641,8 @@ class AvatarPainter extends CustomPainter {
       canvas.scale(scale);
       final capsule = part.capsule;
       final outline = part.outline;
-      final image = markImages[capsule ?? part.svg];
+      final outlineKey = part.outlineKey;
+      final image = markImages[capsule ?? outlineKey];
       final finish = customMaterial;
       final customImage = finish != null && canvas is! _SvgCanvas
           ? _customMark(finish, part, pixelsPerUnit)
@@ -661,7 +662,7 @@ class AvatarPainter extends CustomPainter {
           renderer.capsule(canvas, capsule, color, pixelsPerUnit);
         }
       } else if (outline != null) {
-        final renderer = markSurfaces[part.svg];
+        final renderer = markSurfaces[outlineKey];
         if (part.svg case final source? when canvas is _SvgCanvas) {
           canvas.drawSourcePath(outline, Paint()..color = fill, source);
         } else if (renderer == null) {

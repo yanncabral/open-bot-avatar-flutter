@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Support authored model bounds on custom SVG marks and cache each outline with its bounds.
 - Pass explicit negative frame times relative to state entry through to custom poses.
 - Preserve the upstream gaze interpolation for custom eye arcs.
 - Match upstream eye clearance when an eye touches the silhouette boundary.
