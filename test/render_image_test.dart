@@ -116,68 +116,80 @@ void main() {
     expect(pixels.getUint8((53 * 100 + 82) * 4 + 3), 255);
   });
 
-  test('live flat projection holds during small turns while root motion paints',
-      () async {
-    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
-    addTearDown(frame.dispose);
-    final cache = FlatBodyBitmapCache();
-    addTearDown(cache.clear);
-    final resolver = (await FlatBodyResolver.load())!;
-    final painter = AvatarPainter(
-      geometry: AvatarGeometry(getAvatarExample('mug')!),
-      frame: frame,
-      color: const Color(0xffff6a1a),
-      eyeColor: const Color(0xff151515),
-      depth: 6,
-      material: AvatarMaterial.flat,
-      retainFlatView: true,
-      flatResolver: resolver,
-      flatBitmapCache: cache,
-    );
+  for (final depth in [6.0, 0.0]) {
+    test(
+        'live flat projection holds during small turns while root motion paints at depth $depth',
+        () async {
+      final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+      addTearDown(frame.dispose);
+      final cache = FlatBodyBitmapCache();
+      addTearDown(cache.clear);
+      final resolver = (await FlatBodyResolver.load())!;
+      final painter = AvatarPainter(
+        geometry: AvatarGeometry(getAvatarExample('mug')!),
+        frame: frame,
+        color: const Color(0xffff6a1a),
+        eyeColor: const Color(0xff151515),
+        depth: depth,
+        material: AvatarMaterial.flat,
+        retainFlatView: true,
+        flatResolver: resolver,
+        flatBitmapCache: cache,
+      );
 
-    Future<Uint8List> paint(AvatarPose pose) async {
-      frame.value = AvatarFrame(pose, 0, false);
-      final recorder = PictureRecorder();
-      painter.paint(Canvas(recorder), const Size.square(100));
-      final picture = recorder.endRecording();
-      final image = await picture.toImage(100, 100);
-      try {
-        return (await image.toByteData())!.buffer.asUint8List();
-      } finally {
-        image.dispose();
-        picture.dispose();
+      Future<Uint8List> paint(AvatarPose pose) async {
+        frame.value = AvatarFrame(pose, 0, false);
+        final recorder = PictureRecorder();
+        painter.paint(Canvas(recorder), const Size.square(100));
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(100, 100);
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
       }
-    }
 
-    var renderedTextures = 0;
-    final previous = Image.onCreate;
-    Image.onCreate = (image) {
-      if (image.width != 100 || image.height != 100) renderedTextures++;
-      previous?.call(image);
-    };
-    addTearDown(() => Image.onCreate = previous);
+      var renderedTextures = 0;
+      final previous = Image.onCreate;
+      Image.onCreate = (image) {
+        if (image.width != 100 || image.height != 100) renderedTextures++;
+        previous?.call(image);
+      };
+      addTearDown(() => Image.onCreate = previous);
 
-    final initial = await paint(AvatarPose(yaw: .4));
-    expect(renderedTextures, 2);
-    expect(await paint(AvatarPose(yaw: .41)), orderedEquals(initial));
-    expect(
-        await paint(AvatarPose(yaw: .41, lift: .004)), orderedEquals(initial));
-    expect(
-        await paint(
-            AvatarPose(yaw: .41, blink: .0001, gaze: const Offset(.0001, 0))),
-        orderedEquals(initial));
-    expect(renderedTextures, 2);
-    final lifted = await paint(AvatarPose(yaw: .41, lift: 5));
-    const rowBytes = 100 * 4;
-    expect(lifted.sublist(5 * rowBytes),
-        orderedEquals(initial.sublist(0, 95 * rowBytes)));
-    expect(await paint(AvatarPose(yaw: .41, roll: 10, sx: 1.1, sy: .9)),
-        isNot(orderedEquals(initial)));
-    expect(renderedTextures, 2);
-    expect(await paint(AvatarPose(yaw: .7)), isNot(orderedEquals(initial)));
-    expect(await paint(AvatarPose(yaw: .4, blink: .5)),
-        isNot(orderedEquals(initial)));
-  });
+      final initial = await paint(AvatarPose(yaw: .4));
+      expect(renderedTextures, 2);
+      expect(await paint(AvatarPose(yaw: .41)), orderedEquals(initial));
+      expect(await paint(AvatarPose(yaw: .41, lift: .004)),
+          orderedEquals(initial));
+      expect(
+          await paint(
+              AvatarPose(yaw: .41, blink: .0001, gaze: const Offset(.0001, 0))),
+          orderedEquals(initial));
+      expect(renderedTextures, 2);
+      final lifted = await paint(AvatarPose(yaw: .41, lift: 5));
+      const rowBytes = 100 * 4;
+      expect(lifted.sublist(5 * rowBytes),
+          orderedEquals(initial.sublist(0, 95 * rowBytes)));
+      expect(await paint(AvatarPose(yaw: .41, roll: 10, sx: 1.1, sy: .9)),
+          isNot(orderedEquals(initial)));
+      expect(renderedTextures, 2);
+      expect(await paint(AvatarPose(yaw: .7)), isNot(orderedEquals(initial)));
+      expect(await paint(AvatarPose(yaw: .4, blink: .5)),
+          isNot(orderedEquals(initial)));
+      if (depth == 0) {
+        await paint(AvatarPose(yaw: .4));
+        final texturesBeforeTurn = renderedTextures;
+        // Moves under .6 px using only the actual flat outline, but over
+        // .6 px with the nominal depth-zero extent used by the reference.
+        expect(
+            await paint(AvatarPose(yaw: .428)), isNot(orderedEquals(initial)));
+        expect(renderedTextures, texturesBeforeTurn + 2);
+      }
+    });
+  }
 
   test('decodes and paints premultiplied pixels without darkening the edge',
       () async {

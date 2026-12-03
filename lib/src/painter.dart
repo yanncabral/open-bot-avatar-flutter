@@ -408,11 +408,14 @@ class AvatarPainter extends CustomPainter {
         pose.marks.isEmpty) {
       final eyes = _flatEyeKey(pose);
       final previous = _flatView;
+      // Without a volume the live canvas uses its nominal 70 × 70 × 24 box.
+      final motionSize = depth == 0 ? const Size.square(70) : bounds.size;
+      final motionDepth = depth == 0 ? 24.0 : volume.maxDepth;
       if (previous != null &&
           previous.side == side &&
           previous.eyes == eyes &&
           project.displacementFrom(
-                      previous.projection, bounds.size, volume.maxDepth) *
+                      previous.projection, motionSize, motionDepth) *
                   side /
                   100 <
               .6) {
