@@ -361,7 +361,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         _coatPending = false;
         return;
       }
-      if (_coat != null || _coatAttempted || !_canRenderCoat) {
+      // Layout can move a live avatar out of view after the coat was queued.
+      if (_coat != null ||
+          _coatAttempted ||
+          !_canRenderCoat ||
+          (!_still && !_isNearViewport)) {
         _coatPending = false;
         return;
       }
