@@ -463,19 +463,31 @@ class _SvgCanvas implements Canvas {
           gradient: AvatarLinearGradient._(from, to, colors)));
       return;
     }
+    final x1 = _svgRibbonCoordinate(from.dx);
+    final y1 = _svgRibbonCoordinate(from.dy);
+    final x2 = _svgRibbonCoordinate(to.dx);
+    final y2 = _svgRibbonCoordinate(to.dy);
     final attributes = 'gradientUnits="userSpaceOnUse" '
-        'x1="${_svgRibbonCoordinate(from.dx)}" y1="${_svgRibbonCoordinate(from.dy)}" '
-        'x2="${_svgRibbonCoordinate(to.dx)}" y2="${_svgRibbonCoordinate(to.dy)}"';
+        'x1="$x1" y1="$y1" x2="$x2" y2="$y2"';
     final stops = StringBuffer();
+    final stopKeys = <String>[];
     for (var i = 0; i < colors.length; i++) {
       final color = colors[i];
+      final hex = _svgColor(color);
+      final opacity = _svgNumber(color.a);
+      // The reference accepts opaque palette colors. Include the opacity
+      // when a Flutter color supplies a translucent gradient.
+      stopKeys.add(color.a == 1 ? hex : '$hex/$opacity');
       stops.write('<stop offset="${_svgNumber(i / (colors.length - 1))}" '
-          'stop-color="${_svgColor(color)}" stop-opacity="${_svgNumber(color.a)}"/>');
+          'stop-color="$hex"');
+      if (color.a != 1) stops.write(' stop-opacity="$opacity"');
+      stops.write('/>');
     }
-    final key = '$attributes>$stops';
+    final key = '$x1,$y1,$x2,$y2,${stopKeys.join(',')}';
     final id = 'oba-g${avatarSeed(key).toRadixString(36)}';
     if (_gradientIds.add(id)) {
-      _defs.write('<linearGradient id="$id" $key</linearGradient>');
+      _defs.write(
+          '<linearGradient id="$id" $attributes>$stops</linearGradient>');
     }
     if (_sceneOverlay) {
       _draws.write('<path d="${pathData()}" fill="url(#$id)"/>');

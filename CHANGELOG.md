@@ -1,7 +1,7 @@
 ## Unreleased
 
 - Add `AvatarRenderer.scene` to the widget for layered flat rendering with the reference scene's slice spacing, eye transforms, backface visibility, and state marks.
-- Match the upstream identifier in the CSS Scene markup and frame metadata.
+- Match upstream identifiers for CSS scenes and opaque SVG ribbon gradients.
 - Round standalone SVG body motion and projection matrices separately, as in the reference, and cancel the root transform for ribbons and marks.
 - Export layered Scene frames through `renderAvatarImage`, including fractional pixel ratios.
 - Keep the full visible slice detail in flat thumbnails, use the same thumbnail rasterization for Scene and Canvas, and expose thumbnail mode in image exports.
