@@ -28,6 +28,8 @@ class _AvatarDemoState extends State<AvatarDemo> {
                   size: 240,
                   controller: controller,
                   material: material,
+                  color:
+                      avatarGalleryColors[definition.id] ?? avatarDefaultColor,
                   followPointer: true,
                 ),
                 DropdownButton<AvatarDefinition>(

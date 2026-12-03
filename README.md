@@ -58,6 +58,8 @@ and mark transforms, and draws the ribbons. Pass the same material to
 
 `AvatarDefinition.fromJson` accepts JSON text or a decoded map. For user-provided JSON, use `validateAvatar(input)` to get the parsed value or validation errors. Both accept `normalizePath: true` to return the same absolute SVG path format as the reference validator. The seven starter definitions and the upstream gallery ship as `avatarExamples` and `avatarGallery`.
 
+Use `avatarGalleryColors[definition.id]` for a bundled avatar's gallery color.
+
 ## Interaction and accessibility
 
 Set `controller.lookAt` to an `Offset` with axes between −1 and 1. Clear it with `null` to allow pointer following or idle gaze again. `followPointer` follows input across the same Flutter view. Use `controller.holdGaze` to freeze the current target and `controller.view` to add yaw and pitch offsets in radians.

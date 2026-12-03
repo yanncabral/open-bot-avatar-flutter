@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'definition.dart';
 
 /// Starter definitions from Open Bot Avatar.
@@ -153,3 +155,30 @@ const avatarGallery = <AvatarDefinition>[
           "M50 72C72 72 92 75 92 80C92 85 72 87 50 87C28 87 8 85 8 80C8 75 28 72 50 72ZM50 14.73C60.78 18.98 67.14 27.15 69.44 38L77.5 76Q78 80 74 80L26 80Q22 80 22.5 76L30.56 38C32.86 27.15 39.22 18.98 50 14.73ZM41.58 19.5C44.5 17.2 47.97 15.34 52 14C62 10.5 72 9 81 11A3.2 3.2 0 0 1 81 17.4C75.5 18.2 67.96 31 69.44 38L64 30L56 22L48 20Z",
       eyes: AvatarEyes(x: 50, y: 54, spacing: 15, scale: 1.05)),
 ];
+
+/// The upstream gallery pigment for each bundled starter and gallery avatar.
+const avatarGalleryColors = <String, Color>{
+  'controller': Color(0xffff6a1a),
+  'barbell': Color(0xfff2384b),
+  'mug': Color(0xfff4f4f4),
+  'lightbulb': Color(0xfff8a01c),
+  'chat': Color(0xff8b5cf6),
+  'sprout': Color(0xff1fbf68),
+  'watering-can': Color(0xff14b3a5),
+  'book': Color(0xffa8693f),
+  'brain': Color(0xffec4899),
+  'bull': Color(0xfff2384b),
+  'bunny': Color(0xffec4899),
+  'camera': Color(0xff7a7a7a),
+  'cat': Color(0xfff8a01c),
+  'cloud': Color(0xff14b3a5),
+  'egg': Color(0xfff4f4f4),
+  'ghost': Color(0xfff4f4f4),
+  'magnifier': Color(0xff1f7cf2),
+  'paint-brush': Color(0xff1fbf68),
+  'palette': Color(0xffa8693f),
+  'rocket': Color(0xff7a7a7a),
+  'shield': Color(0xff1f7cf2),
+  'star': Color(0xffff6a1a),
+  'witch-hat': Color(0xff8b5cf6),
+};
