@@ -584,11 +584,7 @@ class _SvgCanvas implements Canvas {
 
 String _canonicalSvgPath(String source) {
   final data = StringBuffer();
-  parseAvatarPath(source,
-      centered: true,
-      canonical: data,
-      preserveCanonicalPrecision: true,
-      splitContinuations: true);
+  parseAvatarMarkPath(source, canonical: data);
   return data.toString();
 }
 

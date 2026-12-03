@@ -26,6 +26,7 @@ Path parseAvatarPath(String data,
     StringBuffer? canonical,
     bool preserveCanonicalPrecision = false,
     bool splitContinuations = false,
+    bool compactArcFlags = false,
     bool generated = false,
     ({Offset center, double scale})? canonicalModel,
     List<Path>? reversedContours}) {
@@ -39,7 +40,18 @@ Path parseAvatarPath(String data,
   }
   final tokens = <Object>[];
   var cursor = 0;
+  var inArc = false;
+  var arcArgument = 0;
   while (cursor < data.length) {
+    if (inArc && (arcArgument == 3 || arcArgument == 4)) {
+      final digit = data.codeUnitAt(cursor);
+      if (digit == 48 || digit == 49) {
+        tokens.add((digit - 48).toDouble());
+        cursor++;
+        arcArgument++;
+        continue;
+      }
+    }
     final token = _pathToken.matchAsPrefix(data, cursor);
     if (token == null) {
       final near = data.substring(cursor, math.min(cursor + 12, data.length));
@@ -47,8 +59,11 @@ Path parseAvatarPath(String data,
     }
     if (token.group(1) case final command?) {
       tokens.add(command);
+      inArc = compactArcFlags && command.toUpperCase() == 'A';
+      arcArgument = 0;
     } else if (token.group(2) case final digits?) {
       tokens.add(double.parse(digits));
+      if (inArc) arcArgument = (arcArgument + 1) % 7;
     }
     cursor = token.end;
   }

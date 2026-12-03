@@ -7,6 +7,22 @@ import 'definition.dart';
 typedef AvatarMarkContext = ({double unit, double time, bool still});
 typedef AvatarMarkOutlineKey = ({String svg, Rect bounds});
 
+Path parseAvatarMarkPath(String source, {StringBuffer? canonical}) {
+  Path parse({required bool compactArcFlags}) => parseAvatarPath(source,
+      centered: true,
+      canonical: canonical,
+      preserveCanonicalPrecision: true,
+      splitContinuations: canonical != null,
+      compactArcFlags: compactArcFlags);
+
+  try {
+    return parse(compactArcFlags: false);
+  } on FormatException {
+    canonical?.clear();
+    return parse(compactArcFlags: true);
+  }
+}
+
 /// Shape that can replace the body in an avatar pose.
 abstract interface class AvatarMarkShape {
   String get id;
@@ -42,7 +58,7 @@ class AvatarMarkPart {
     this.scale = 1,
   })  : _authoredBounds = bounds,
         svg = path,
-        outline = parseAvatarPath(path, centered: true),
+        outline = parseAvatarMarkPath(path),
         capsule = null;
 
   /// A circle or vertical capsule centered at the origin.

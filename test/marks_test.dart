@@ -57,6 +57,22 @@ void main() {
     expect(volume.bounds.bottom, closeTo(70.78089990817263, 1e-9));
   });
 
+  test('custom SVG marks accept compact arc flags in flat and SVG output', () {
+    const compact = 'M-8 0A8 8 0 018 0 8 8 0 01-8 0Z';
+    const spaced = 'M-8 0A8 8 0 0 1 8 0A8 8 0 0 1 -8 0Z';
+    final part = AvatarMarkPart.svg(compact);
+    final other = AvatarMarkPart.svg(spaced);
+    expect(part.bounds, other.bounds);
+    expect(part.outline!.contains(Offset.zero), isTrue);
+    // The reference draws a flat path when its stricter material parser fails.
+    expect(AvatarVolume.forMark(part.outline!, svg: compact), isNull);
+    final mark = AvatarMarkDefinition(id: 'compact', builder: (_) => [part]);
+    final svg = renderAvatarSvg(
+        definition: getAvatarExample('mug')!,
+        pose: AvatarPose()..showMark(mark));
+    expect(svg, contains('d="$spaced"'));
+  });
+
   test('blend orders marks by ID and uses the destination definition', () {
     final other = AvatarMarkDefinition(id: 'diamond', builder: (_) => []);
     final first = AvatarPose()
