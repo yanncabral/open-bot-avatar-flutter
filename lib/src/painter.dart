@@ -429,6 +429,12 @@ class AvatarPainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
     canvas.scale(side / 100);
+    if (_flatView != null &&
+        _paintRetainedFlat(
+            canvas, volume, project, pose, eyePose, side, density)) {
+      canvas.restore();
+      return;
+    }
     final ribbons = !current.still && pose.ribbons > .01
         ? geometry.ribbons(pose, bounds)
         : const <RibbonPiece>[];
@@ -456,39 +462,10 @@ class AvatarPainter extends CustomPainter {
               density,
               flatPixelPhase)
           : null;
-      final cache = flatAtlasCache;
-      final atlasKey = cache != null && modelBounds != null && _flatView != null
-          ? (
-              project,
-              modelBounds,
-              density,
-              flatPixelPhase,
-              pose.lift,
-              pose.roll,
-              pose.sx,
-              pose.sy,
-            )
-          : null;
-      if (atlasKey != null) {
-        final atlas = cache!.find(atlasKey);
-        if (atlas != null) {
-          resolver!
-              .paintAtlas(canvas, atlas, modelBounds!, density, flatPixelPhase);
-          // Only bodies without ribbons or marks can have a retained view.
-          canvas.restore();
-          return;
-        }
-      } else {
-        cache?.clear();
-      }
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
-      bodyCanvas.translate(0, pose.lift);
-      _about(bodyCanvas, Offset(bounds.center.dx, bounds.bottom), () {
-        bodyCanvas.rotate(pose.roll * math.pi / 180);
-        bodyCanvas.scale(pose.sx, pose.sy);
-      });
+      _applyRoot(bodyCanvas, bounds, pose);
       bodyCanvas.save();
       _about(bodyCanvas, bounds.center, () => bodyCanvas.scale(bodyScale));
       if (customImage != null) {
@@ -523,16 +500,8 @@ class AvatarPainter extends CustomPainter {
       if (recorder != null) {
         final picture = recorder.endRecording();
         try {
-          if (atlasKey == null) {
-            resolver!
-                .paint(canvas, picture, modelBounds!, density, flatPixelPhase);
-          } else {
-            final atlas =
-                resolver!.bake(picture, modelBounds!, density, flatPixelPhase);
-            cache!.replace(atlasKey, atlas);
-            resolver.paintAtlas(
-                canvas, atlas, modelBounds, density, flatPixelPhase);
-          }
+          resolver!
+              .paint(canvas, picture, modelBounds!, density, flatPixelPhase);
         } finally {
           picture.dispose();
         }
@@ -541,6 +510,61 @@ class AvatarPainter extends CustomPainter {
     _ribbons(canvas, ribbons, front: true);
     _marks(canvas, current, bounds, density);
     canvas.restore();
+  }
+
+  static void _applyRoot(Canvas canvas, Rect bounds, AvatarPose pose) {
+    canvas.translate(0, pose.lift);
+    _about(canvas, Offset(bounds.center.dx, bounds.bottom), () {
+      canvas.rotate(pose.roll * math.pi / 180);
+      canvas.scale(pose.sx, pose.sy);
+    });
+  }
+
+  bool _paintRetainedFlat(
+      Canvas canvas,
+      AvatarVolume volume,
+      _Projection project,
+      AvatarPose pose,
+      AvatarPose eyePose,
+      double side,
+      double density) {
+    final resolver = flatResolver;
+    final cache = flatAtlasCache;
+    if (canvas is _SvgCanvas ||
+        resolver == null ||
+        cache == null ||
+        color.a != 1 ||
+        !_usesNormalEyeBounds(eyePose)) {
+      cache?.clear();
+      return false;
+    }
+    // Keep the full untransformed body. Cropping to the current clip would
+    // lose pixels that might become visible when the root moves.
+    final pixels = FlatBodyResolver.pixelBounds(
+        _flatBodyExtent(volume, project, AvatarPose(), 1),
+        density,
+        flatPixelPhase);
+    if (pixels == null) {
+      cache.clear();
+      return false;
+    }
+    final key = (project, pixels, density, flatPixelPhase);
+    var atlas = cache.find(key);
+    if (atlas == null) {
+      final recorder = ui.PictureRecorder();
+      _flatVolume(Canvas(recorder), project, volume, eyePose, side,
+          antialias: false);
+      final picture = recorder.endRecording();
+      try {
+        atlas = resolver.bake(picture, pixels, density, flatPixelPhase);
+        cache.replace(key, atlas);
+      } finally {
+        picture.dispose();
+      }
+    }
+    _applyRoot(canvas, volume.bounds, pose);
+    resolver.paintAtlas(canvas, atlas, pixels, density, flatPixelPhase);
+    return true;
   }
 
   // Custom poses may extend their eyes beyond the body's sample texture.

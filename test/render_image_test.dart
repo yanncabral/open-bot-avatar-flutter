@@ -165,9 +165,13 @@ void main() {
             AvatarPose(yaw: .41, blink: .0001, gaze: const Offset(.0001, 0))),
         orderedEquals(initial));
     expect(atlasCount, 1);
-    expect(await paint(AvatarPose(yaw: .41, lift: 5)),
+    final lifted = await paint(AvatarPose(yaw: .41, lift: 5));
+    const rowBytes = 100 * 4;
+    expect(lifted.sublist(5 * rowBytes),
+        orderedEquals(initial.sublist(0, 95 * rowBytes)));
+    expect(await paint(AvatarPose(yaw: .41, roll: 10, sx: 1.1, sy: .9)),
         isNot(orderedEquals(initial)));
-    expect(atlasCount, 2);
+    expect(atlasCount, 1);
     expect(await paint(AvatarPose(yaw: .7)), isNot(orderedEquals(initial)));
     expect(await paint(AvatarPose(yaw: .4, blink: .5)),
         isNot(orderedEquals(initial)));
