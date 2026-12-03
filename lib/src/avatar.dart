@@ -1074,7 +1074,6 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       kIsWeb &&
       widget.renderer == AvatarRenderer.canvas &&
       !widget.still &&
-      _depth > 0 &&
       _material == AvatarMaterial.flat &&
       _customMaterial == null &&
       widget.color.a >= 1;

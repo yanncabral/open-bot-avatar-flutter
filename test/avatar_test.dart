@@ -15,73 +15,77 @@ import 'package:open_bot_avatar/src/painter.dart'
 const _coatTimeout = Duration(seconds: 30);
 
 void main() {
-  testWidgets('Web canvas updates its texture when the controller turns',
-      (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final definition = getAvatarExample('mug')!;
-    final controller = AvatarController(view: (yaw: .65, pitch: 0));
-    addTearDown(controller.dispose);
-    final host = GlobalKey();
-    await tester.pumpWidget(Center(
-      child: RepaintBoundary(
-        key: host,
-        child: OpenBotAvatar(
-          definition: definition,
-          controller: controller,
-          size: 96,
-          color: avatarGalleryColors[definition.id]!,
-          reducedMotion: true,
+  for (final depth in [0.0, 6.0]) {
+    testWidgets('Web canvas updates its texture at depth $depth',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final definition = getAvatarExample('mug')!;
+      final controller = AvatarController(view: (yaw: .65, pitch: 0));
+      addTearDown(controller.dispose);
+      final host = GlobalKey();
+      await tester.pumpWidget(Center(
+        child: RepaintBoundary(
+          key: host,
+          child: OpenBotAvatar(
+            definition: definition,
+            controller: controller,
+            size: 96,
+            depth: depth,
+            color: avatarGalleryColors[definition.id]!,
+            reducedMotion: true,
+          ),
         ),
-      ),
-    ));
-    final boundary =
-        host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      ));
+      final boundary =
+          host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
 
-    Future<List<int>> capture() async {
-      final painter = tester
-          .widget<CustomPaint>(find.byType(CustomPaint))
-          .painter! as AvatarPainter;
-      final pose = painter.frame.value.pose;
-      final reference = await renderAvatarImage(
-        definition: definition,
-        pose: pose,
-        color: painter.color,
-        size: 96,
-      );
-      try {
-        final expected = (await reference.toByteData())!.buffer.asUint8List();
-        final deadline = DateTime.now().add(const Duration(seconds: 3));
-        var missing = 0;
-        do {
-          await tester.pump();
-          final actual = await boundary.toImage();
-          try {
-            final bytes = (await actual.toByteData())!.buffer.asUint8List();
-            missing = 0;
-            for (var i = 3; i < expected.length; i += 4) {
-              if (bytes[i] != expected[i]) missing++;
+      Future<List<int>> capture() async {
+        final painter = tester
+            .widget<CustomPaint>(find.byType(CustomPaint))
+            .painter! as AvatarPainter;
+        final pose = painter.frame.value.pose;
+        final reference = await renderAvatarImage(
+          definition: definition,
+          pose: pose,
+          color: painter.color,
+          size: 96,
+          depth: depth,
+        );
+        try {
+          final expected = (await reference.toByteData())!.buffer.asUint8List();
+          final deadline = DateTime.now().add(const Duration(seconds: 3));
+          var missing = 0;
+          do {
+            await tester.pump();
+            final actual = await boundary.toImage();
+            try {
+              final bytes = (await actual.toByteData())!.buffer.asUint8List();
+              missing = 0;
+              for (var i = 3; i < expected.length; i += 4) {
+                if (bytes[i] != expected[i]) missing++;
+              }
+              if (missing == 0) return bytes;
+            } finally {
+              actual.dispose();
             }
-            if (missing == 0) return bytes;
-          } finally {
-            actual.dispose();
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        } while (DateTime.now().isBefore(deadline));
-        fail('Widget has $missing pixels with unexpected coverage.');
-      } finally {
-        reference.dispose();
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          } while (DateTime.now().isBefore(deadline));
+          fail('Widget has $missing pixels with unexpected coverage.');
+        } finally {
+          reference.dispose();
+        }
       }
-    }
 
-    final front = await tester.runAsync(capture);
-    controller.view = (yaw: -1.15, pitch: .6);
-    await tester.pump();
-    final turned = await tester.runAsync(capture);
-    expect(front, isNotNull);
-    expect(turned, isNot(front));
-    await tester.pumpWidget(const SizedBox());
-  }, skip: !kIsWeb);
+      final front = await tester.runAsync(capture);
+      controller.view = (yaw: -1.15, pitch: .6);
+      await tester.pump();
+      final turned = await tester.runAsync(capture);
+      expect(front, isNotNull);
+      expect(turned, isNot(front));
+      await tester.pumpWidget(const SizedBox());
+    }, skip: !kIsWeb);
+  }
 
   test('live Web canvas reuses the texture during root motion', () async {
     final definition = getAvatarExample('mug')!;

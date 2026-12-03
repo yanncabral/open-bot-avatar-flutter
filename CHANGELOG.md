@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Use the reference Canvas2D rasterization for zero-depth flat Web avatars and image exports.
 - Preserve full ribbon vertex precision when drawing flat frames on Canvas2D.
 - Display fitted Canvas2D textures in the live flat Web widget while keeping controller updates and Flutter compositing.
 - Match the reference Canvas2D bitmap layout and path rasterization for opaque flat image exports on Flutter Web.

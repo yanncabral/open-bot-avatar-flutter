@@ -17,7 +17,7 @@ import 'volume.dart';
 
 /// Rasterizes a frame using the same pose and geometry as OpenBotAvatar.
 ///
-/// On the web, opaque flat frames with positive depth use Canvas2D when
+/// On the web, opaque flat frames use Canvas2D when
 /// available for standard canvas exports with the default viewport.
 ///
 /// Pass a [pose] from [computeAvatarPose] to capture a fixed point in an
@@ -188,9 +188,8 @@ Future<Image> renderAvatarImage({
     if (kIsWeb &&
         !scene &&
         !still &&
-        depth > 0 &&
         viewBox == null &&
-        material == AvatarMaterial.flat &&
+        (material == AvatarMaterial.flat || (depth == 0 && marks.isEmpty)) &&
         customMaterial == null) {
       final flat = FlatCanvasFrame.capture(
           AvatarPainter(
