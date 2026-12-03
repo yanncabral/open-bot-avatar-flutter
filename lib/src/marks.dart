@@ -16,10 +16,12 @@ Path parseAvatarMarkPath(String source, {StringBuffer? canonical}) {
       compactArcFlags: compactArcFlags);
 
   try {
-    return parse(compactArcFlags: false);
+    // Interpret valid SVG first. Repeated arcs with joined flags can also
+    // look like a shorter sequence when read as groups of seven numbers.
+    return parse(compactArcFlags: true);
   } on FormatException {
     canonical?.clear();
-    return parse(compactArcFlags: true);
+    return parse(compactArcFlags: false);
   }
 }
 

@@ -73,6 +73,20 @@ void main() {
     expect(svg, contains('d="$spaced"'));
   });
 
+  test('joined flags keep all implicit arc commands in a custom mark', () {
+    const compact = 'M0 0A1 1 0 01 1 0 1 1 0 01 1 1 1 1 0 01 0 1 1 1 0 01 0 0 '
+        '1 1 0 01 1 0 1 1 0 01 1 1 1 1 0 01 0 0Z';
+    const spaced = 'M0 0A1 1 0 0 1 1 0A1 1 0 0 1 1 1A1 1 0 0 1 0 1'
+        'A1 1 0 0 1 0 0A1 1 0 0 1 1 0A1 1 0 0 1 1 1A1 1 0 0 1 0 0Z';
+    final part = AvatarMarkPart.svg(compact);
+    final mark = AvatarMarkDefinition(id: 'repeated', builder: (_) => [part]);
+    final svg = renderAvatarSvg(
+        definition: getAvatarExample('mug')!,
+        pose: AvatarPose()..showMark(mark));
+    expect(part.bounds, AvatarMarkPart.svg(spaced).bounds);
+    expect(svg, contains('d="$spaced"'));
+  });
+
   test('blend orders marks by ID and uses the destination definition', () {
     final other = AvatarMarkDefinition(id: 'diamond', builder: (_) => []);
     final first = AvatarPose()
