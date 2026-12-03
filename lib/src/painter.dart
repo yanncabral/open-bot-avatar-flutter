@@ -346,7 +346,33 @@ class AvatarPainter extends CustomPainter {
   final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
   final double devicePixelRatio;
-  ({_Projection projection, AvatarEyeShapeInputs eyes, double side})? _flatView;
+  ({
+    _Projection projection,
+    AvatarPose eyePose,
+    Object eyes,
+    double side,
+  })? _flatView;
+
+  Object _flatEyeKey(AvatarPose pose) {
+    final eyes = geometry.eyeShapeInputs(pose);
+    int snap(double value) => (value * 20 + .5).floor();
+    final gaze = (snap(eyes.gaze.dx), snap(eyes.gaze.dy));
+    if (eyes.arc == 1) return (gaze, 'arc');
+    if (eyes.arc == 0 && eyes.slit == 0) {
+      final width = 4 * geometry.eyeScale;
+      return (
+        gaze,
+        snap(eyes.left),
+        snap(eyes.right),
+        snap(math.min(width, eyes.left) / 2),
+        snap(math.min(width, eyes.right) / 2),
+      );
+    }
+    // These are the serialized outlines in the eye planes before gaze.
+    final data = <String>[];
+    geometry.eyeShapes(pose, svgPaths: data, applyGaze: false).toList();
+    return (gaze, data[0], data[1]);
+  }
 
   static double scaleForBody(AvatarPose pose) {
     final marks = pose.marks;
@@ -367,6 +393,7 @@ class AvatarPainter extends CustomPainter {
     final density = side / 100 * devicePixelRatio;
     final bounds = volume.bounds;
     var project = _Projection(pose, bounds.center);
+    var eyePose = pose;
     final bodyScale = scaleForBody(pose);
     // Keep the last sampled view for subpixel turns, while the current pose
     // still supplies lift, roll, and squash to Flutter's canvas.
@@ -377,7 +404,7 @@ class AvatarPainter extends CustomPainter {
         bodyScale == 1 &&
         pose.ribbons <= .01 &&
         pose.marks.isEmpty) {
-      final eyes = geometry.eyeShapeInputs(pose);
+      final eyes = _flatEyeKey(pose);
       final previous = _flatView;
       if (previous != null &&
           previous.side == side &&
@@ -388,8 +415,10 @@ class AvatarPainter extends CustomPainter {
                   100 <
               .6) {
         project = previous.projection;
+        eyePose = previous.eyePose;
       } else {
-        _flatView = (projection: project, eyes: eyes, side: side);
+        _flatView =
+            (projection: project, eyePose: pose, eyes: eyes, side: side);
       }
     } else {
       _flatView = null;
@@ -417,7 +446,7 @@ class AvatarPainter extends CustomPainter {
               image == null &&
               customImage == null &&
               color.a == 1 &&
-              _usesNormalEyeBounds(pose)
+              _usesNormalEyeBounds(eyePose)
           ? FlatBodyResolver.pixelBounds(
               _flatBodyExtent(volume, project, pose, bodyScale)
                   .intersect(canvas.getLocalClipBounds()),
@@ -457,7 +486,7 @@ class AvatarPainter extends CustomPainter {
             cp: project.cp,
             sp: project.sp);
       } else {
-        _flatVolume(bodyCanvas, project, volume, pose,
+        _flatVolume(bodyCanvas, project, volume, eyePose,
             bodyCanvas is _SvgCanvas ? bodyCanvas.sliceSize : side,
             antialias: recorder == null);
       }

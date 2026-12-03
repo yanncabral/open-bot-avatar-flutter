@@ -145,9 +145,15 @@ void main() {
 
     final initial = await paint(AvatarPose(yaw: .4));
     expect(await paint(AvatarPose(yaw: .41)), orderedEquals(initial));
+    expect(
+        await paint(
+            AvatarPose(yaw: .41, blink: .0001, gaze: const Offset(.0001, 0))),
+        orderedEquals(initial));
     expect(await paint(AvatarPose(yaw: .41, lift: 5)),
         isNot(orderedEquals(initial)));
     expect(await paint(AvatarPose(yaw: .7)), isNot(orderedEquals(initial)));
+    expect(await paint(AvatarPose(yaw: .4, blink: .5)),
+        isNot(orderedEquals(initial)));
   });
 
   test('decodes and paints premultiplied pixels without darkening the edge',
