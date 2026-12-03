@@ -320,6 +320,7 @@ class AvatarPainter extends CustomPainter {
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
+      this.retainFlatView = false,
       this.flatPixelPhase = Offset.zero,
       this.surface,
       this.bodyImage,
@@ -337,6 +338,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
+  final bool retainFlatView;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
@@ -344,6 +346,7 @@ class AvatarPainter extends CustomPainter {
   final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
   final double devicePixelRatio;
+  ({_Projection projection, AvatarEyeShapeInputs eyes, double side})? _flatView;
 
   static double scaleForBody(AvatarPose pose) {
     final marks = pose.marks;
@@ -363,8 +366,34 @@ class AvatarPainter extends CustomPainter {
     final volume = geometry.volume(depth);
     final density = side / 100 * devicePixelRatio;
     final bounds = volume.bounds;
-    final project = _Projection(pose, bounds.center);
+    var project = _Projection(pose, bounds.center);
     final bodyScale = scaleForBody(pose);
+    // Keep the last sampled view for subpixel turns, while the current pose
+    // still supplies lift, roll, and squash to Flutter's canvas.
+    if (retainFlatView &&
+        !current.still &&
+        material == AvatarMaterial.flat &&
+        customMaterial == null &&
+        bodyScale == 1 &&
+        pose.ribbons <= .01 &&
+        pose.marks.isEmpty) {
+      final eyes = geometry.eyeShapeInputs(pose);
+      final previous = _flatView;
+      if (previous != null &&
+          previous.side == side &&
+          previous.eyes == eyes &&
+          project.displacementFrom(
+                      previous.projection, bounds.size, volume.maxDepth) *
+                  side /
+                  100 <
+              .6) {
+        project = previous.projection;
+      } else {
+        _flatView = (projection: project, eyes: eyes, side: side);
+      }
+    } else {
+      _flatView = null;
+    }
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
     canvas.scale(side / 100);
@@ -850,6 +879,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.material != material ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
+      oldDelegate.retainFlatView != retainFlatView ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
       liveBodyImage != null ||
@@ -886,6 +916,15 @@ class _Projection {
         sp = math.sin(pose.pitch);
   final Offset center;
   final double cy, sy, cp, sp;
+
+  double displacementFrom(_Projection previous, Size size, double depth) {
+    final dx = size.width / 2 * (cy - previous.cy).abs() +
+        depth / 2 * (sy - previous.sy).abs();
+    final dy = size.height / 2 * (cp - previous.cp).abs() +
+        size.width / 2 * (sy * sp - previous.sy * previous.sp).abs() +
+        depth / 2 * (cy * sp - previous.cy * previous.sp).abs();
+    return Offset(dx, dy).distance;
+  }
 
   Offset point(Offset p, double z) => Offset(
       center.dx + cy * (p.dx - center.dx) + sy * z,

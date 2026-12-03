@@ -115,6 +115,41 @@ void main() {
     expect(pixels.getUint8((53 * 100 + 82) * 4 + 3), 255);
   });
 
+  test('live flat projection holds during small turns while root motion paints',
+      () async {
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+    addTearDown(frame.dispose);
+    final painter = AvatarPainter(
+      geometry: AvatarGeometry(getAvatarExample('mug')!),
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.flat,
+      retainFlatView: true,
+    );
+
+    Future<Uint8List> paint(AvatarPose pose) async {
+      frame.value = AvatarFrame(pose, 0, false);
+      final recorder = PictureRecorder();
+      painter.paint(Canvas(recorder), const Size.square(100));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    final initial = await paint(AvatarPose(yaw: .4));
+    expect(await paint(AvatarPose(yaw: .41)), orderedEquals(initial));
+    expect(await paint(AvatarPose(yaw: .41, lift: 5)),
+        isNot(orderedEquals(initial)));
+    expect(await paint(AvatarPose(yaw: .7)), isNot(orderedEquals(initial)));
+  });
+
   test('decodes and paints premultiplied pixels without darkening the edge',
       () async {
     final pixels = Uint8List.fromList([64, 32, 16, 128, 255, 106, 26, 255]);
