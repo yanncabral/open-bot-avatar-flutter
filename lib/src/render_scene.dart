@@ -31,10 +31,7 @@ String renderAvatarScene({
     for (final slice in slices) {
       final path = slice.outline;
       final contours = slice.contours;
-      final box = (contours == null
-              ? slice.authoredBounds ?? path.getBounds()
-              : _sceneContourBounds(contours))
-          .inflate(.3);
+      final box = _sceneSliceBox(slice);
       final source = contours != null
           ? svgSliceContours(contours)
           : volume.coreSvgOutline(
@@ -91,6 +88,14 @@ String renderAvatarScene({
       '${stack(volume.depthSlices, 'z')}${stack(volume.horizontalSlices, 'x')}'
       '${volume.eyePlanes.indexed.map((entry) => eye(entry.$1, entry.$2)).join()}'
       '</div></div>${overlay('front')}</div>';
+}
+
+Rect _sceneSliceBox(VolumeSlice slice) {
+  final contours = slice.contours;
+  return (contours == null
+          ? slice.authoredBounds ?? slice.outline.getBounds()
+          : _sceneContourBounds(contours))
+      .inflate(.3);
 }
 
 Rect _sceneContourBounds(List<List<Offset>> contours) {

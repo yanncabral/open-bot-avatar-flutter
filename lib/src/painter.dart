@@ -719,20 +719,31 @@ class AvatarPainter extends CustomPainter {
       Rect? eyePill,
       Float64List matrix,
       bool eye
-    })>[
-      for (final slice in slices)
-        (
-          depth: slice.at * order,
-          path: slice.outline,
-          winding: slice.windingOutline,
-          contours: slice.contours,
-          eyeSvg: null,
-          eyePill: null,
-          matrix:
-              side ? project.sideMatrix(slice.at) : project.matrix(slice.at),
-          eye: false
-        ),
-    ];
+    })>[];
+    for (final slice in slices) {
+      var at = slice.at;
+      var localX = 0.0;
+      if (_liveScene && side) {
+        // The side layer rounds its left edge and rotation origin separately.
+        final left = _sceneSliceBox(slice).left;
+        final origin = eyePathCoordinate(-left);
+        at = eyePathCoordinate(at + left) + origin;
+        localX = -eyePathCoordinate(left) - origin;
+      } else if (_liveScene) {
+        at = eyePathCoordinate(at);
+      }
+      objects.add((
+        depth: at * order,
+        path: slice.outline,
+        winding: slice.windingOutline,
+        contours: slice.contours,
+        eyeSvg: null,
+        eyePill: null,
+        matrix:
+            side ? project.sideMatrix(at, localX: localX) : project.matrix(at),
+        eye: false
+      ));
+    }
     final happy = pose.arc >= 1;
     final plain = pose.arc <= 0 && pose.slit <= 0;
     final sceneEyes = _liveScene;
@@ -1147,8 +1158,8 @@ class _Projection {
           cy * sp * z);
   double normalDepth(Offset normal) => normal.dy * sp - normal.dx * sy * cp;
 
-  Float64List sideMatrix(double x) {
-    final origin = point(Offset(x, 0), 0);
+  Float64List sideMatrix(double x, {double localX = 0}) {
+    final origin = point(Offset(x, 0), -localX);
     return Float64List.fromList([
       -sy,
       cy * sp,

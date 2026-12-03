@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -9,6 +10,54 @@ import 'package:open_bot_avatar/src/painter.dart'
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Flutter scene layers use the same rounded positions as CSS', () {
+    final definition = getAvatarExample('mug')!;
+    final geometry = AvatarGeometry(definition);
+    final volume = geometry.volume(6);
+    final html = renderAvatarScene(definition: definition);
+    final sideMarkup = html.split('data-stack="x"').last.split('</div>').first;
+    final positions = [
+      for (final m in RegExp(
+              r'viewBox="([0-9.-]+) [^"]+"[^>]+left:([0-9.-]+)cqw;[^>]+transform-origin:([0-9.-]+)cqw')
+          .allMatches(sideMarkup))
+        (
+          viewBoxX: double.parse(m[1]!),
+          left: double.parse(m[2]!),
+          origin: double.parse(m[3]!)
+        ),
+    ];
+    const yaw = 1.04;
+    final pose = AvatarPose(yaw: yaw, pitch: .21);
+    final visible = buildAvatarSceneFrame(definition: definition, pose: pose);
+    expect(visible.stack, 'x');
+    expect(positions, hasLength(visible.slices.length));
+
+    final frame = ValueNotifier(AvatarFrame(pose, 0, false));
+    addTearDown(frame.dispose);
+    final capture = _SceneMatrixCapture();
+    AvatarPainter(
+      geometry: geometry,
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0x00000000),
+      depth: 6,
+      material: AvatarMaterial.flat,
+      renderer: AvatarRenderer.scene,
+    ).paintVector(capture, const Size.square(100));
+    final pivot = (volume.bounds.center.dx * 100 + .5).floor() / 100;
+    final drawn = [
+      for (var i = 0; i < positions.length; i++)
+        if (visible.slices[i]) positions[i],
+    ]..sort((a, b) => (b.left + b.origin).compareTo(a.left + a.origin));
+    expect(capture.matrices, hasLength(drawn.length));
+    for (final (index, layer) in drawn.indexed) {
+      final x = pivot +
+          math.cos(yaw) * (layer.left + layer.origin - pivot) +
+          math.sin(yaw) * (layer.viewBoxX + layer.origin);
+      expect(capture.matrices[index][12], closeTo(x, 1e-8));
+    }
+  });
 
   test('live scene keeps sub-precision transforms in the same frame', () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
@@ -317,4 +366,23 @@ void main() {
     expect(scene, contains(RegExp(r'd="M68[^"]+ZM69[^"]+Z"')));
     expect(scene, contains(RegExp(r'd="M22(?:\.0)? 20(?:\.0)?L[^"]+C')));
   });
+}
+
+class _SceneMatrixCapture implements Canvas {
+  final matrices = <Float64List>[];
+
+  @override
+  void transform(Float64List matrix4) => matrices.add(matrix4);
+
+  @override
+  void save() {}
+
+  @override
+  void restore() {}
+
+  @override
+  void drawPath(Path path, Paint paint) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
