@@ -1,4 +1,4 @@
-## Unreleased
+## 0.6.8
 
 - Avoid an extra texture pixel at exact material raster sizes.
 - Match the original order of pixel-density calculations at material detail thresholds.
