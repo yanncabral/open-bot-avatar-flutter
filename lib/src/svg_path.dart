@@ -54,8 +54,13 @@ Path parseAvatarPath(String data,
   }
   if (tokens.isEmpty) throw const FormatException('path is empty');
 
-  String number(double value) =>
-      preserveCanonicalPrecision ? value.toString() : _pathNumber(value);
+  String number(double value) {
+    if (!preserveCanonicalPrecision) return _pathNumber(value);
+    if (value == 0) return '0';
+    final text = value.toString();
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+
   String coordinates(Offset point) {
     if (canonicalModel case final model?) {
       point = (point - model.center) * model.scale + const Offset(50, 50);

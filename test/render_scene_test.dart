@@ -421,6 +421,10 @@ void main() {
           time: time,
           stateAge: blend == null ? time : .2,
           motionBlend: blend);
+      if (state == AvatarState.thinking) {
+        expect(frame.front,
+            contains('d="M6.6 0A6.6 6.6 0 1 1 -6.6 0A6.6 6.6 0 1 1 6.6 0Z"'));
+      }
       final matrices = RegExp(r'transform="matrix\(([^"]+)\)"')
           .allMatches(frame.front)
           .map((match) => match[1]);
