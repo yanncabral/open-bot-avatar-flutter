@@ -1,5 +1,6 @@
 ## 0.6.8
 
+- Align flat subsamples to the output pixel grid when a crop has a fractional origin.
 - Size the flat sample texture to the visible crop when exporting close-ups.
 - Resolve four subpixel samples on opaque flat body edges in widgets and raster exports.
 - Retain custom material sprites for repeated mark outlines at the same color and density.

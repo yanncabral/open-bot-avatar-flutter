@@ -28,9 +28,10 @@ class FlatBodyResolver {
     }
   }
 
-  static Rect? pixelBounds(Rect extent, double density) {
+  static Rect? pixelBounds(Rect extent, double density, Offset pixelPhase) {
     final pixels = Rect.fromLTRB(extent.left * density, extent.top * density,
-        extent.right * density, extent.bottom * density);
+            extent.right * density, extent.bottom * density)
+        .shift(pixelPhase);
     if (!pixels.isFinite || pixels.isEmpty || density <= 0) return null;
     // Leave a transparent border and keep the two-by-two atlas within a
     // portable texture size even for very large images or custom poses.
@@ -43,7 +44,8 @@ class FlatBodyResolver {
     return bounds.width <= 2048 && bounds.height <= 2048 ? bounds : null;
   }
 
-  void paint(Canvas canvas, Picture body, Rect pixels, double density) {
+  void paint(Canvas canvas, Picture body, Rect pixels, double density,
+      Offset pixelPhase) {
     const offsets = [
       Offset(.125, .375),
       Offset(-.375, .125),
@@ -58,7 +60,8 @@ class FlatBodyResolver {
       final y = (index ~/ 2) * height;
       target.save();
       target.clipRect(Rect.fromLTWH(x, y, width, height), doAntiAlias: false);
-      target.translate(x - pixels.left - offset.dx, y - pixels.top - offset.dy);
+      target.translate(x - pixels.left + pixelPhase.dx - offset.dx,
+          y - pixels.top + pixelPhase.dy - offset.dy);
       target.scale(density);
       target.drawPicture(body);
       target.restore();
@@ -68,7 +71,7 @@ class FlatBodyResolver {
       final image =
           tiled.toImageSync((2 * width).toInt(), (2 * height).toInt());
       try {
-        final origin = pixels.topLeft / density;
+        final origin = (pixels.topLeft - pixelPhase) / density;
         final shader = _program.fragmentShader();
         try {
           shader

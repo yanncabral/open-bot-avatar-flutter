@@ -317,6 +317,7 @@ class AvatarPainter extends CustomPainter {
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
+      this.flatPixelPhase = Offset.zero,
       this.surface,
       this.bodyImage,
       this.liveBodyImage,
@@ -333,6 +334,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
+  final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
@@ -388,7 +390,8 @@ class AvatarPainter extends CustomPainter {
           ? FlatBodyResolver.pixelBounds(
               _flatBodyExtent(volume, project, pose, bodyScale)
                   .intersect(canvas.getLocalClipBounds()),
-              density)
+              density,
+              flatPixelPhase)
           : null;
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
@@ -431,7 +434,8 @@ class AvatarPainter extends CustomPainter {
       if (recorder != null) {
         final picture = recorder.endRecording();
         try {
-          resolver!.paint(canvas, picture, modelBounds!, density);
+          resolver!
+              .paint(canvas, picture, modelBounds!, density, flatPixelPhase);
         } finally {
           picture.dispose();
         }
@@ -832,6 +836,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.material != material ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
+      oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
       liveBodyImage != null ||
       oldDelegate.surface != surface ||

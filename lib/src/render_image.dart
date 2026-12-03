@@ -170,20 +170,22 @@ Future<Image> renderAvatarImage({
     final flatResolver = await FlatBodyResolver.load();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
+    var flatPixelPhase = Offset.zero;
     // Let the image bounds crop the default viewport, as a repaint boundary
     // does. An extra clip can change image filtering on fractional Web frames.
     if (viewBox != null) {
       final outputCenter = Offset(size / 2, size / 2);
+      final offset = outputCenter - viewBox.center * scale;
+      // The sample grid stays anchored to the output pixels as the crop moves.
+      final pixels = offset * pixelRatio;
+      flatPixelPhase = Offset(pixels.dx % 1, pixels.dy % 1);
       canvas
         ..clipRect(Rect.fromCenter(
           center: outputCenter,
           width: viewBox.width * scale,
           height: viewBox.height * scale,
         ))
-        ..translate(
-          outputCenter.dx - viewBox.center.dx * scale,
-          outputCenter.dy - viewBox.center.dy * scale,
-        );
+        ..translate(offset.dx, offset.dy);
     }
     final picture = _paintFrame(
         canvas,
@@ -196,6 +198,7 @@ Future<Image> renderAvatarImage({
           customMaterial: customMaterial,
           customMarkCache: customMarkCache,
           flatResolver: flatResolver,
+          flatPixelPhase: flatPixelPhase,
           color: color,
           eyeColor: eyeColor,
           surface: surface,

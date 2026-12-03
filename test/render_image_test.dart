@@ -430,6 +430,28 @@ void main() {
     expect(antialiased, greaterThan(12));
   });
 
+  test('a fractional crop aligns flat samples to output pixels', () async {
+    const definition = AvatarDefinition(
+      id: 'pixel-grid',
+      name: 'Pixel grid',
+      path: 'M20 20H80V80H20Z',
+      eyes: AvatarEyes(x: 50, y: 50, spacing: 16, scale: 1),
+    );
+    final image = await renderAvatarImage(
+      definition: definition,
+      size: 96,
+      depth: 0,
+      viewBox: const Rect.fromLTWH(19.8, 26, 48, 48),
+      pose: AvatarPose(yaw: 0, pitch: 0),
+    );
+    addTearDown(image.dispose);
+    final rgba = (await image.toByteData())!;
+    // The edge is at x = .4 px. Two of the four sample positions in pixel
+    // zero are inside the body. The next pixel is completely covered.
+    expect(rgba.getUint8(4 * (48 * image.width) + 3), closeTo(128, 1));
+    expect(rgba.getUint8(4 * (48 * image.width + 1) + 3), 255);
+  });
+
   test('a zoomed flat export limits its sample atlas to the visible crop',
       () async {
     final allocations = <(int, int)>[];
