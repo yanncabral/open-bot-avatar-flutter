@@ -910,8 +910,11 @@ class _VolumePart {
       Offset rim(int inside, int outside) {
         if (outside < 0 || outside >= rows) return sample(inside);
         final insideDistance = rowDistances[inside];
-        final t = insideDistance / (insideDistance - rowDistances[outside]);
-        final y = origin.dy + (inside + (outside - inside) * t) * step;
+        final yIn = origin.dy + inside * step;
+        final yOut = origin.dy + outside * step;
+        final y = yIn +
+            ((yOut - yIn) * insideDistance) /
+                (insideDistance - rowDistances[outside]);
         var height = 0.0;
         for (var i = first; i <= last; i++) {
           final p = Offset(origin.dx + i * step, y);

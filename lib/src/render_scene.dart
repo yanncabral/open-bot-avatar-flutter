@@ -156,12 +156,19 @@ String renderAvatarScene({
       '</div></div>${overlay('front')}</div>';
 }
 
-Rect _sceneSliceBox(VolumeSlice slice) {
+({double left, double top, double width, double height}) _sceneSliceBox(
+    VolumeSlice slice) {
   final contours = slice.contours;
-  return (contours == null
-          ? slice.authoredBounds ?? slice.outline.getBounds()
-          : _sceneContourBounds(contours))
-      .inflate(.3);
+  final bounds = contours == null
+      ? slice.authoredBounds ?? slice.outline.getBounds()
+      : _sceneContourBounds(contours);
+  const pad = .3;
+  return (
+    left: bounds.left - pad,
+    top: bounds.top - pad,
+    width: bounds.width + 2 * pad,
+    height: bounds.height + 2 * pad,
+  );
 }
 
 Rect _sceneContourBounds(List<List<Offset>> contours) {

@@ -553,6 +553,22 @@ void main() {
     expect(markup, isNot(contains('19.996')));
   });
 
+  test('lateral slice boxes match reference rim and padding arithmetic', () {
+    for (final (id, depth, index, box) in [
+      ('rocket', .5, 9, '-1.73 17.33 3.43 59.97'),
+      ('rocket', 14.0, 28, '-48.14 10.11 96.26 67.19'),
+      ('bull', 6.0, 59, '-5.19 28.67 10.38 10.28'),
+      ('barbell', 14.0, 7, '-18.08 42.08 36.14 15.84'),
+    ]) {
+      final definition = getAvatarExample(id) ??
+          avatarGallery.firstWhere((avatar) => avatar.id == id);
+      final markup = renderAvatarScene(definition: definition, depth: depth);
+      final stack = markup.split('data-stack="x"').last.split('</div>').first;
+      final viewBoxes = RegExp(r'viewBox="([^"]+)"').allMatches(stack);
+      expect(viewBoxes.elementAt(index)[1], box, reason: '$id at depth $depth');
+    }
+  });
+
   test('generated slice exports use the reference even-odd fill rule', () {
     final definition = getAvatarExample('mug')!;
     final scene = renderAvatarScene(definition: definition);
