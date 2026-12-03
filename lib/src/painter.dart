@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'custom_material.dart';
 import 'definition.dart';
 import 'eyes.dart';
+import 'flat_resolve.dart';
 import 'surface_renderer.dart';
 import 'motion.dart';
 import 'marks.dart';
@@ -315,6 +316,7 @@ class AvatarPainter extends CustomPainter {
       required this.material,
       this.customMaterial,
       this.customMarkCache,
+      this.flatResolver,
       this.surface,
       this.bodyImage,
       this.liveBodyImage,
@@ -330,6 +332,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarMaterial material;
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
+  final FlatBodyResolver? flatResolver;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
@@ -364,15 +367,7 @@ class AvatarPainter extends CustomPainter {
         ? geometry.ribbons(pose, bounds)
         : const <RibbonPiece>[];
     _ribbons(canvas, ribbons, front: false);
-    canvas.save();
-    canvas.translate(0, pose.lift);
-    _about(canvas, Offset(bounds.center.dx, bounds.bottom), () {
-      canvas.rotate(pose.roll * math.pi / 180);
-      canvas.scale(pose.sx, pose.sy);
-    });
     if (bodyScale > 0) {
-      canvas.save();
-      _about(canvas, bounds.center, () => canvas.scale(bodyScale));
       // The reference falls back to flat slices for an almost replaced body.
       final useMaterial = depth > 0 && bodyScale > .001;
       final renderedSurface = useMaterial ? surface : null;
@@ -381,12 +376,34 @@ class AvatarPainter extends CustomPainter {
       final customImage = finish != null && useMaterial && canvas is! _SvgCanvas
           ? _customBody(finish, volume, pose, project, density)
           : null;
+      final resolver = flatResolver;
+      final modelBounds = resolver != null &&
+              canvas is! _SvgCanvas &&
+              renderedSurface == null &&
+              image == null &&
+              customImage == null &&
+              color.a == 1 &&
+              pose.gaze.dx.abs() <= 1 &&
+              pose.gaze.dy.abs() <= 1
+          ? FlatBodyResolver.pixelBounds(
+              _flatBodyExtent(volume, project, pose, bodyScale), density)
+          : null;
+      final recorder = modelBounds == null ? null : ui.PictureRecorder();
+      final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
+      bodyCanvas.save();
+      bodyCanvas.translate(0, pose.lift);
+      _about(bodyCanvas, Offset(bounds.center.dx, bounds.bottom), () {
+        bodyCanvas.rotate(pose.roll * math.pi / 180);
+        bodyCanvas.scale(pose.sx, pose.sy);
+      });
+      bodyCanvas.save();
+      _about(bodyCanvas, bounds.center, () => bodyCanvas.scale(bodyScale));
       if (customImage != null) {
-        _drawMaterialImage(canvas, customImage, opacity: 1);
+        _drawMaterialImage(bodyCanvas, customImage, opacity: 1);
       } else if (image != null) {
-        _drawMaterialImage(canvas, image, opacity: color.a);
+        _drawMaterialImage(bodyCanvas, image, opacity: color.a);
       } else if (renderedSurface != null) {
-        renderedSurface.body(canvas,
+        renderedSurface.body(bodyCanvas,
             eyes: geometry
                 .eyeShapes(pose,
                     materialSockets: material == AvatarMaterial.glass)
@@ -403,15 +420,53 @@ class AvatarPainter extends CustomPainter {
             cp: project.cp,
             sp: project.sp);
       } else {
-        _flatVolume(canvas, project, volume, pose,
-            canvas is _SvgCanvas ? canvas.sliceSize : side);
+        _flatVolume(bodyCanvas, project, volume, pose,
+            bodyCanvas is _SvgCanvas ? bodyCanvas.sliceSize : side,
+            antialias: recorder == null);
       }
-      canvas.restore();
+      bodyCanvas.restore();
+      bodyCanvas.restore();
+      if (recorder != null) {
+        final picture = recorder.endRecording();
+        try {
+          resolver!.paint(canvas, picture, modelBounds!, density);
+        } finally {
+          picture.dispose();
+        }
+      }
     }
-    canvas.restore();
     _ribbons(canvas, ribbons, front: true);
     _marks(canvas, current, bounds, density);
     canvas.restore();
+  }
+
+  Rect _flatBodyExtent(AvatarVolume volume, _Projection project,
+      AvatarPose pose, double bodyScale) {
+    final bounds = volume.bounds;
+    final pivot = Offset(bounds.center.dx, bounds.bottom);
+    final rotation = pose.roll * math.pi / 180;
+    final ca = math.cos(rotation), sa = math.sin(rotation);
+    final padded = bounds.inflate(4);
+    final halfDepth = volume.maxDepth / 2 + 4;
+    var left = double.infinity, top = double.infinity;
+    var right = double.negativeInfinity, bottom = double.negativeInfinity;
+    for (final x in [padded.left, padded.right]) {
+      for (final y in [padded.top, padded.bottom]) {
+        for (final z in [-halfDepth, halfDepth]) {
+          final projected = project.point(Offset(x, y), z);
+          final delta =
+              (bounds.center + (projected - bounds.center) * bodyScale) - pivot;
+          final dx = delta.dx * pose.sx, dy = delta.dy * pose.sy;
+          final sx = pivot.dx + dx * ca - dy * sa;
+          final sy = pivot.dy + dx * sa + dy * ca + pose.lift;
+          left = math.min(left, sx);
+          right = math.max(right, sx);
+          top = math.min(top, sy);
+          bottom = math.max(bottom, sy);
+        }
+      }
+    }
+    return Rect.fromLTRB(left, top, right, bottom);
   }
 
   // Replay flat sheets through the same commands as the vector export.
@@ -424,7 +479,8 @@ class AvatarPainter extends CustomPainter {
   }
 
   void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
-      AvatarPose pose, double? logicalSize) {
+      AvatarPose pose, double? logicalSize,
+      {bool antialias = true}) {
     final side = project.cy.abs() < project.sy.abs();
     final slices = volume.projectedSlices(
       axis: side ? VolumeAxis.horizontal : VolumeAxis.depth,
@@ -508,8 +564,12 @@ class AvatarPainter extends CustomPainter {
     mergeSort(objects, compare: (a, b) => a.depth.compareTo(b.depth));
     final fill = srgbColor(color);
     final colorAlpha = fill.a;
-    final bodyPaint = Paint()..color = fill.withValues(alpha: 1);
-    final eyePaint = Paint()..color = srgbColor(eyeColor);
+    final bodyPaint = Paint()
+      ..color = fill.withValues(alpha: 1)
+      ..isAntiAlias = antialias;
+    final eyePaint = Paint()
+      ..color = srgbColor(eyeColor)
+      ..isAntiAlias = antialias;
     if (happy) {
       eyePaint
         ..style = PaintingStyle.stroke
@@ -519,7 +579,9 @@ class AvatarPainter extends CustomPainter {
     // Resolve edge coverage once per run of body slices, preserving eye depth.
     if (canvas is! _SvgCanvas &&
         objects.every((object) => object.eye || object.winding != null)) {
-      final flatPaint = Paint()..color = fill;
+      final flatPaint = Paint()
+        ..color = fill
+        ..isAntiAlias = antialias;
       Path? outline;
       for (final object in objects) {
         if (object.eye) {
@@ -767,6 +829,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.depth != depth ||
       oldDelegate.material != material ||
       oldDelegate.customMaterial != customMaterial ||
+      oldDelegate.flatResolver != flatResolver ||
       oldDelegate.bodyImage != bodyImage ||
       liveBodyImage != null ||
       oldDelegate.surface != surface ||

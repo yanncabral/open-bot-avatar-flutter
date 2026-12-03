@@ -301,7 +301,7 @@ void main() {
           final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
           final painter = paint.painter! as AvatarPainter;
           return switch (material) {
-            AvatarMaterial.flat => true,
+            AvatarMaterial.flat => painter.flatResolver != null,
             AvatarMaterial.fluffy => painter.liveBodyImage?.call() != null,
             AvatarMaterial.glass => painter.surface != null,
           };
@@ -327,6 +327,12 @@ void main() {
           final liveBytes = (await live.toByteData())!.buffer.asUint8List();
           final exportBytes =
               (await exported.toByteData())!.buffer.asUint8List();
+          expect(
+              liveBytes
+                  .asMap()
+                  .entries
+                  .any((entry) => entry.key % 4 == 3 && entry.value > 0),
+              isTrue);
           var peak = 0;
           var error = 0;
           for (var i = 0; i < liveBytes.length; i++) {

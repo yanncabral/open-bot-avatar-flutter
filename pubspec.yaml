@@ -20,4 +20,5 @@ dev_dependencies:
 flutter:
   shaders:
     - shaders/glass.frag
+    - shaders/flat_resolve.frag
     - shaders/fluffy.frag

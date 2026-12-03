@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import 'custom_material.dart';
 import 'definition.dart';
+import 'flat_resolve.dart';
 import 'fluffy_body.dart';
 import 'follow.dart';
 import 'eyes.dart';
@@ -194,6 +195,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late AvatarGeometry _geometry;
   final _customMarkCache = AvatarMaterialMarkCache();
   SurfaceRenderer? _surface;
+  FlatBodyResolver? _flatResolver;
   FluffyBodyImage? _coat;
   ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
   _CoatKey? _coatKey;
@@ -469,6 +471,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   @override
   void initState() {
     super.initState();
+    _prepareFlatResolver();
     _geometry = AvatarGeometry(widget.definition);
     _ticker = createTicker(_tick);
     _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
@@ -514,6 +517,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     _updateMotionPreference();
     _refresh();
+  }
+
+  void _prepareFlatResolver() {
+    FlatBodyResolver.load().then((resolver) {
+      if (!mounted || resolver == null || _flatResolver != null) return;
+      setState(() => _flatResolver = resolver);
+    });
   }
 
   void _prepareSurface(double logicalSize) {
@@ -963,6 +973,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 material: widget.material,
                 customMaterial: widget.customMaterial,
                 customMarkCache: _customMarkCache,
+                flatResolver: _flatResolver,
                 surface: _surface,
                 liveBodyImage: widget.customMaterial == null &&
                         widget.material == AvatarMaterial.fluffy

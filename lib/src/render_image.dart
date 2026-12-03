@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'custom_material.dart';
 import 'definition.dart';
+import 'flat_resolve.dart';
 import 'fluffy_body.dart';
 import 'marks.dart';
 import 'motion.dart';
@@ -166,6 +167,7 @@ Future<Image> renderAvatarImage({
         }
       }
     }
+    final flatResolver = await FlatBodyResolver.load();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
     // Let the image bounds crop the default viewport, as a repaint boundary
@@ -193,6 +195,7 @@ Future<Image> renderAvatarImage({
           material: material,
           customMaterial: customMaterial,
           customMarkCache: customMarkCache,
+          flatResolver: flatResolver,
           color: color,
           eyeColor: eyeColor,
           surface: surface,
@@ -225,7 +228,8 @@ Picture _paintFrame(Canvas canvas, PictureRecorder recorder,
     AvatarPainter painter, double size) {
   try {
     final bounds = Size.square(size);
-    if (painter.depth == 0 &&
+    if ((painter.flatResolver == null || painter.color.a < 1) &&
+        painter.depth == 0 &&
         (painter.frame.value.placedMarks!.isEmpty ||
             (painter.customMaterial == null &&
                 painter.surface == null &&
