@@ -459,6 +459,8 @@ class AvatarPainter extends CustomPainter {
     final ribbons = !current.still && pose.ribbons > .01
         ? geometry.ribbons(pose, bounds)
         : const <RibbonPiece>[];
+    final svg = canvas is _SvgCanvas && canvas.commands == null ? canvas : null;
+    final svgRoot = svg?._beginFrameTransform(bounds, pose) ?? false;
     _ribbons(canvas, ribbons, front: false);
     if (bodyScale > 0) {
       // The reference falls back to flat slices for an almost replaced body.
@@ -486,17 +488,15 @@ class AvatarPainter extends CustomPainter {
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
-      if (_liveScene) {
+      if (svgRoot) {
+        svg!._matrix = _SvgCanvas._identity;
+      } else if (_liveScene) {
         _applySceneRoot(bodyCanvas, bounds, pose);
       } else if (compositeRoot && (renderedSurface != null || image != null)) {
         _applyBitmapRoot(bodyCanvas, bounds, pose, side);
       } else {
         _applyRoot(bodyCanvas, bounds, pose);
       }
-      final svgBody = bodyCanvas is _SvgCanvas && bodyCanvas.commands == null
-          ? bodyCanvas
-          : null;
-      svgBody?._beginBodyTransform();
       bodyCanvas.save();
       final scale = _liveScene ? _sceneRound(bodyScale, 10000) : bodyScale;
       _about(bodyCanvas, project.center, () => bodyCanvas.scale(scale));
@@ -540,7 +540,6 @@ class AvatarPainter extends CustomPainter {
             visibility: _liveScene ? visibility : null);
       }
       bodyCanvas.restore();
-      svgBody?._endBodyTransform();
       bodyCanvas.restore();
       if (recorder != null) {
         final picture = recorder.endRecording();
@@ -554,6 +553,7 @@ class AvatarPainter extends CustomPainter {
     }
     _ribbons(canvas, ribbons, front: true);
     _marks(canvas, current, bounds, density);
+    if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
   }
 

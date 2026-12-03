@@ -799,6 +799,28 @@ void main() {
         contains('transform="matrix(0.9883 0.1273 0 0.9249 1.57 -12.59)"'));
   });
 
+  test('SVG cancels body motion for ribbons and marks like the reference', () {
+    String frame(AvatarState state) => renderAvatarSvg(
+          definition: definition,
+          state: state,
+          time: 2.8,
+          stateAge: 2.8,
+          view: (yaw: .3, pitch: .17),
+        );
+
+    // Inverse root for working ribbons and the two placed blocked marks.
+    expect(frame(AvatarState.working),
+        contains('transform="matrix(0.9927 -0.0553 0.0544 1.0099 -4.3 2.13)"'));
+    expect(
+        frame(AvatarState.blocked),
+        contains(
+            'transform="matrix(1.0101 -0.0039 0.004 0.9804 50.45 42.36)"'));
+    expect(
+        frame(AvatarState.blocked),
+        contains(
+            'transform="matrix(1.0101 -0.0039 0.004 0.9804 50.58 72.78)"'));
+  });
+
   test('SVG matches the reference dimensions and keeps full slice detail', () {
     // Standalone renderAvatarSvg at upstream e10afe4 draws 52 body slices.
     for (final (size, dimensions) in <(double?, String?)>[

@@ -401,13 +401,36 @@ class _SvgCanvas implements Canvas {
     _drawSolidPath(path, color, source: source);
   }
 
-  // The standalone SVG rounds the root and projection independently.
-  void _beginBodyTransform() {
+  // The reference nests the whole frame under the body transform, then
+  // cancels it locally for ribbons and marks that stay in the viewport.
+  bool _beginFrameTransform(Rect bounds, AvatarPose pose) {
+    final previous = _matrix;
+    AvatarPainter._applyRoot(this, bounds, pose);
+    final (a: a, b: b, c: c, d: d, x: x, y: y) = _matrix;
+    final determinant = a * d - b * c;
+    if (!determinant.isFinite || determinant == 0) {
+      _matrix = previous;
+      return false;
+    }
+    double rounded(double value) => _sceneRound(value, 10000);
+    // A custom pose can collapse the serialized body transform.
+    if (rounded(a) * rounded(d) == rounded(b) * rounded(c)) {
+      _matrix = previous;
+      return false;
+    }
     _draws.write('<g transform="matrix(${_matrixText()})">');
-    _matrix = _identity;
+    _matrix = (
+      a: d / determinant,
+      b: -b / determinant,
+      c: -c / determinant,
+      d: a / determinant,
+      x: (c * y - d * x) / determinant,
+      y: (b * x - a * y) / determinant,
+    );
+    return true;
   }
 
-  void _endBodyTransform() => _draws.write('</g>');
+  void _endFrameTransform() => _draws.write('</g>');
 
   String _matrixText() {
     final m = _matrix;
