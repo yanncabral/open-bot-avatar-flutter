@@ -104,7 +104,9 @@ void main() {
           'eyes': {'x': 40.5, 'y': 37.5, 'spacing': 14, 'scale': 1},
         });
     expect(rectangle(20.4).ok, isTrue);
-    expect(rectangle(20.5).errors, [contains('600 square units')]);
+    expect(rectangle(20.5).errors, [
+      'body fill area 585 is too thin to carry eyes; must be at least 600 units²'
+    ]);
   });
 
   test('eye clearance follows the reference tie rule on an outline', () {
@@ -116,7 +118,11 @@ void main() {
           'eyes': {'x': eyeX, 'y': 50, 'spacing': 16, 'scale': 1},
         });
     expect(rectangle(31.2).ok, isTrue);
-    expect(rectangle(68.8).errors.single, contains('(80, 50)'));
+    expect(
+        rectangle(68.8).errors.single,
+        'eyes must sit inside the body with 1.2 units margin; '
+        'point (80, 50) is outside or in a hole. '
+        'Move eyes.x/y toward the widest solid area, reduce spacing or scale.');
   });
 
   test('validation reports overflowing edges, measured size and fill', () {
@@ -142,6 +148,14 @@ void main() {
       'eyes.scale 0.5 out of range 0.6..1.8',
       startsWith('body is too small (40x13)'),
       startsWith('body fill area 520'),
+    ]);
+    final spacing = validateAvatar({
+      ...input,
+      'body': {'path': 'M20 20H80V80H20Z'},
+      'eyes': {'x': 50, 'y': 50, 'spacing': 6.99999, 'scale': 1},
+    });
+    expect(spacing.errors, [
+      'eyes.spacing 6.99999 out of range 7..40 for scale 1',
     ]);
   });
 
@@ -184,7 +198,7 @@ void main() {
         'eyes': {'x': x, 'y': 50, 'spacing': 15, 'scale': 1},
       });
       expect(outside.errors.single,
-          contains('Point ($point) is outside or in a hole'));
+          contains('point ($point) is outside or in a hole'));
     }
   });
 

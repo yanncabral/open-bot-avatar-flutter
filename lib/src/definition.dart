@@ -122,13 +122,15 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
         spacing: (eyeFields['spacing'] as num).toDouble(),
         scale: (eyeFields['scale'] as num).toDouble(),
       );
+      final scale = _validationNumber(eyes.scale);
       if (eyes.scale < .6 || eyes.scale > 1.8) {
-        errors.add('eyes.scale ${eyes.scale} out of range 0.6..1.8');
+        errors.add('eyes.scale $scale out of range 0.6..1.8');
       }
       final minSpacing = 7 * eyes.scale;
       if (eyes.spacing < minSpacing || eyes.spacing > 40) {
-        errors.add('eyes.spacing ${eyes.spacing} out of range '
-            '${_validationCoordinate(minSpacing)}..40 for scale ${eyes.scale}');
+        errors
+            .add('eyes.spacing ${_validationNumber(eyes.spacing)} out of range '
+                '${_validationCoordinate(minSpacing)}..40 for scale $scale');
       }
     }
   } else {
@@ -195,14 +197,14 @@ void _validateOutline(
   final area = sampledAvatarFillArea(polygons, limit: 600);
   if (area < 600) {
     errors.add('body fill area $area is too thin to carry eyes; '
-        'must be at least 600 square units.');
+        'must be at least 600 units²');
   }
 
   if (eyes != null) {
     final miss = _firstEyeOutside(polygons, eyes, eyes.scale, Offset.zero, 1.2);
     if (miss != null) {
-      errors.add('eyes must sit inside the body with 1.2 units margin. '
-          'Point (${_validationCoordinate(miss.dx)}, ${_validationCoordinate(miss.dy)}) '
+      errors.add('eyes must sit inside the body with 1.2 units margin; '
+          'point (${_validationCoordinate(miss.dx)}, ${_validationCoordinate(miss.dy)}) '
           'is outside '
           'or in a hole. Move eyes.x/y toward the widest solid area, reduce '
           'spacing or scale.');
@@ -210,12 +212,11 @@ void _validateOutline(
   }
 }
 
-String _validationCoordinate(double value) {
-  final rounded = (value * 10 + .5).floorToDouble() / 10;
-  return rounded == 0
-      ? '0'
-      : rounded.toString().replaceFirst(RegExp(r'\.0$'), '');
-}
+String _validationCoordinate(double value) =>
+    _validationNumber((value * 10 + .5).floorToDouble() / 10);
+
+String _validationNumber(double value) =>
+    value == 0 ? '0' : value.toString().replaceFirst(RegExp(r'\.0$'), '');
 
 /// Estimates nonzero fill on the reference's one-unit sample grid.
 int sampledAvatarFillArea(List<List<Offset>> polygons, {int? limit}) {
