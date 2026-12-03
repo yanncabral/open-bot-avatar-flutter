@@ -65,6 +65,24 @@ void main() {
     expect(validateAvatar(input).value?.path, (input['body'] as Map)['path']);
   });
 
+  test('accepts a closing command after the maximum number of segments', () {
+    AvatarValidation validate(String path) => validateAvatar({
+          'version': 1,
+          'id': 'limit',
+          'name': 'Limit',
+          'body': {'path': path},
+          'eyes': {'x': 50, 'y': 50, 'spacing': 15, 'scale': 1},
+        }, normalizePath: true);
+
+    final limit = 'M20 20H80V80H20${'L20 80' * 396}';
+    final implicit = validate(limit);
+    final explicit = validate('${limit}Z');
+    expect(implicit.ok, isTrue);
+    expect(explicit.ok, isTrue);
+    expect(implicit.value!.path, explicit.value!.path);
+    expect(validate('${limit}L20 80Z').errors.single, contains('400 segments'));
+  });
+
   test('JSON fill sampling uses the reference boundary at 600 units', () {
     AvatarValidation rectangle(double left) => validateAvatar({
           'version': 1,

@@ -120,7 +120,9 @@ Path parseAvatarPath(String data,
       if (token is! String || !open) {
         throw const FormatException('Z must close an open contour.');
       }
-      countSegment();
+      // As with an implicit final close, allow Z at the segment limit.
+      // Count it when checking any following drawing command.
+      segments++;
       closeContour();
       current = start;
       cubicControl = quadraticControl = null;
