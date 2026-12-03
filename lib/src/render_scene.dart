@@ -143,7 +143,7 @@ String renderAvatarScene({
       'style="${_sceneFill}overflow:visible;pointer-events:none" '
       'fill="currentColor" aria-hidden="true"></svg>';
 
-  return '<div data-avatar-scene="${_sceneKey(definition, depth)}" '
+  return '<div data-avatar-scene="${_sceneKey(definition.id, geometry._normalizedSource, depth)}" '
       'style="position:relative;width:100%;height:100%;container-type:size">'
       '${overlay('back')}'
       '<div data-motion style="${_sceneFill}will-change:transform;'
@@ -177,8 +177,8 @@ Rect _sceneContourBounds(List<List<Offset>> contours) {
   return Rect.fromLTRB(left, top, right, bottom);
 }
 
-String _sceneKey(AvatarDefinition definition, double depth) {
-  final key = '${definition.id}|${definition.path}|${_svgNumber(depth)}';
+String _sceneKey(String id, String path, double depth) {
+  final key = '$id|$path|${_svgNumber(depth)}';
   return 'oba-${avatarSeed(key).toRadixString(36)}';
 }
 
@@ -307,7 +307,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
 
   final stack = side ? volume.horizontalSlices : volume.depthSlices;
   return (
-    scene: _sceneKey(definition, depth),
+    scene: _sceneKey(definition.id, geometry._normalizedSource, depth),
     motion: 'translate(0,${_sceneUnit(resolved.lift)}) '
         'rotate(${_sceneRounded(resolved.roll)}deg) '
         'scale(${_sceneRounded(resolved.sx, 10000)},${_sceneRounded(resolved.sy, 10000)})',

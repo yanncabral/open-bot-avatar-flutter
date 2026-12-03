@@ -103,6 +103,11 @@ class AvatarGeometry {
   }
 
   final String sourcePath;
+  late final String _normalizedSource = () {
+    final canonical = StringBuffer();
+    parseAvatarPath(sourcePath, canonical: canonical);
+    return canonical.toString();
+  }();
   late final _svgSource = _canonicalSvgPath(sourcePath);
   late final _svgContours = RegExp('M[^M]*')
       .allMatches(_svgSource)

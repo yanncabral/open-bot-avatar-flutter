@@ -282,9 +282,9 @@ void main() {
   test('Scene markup and frames use the upstream identifier', () {
     final definition = getAvatarExample('mug')!;
     for (final (depth, expected) in [
-      (0.0, 'oba-1uzxbre'),
-      (6.0, 'oba-1tbzplk'),
-      (6.5, 'oba-1wotk2d'),
+      (0.0, 'oba-1fbi0jy'),
+      (6.0, 'oba-1fvh7xw'),
+      (6.5, 'oba-1jmj1fl'),
     ]) {
       expect(buildAvatarSceneFrame(definition: definition, depth: depth).scene,
           expected);
