@@ -238,6 +238,14 @@ void main() {
           [255, 243, 175]
         ]
       ),
+      0xfffa9320: (
+        58 / 255,
+        [
+          [34, 15, 1],
+          [249, 146, 32],
+          [255, 201, 156]
+        ]
+      ),
       0xff2563eb: (
         0.0,
         [
@@ -250,13 +258,17 @@ void main() {
     for (final MapEntry(key: color, value: (yellow, samples))
         in reference.entries) {
       final ramp = DyeRamp(Color(color));
+      final raw = ramp.rgbaBytes();
       try {
         final data =
             (await ramp.image.toByteData(format: ImageByteFormat.rawRgba))!;
         expect(ramp.yellow, yellow);
         for (final (index, texel) in [0, 39, 95].indexed) {
+          final start = texel * 4;
+          expect(raw.sublist(start, start + 4),
+              [...samples[index], (yellow * 255).round()]);
           for (var channel = 0; channel < 3; channel++) {
-            expect(data.getUint8(texel * 4 + channel),
+            expect(data.getUint8(start + channel),
                 closeTo(samples[index][channel], 1));
           }
         }
