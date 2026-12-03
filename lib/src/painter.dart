@@ -808,7 +808,7 @@ class AvatarPainter extends CustomPainter {
         sliceBounds: canvas is _FlatCanvasCapture
             ? slice.contours == null
                 ? slice.authoredBounds ?? slice.outline.getBounds()
-                : _sceneContourBounds(slice.contours!)
+                : sliceContourBounds(slice.contours!)
             : null,
         matrix:
             side ? project.sideMatrix(at, localX: localX) : project.matrix(at),

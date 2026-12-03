@@ -160,7 +160,7 @@ String renderAvatarScene({
   final contours = slice.contours;
   final bounds = contours == null
       ? slice.authoredBounds ?? slice.outline.getBounds()
-      : _sceneContourBounds(contours);
+      : sliceContourBounds(contours);
   const pad = .3;
   return (
     left: bounds.left - pad,
@@ -168,20 +168,6 @@ String renderAvatarScene({
     width: bounds.width + 2 * pad,
     height: bounds.height + 2 * pad,
   );
-}
-
-Rect _sceneContourBounds(List<List<Offset>> contours) {
-  var left = double.infinity, top = double.infinity;
-  var right = double.negativeInfinity, bottom = double.negativeInfinity;
-  for (final contour in contours) {
-    for (final point in contour) {
-      left = math.min(left, point.dx);
-      top = math.min(top, point.dy);
-      right = math.max(right, point.dx);
-      bottom = math.max(bottom, point.dy);
-    }
-  }
-  return Rect.fromLTRB(left, top, right, bottom);
 }
 
 String _sceneKey(String id, String path, double depth) {

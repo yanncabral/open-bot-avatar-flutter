@@ -20,6 +20,29 @@ void main() {
     expect(path, 'M5 0L10 0L10 10L0 10L0 0Z');
   });
 
+  test('only volume-owned contours retain their serialization and bounds', () {
+    final slice = volume('controller')
+        .depthSlices
+        .firstWhere((slice) => slice.contours != null);
+    final generated = slice.contours!;
+    expect(() => generated.first[0] = Offset.zero, throwsUnsupportedError);
+    expect(() => generated.clear(), throwsUnsupportedError);
+
+    final editable = [
+      [
+        Offset.zero,
+        const Offset(10, 0),
+        const Offset(10, 10),
+        const Offset(0, 10)
+      ]
+    ];
+    final before = svgSliceContours(editable);
+    expect(sliceContourBounds(editable).right, 10);
+    editable.first[1] = const Offset(15, 0);
+    expect(svgSliceContours(editable), isNot(before));
+    expect(sliceContourBounds(editable).right, 15);
+  });
+
   test('compact SVG slice curves retain the Canvas contour geometry', () {
     final controller = volume('controller');
     for (final stack in [controller.depthSlices, controller.horizontalSlices]) {

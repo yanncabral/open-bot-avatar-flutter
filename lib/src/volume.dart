@@ -13,6 +13,7 @@ part 'fluffy_mesh.dart';
 
 enum VolumeAxis { depth, horizontal }
 
+/// A projected volume slice. Generated contour lists are immutable.
 typedef VolumeSlice = ({
   VolumeAxis axis,
   double at,
@@ -751,13 +752,14 @@ class _VolumePart {
           ? _profileSlice(profile!, level)
           : _contour(distances, inset, box);
       if (path.getBounds().isEmpty) return;
+      final geometry = _retainSliceContours(contours);
       yield (
         axis: axis,
         at: -level,
         inset: gap,
         outline: path,
         windingOutline: path,
-        contours: contours,
+        contours: geometry,
         authoredBounds: null,
       );
       yield (
@@ -766,7 +768,7 @@ class _VolumePart {
         inset: gap,
         outline: path,
         windingOutline: path,
-        contours: contours,
+        contours: geometry,
         authoredBounds: null,
       );
     }
@@ -958,7 +960,7 @@ class _VolumePart {
         inset: 0,
         outline: path,
         windingOutline: path,
-        contours: contours,
+        contours: _retainSliceContours(contours),
         authoredBounds: null,
       );
     }
@@ -1166,13 +1168,50 @@ List<Offset> _simplifySliceLoop(List<Offset> loop) {
   return loop;
 }
 
+class _SliceContourCache {
+  String? svg;
+  Rect? bounds;
+}
+
+final _sliceContourCache = Expando<_SliceContourCache>();
+
+List<List<Offset>> _retainSliceContours(List<List<Offset>> contours) {
+  final immutable =
+      List<List<Offset>>.unmodifiable(contours.map(List<Offset>.unmodifiable));
+  _sliceContourCache[immutable] = _SliceContourCache();
+  return immutable;
+}
+
 /// Serializes the same rounded contours used by the Canvas path.
 String svgSliceContours(List<List<Offset>> contours) {
+  final cache = _sliceContourCache[contours];
+  if (cache?.svg case final svg?) return svg;
   final svg = StringBuffer();
   for (final contour in contours) {
     _drawSliceLoop(contour, svg: svg);
   }
-  return svg.toString();
+  final result = svg.toString();
+  cache?.svg = result;
+  return result;
+}
+
+/// Bounds of the source vertices before stroke or transform.
+Rect sliceContourBounds(List<List<Offset>> contours) {
+  final cache = _sliceContourCache[contours];
+  if (cache?.bounds case final bounds?) return bounds;
+  var left = double.infinity, top = double.infinity;
+  var right = double.negativeInfinity, bottom = double.negativeInfinity;
+  for (final contour in contours) {
+    for (final point in contour) {
+      left = math.min(left, point.dx);
+      top = math.min(top, point.dy);
+      right = math.max(right, point.dx);
+      bottom = math.max(bottom, point.dy);
+    }
+  }
+  final bounds = Rect.fromLTRB(left, top, right, bottom);
+  cache?.bounds = bounds;
+  return bounds;
 }
 
 final _sliceDecimalTail = RegExp(r'\.?0+$');

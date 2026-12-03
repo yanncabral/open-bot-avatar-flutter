@@ -223,7 +223,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
   void drawRibbon(
       List<Offset> points, Offset from, Offset to, List<Color> colors,
       {required bool front}) {
-    _capture(_sceneContourBounds([points]),
+    _capture(sliceContourBounds([points]),
         polygon: points,
         frontRibbon: front,
         gradient: AvatarLinearGradient._(from, to, colors));
