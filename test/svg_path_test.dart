@@ -95,6 +95,18 @@ void main() {
     expect(rectangle(20.5).errors, [contains('600 square units')]);
   });
 
+  test('eye clearance follows the reference tie rule on an outline', () {
+    AvatarValidation rectangle(double eyeX) => validateAvatar({
+          'version': 1,
+          'id': 'touch',
+          'name': 'Touch',
+          'body': {'path': 'M20 20H80V80H20Z'},
+          'eyes': {'x': eyeX, 'y': 50, 'spacing': 16, 'scale': 1},
+        });
+    expect(rectangle(31.2).ok, isTrue);
+    expect(rectangle(68.8).errors.single, contains('(80, 50)'));
+  });
+
   test('validation reports overflowing edges, measured size and fill', () {
     final input = {
       'version': 1,

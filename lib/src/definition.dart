@@ -190,8 +190,19 @@ void _validateOutline(
   }
   bool contains(Offset point) {
     var winding = 0;
-    for (final edge in _crossingsAt(polygons, point.dy)) {
-      if (edge.x < point.dx) winding += edge.direction;
+    // The reference tests eye points against crossings strictly to their
+    // right. Filled area uses a separate scan from the left.
+    for (final polygon in polygons) {
+      var previous = polygon.last;
+      for (final next in polygon) {
+        final rises = previous.dy <= point.dy;
+        if (rises != (next.dy <= point.dy)) {
+          final cross = (next.dx - previous.dx) * (point.dy - previous.dy) -
+              (point.dx - previous.dx) * (next.dy - previous.dy);
+          if (rises ? cross > 0 : cross < 0) winding += rises ? 1 : -1;
+        }
+        previous = next;
+      }
     }
     return winding != 0;
   }

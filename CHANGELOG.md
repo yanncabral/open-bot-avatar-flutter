@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match upstream eye clearance when an eye touches the silhouette boundary.
 - Accept a final SVG close command at the upstream drawing-segment limit.
 - Preserve the glass distance field beyond the old atlas limits without reducing surface precision.
 - Match fractional-density widget captures when exporting without a custom view box.
