@@ -177,11 +177,10 @@ Rect _sceneContourBounds(List<List<Offset>> contours) {
   return Rect.fromLTRB(left, top, right, bottom);
 }
 
-String _sceneKey(AvatarDefinition definition, double depth) =>
-    avatarSeed('${definition.path}:${definition.eyes.x}:'
-            '${definition.eyes.y}:${definition.eyes.spacing}:'
-            '${definition.eyes.scale}:$depth')
-        .toRadixString(36);
+String _sceneKey(AvatarDefinition definition, double depth) {
+  final key = '${definition.id}|${definition.path}|${_svgNumber(depth)}';
+  return 'oba-${avatarSeed(key).toRadixString(36)}';
+}
 
 String _sceneEyeTransform(EyePlane plane) =>
     'translateZ(${_sceneUnit(plane.height + 1.5)}) '

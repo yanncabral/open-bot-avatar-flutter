@@ -279,6 +279,20 @@ void main() {
     expect(scene - canvas, closeTo(1.5 * math.sin(yaw) * size / 100, .35));
   });
 
+  test('Scene markup and frames use the upstream identifier', () {
+    final definition = getAvatarExample('mug')!;
+    for (final (depth, expected) in [
+      (0.0, 'oba-1uzxbre'),
+      (6.0, 'oba-1tbzplk'),
+      (6.5, 'oba-1wotk2d'),
+    ]) {
+      expect(buildAvatarSceneFrame(definition: definition, depth: depth).scene,
+          expected);
+      expect(renderAvatarScene(definition: definition, depth: depth),
+          contains('data-avatar-scene="$expected"'));
+    }
+  });
+
   test('CSS scene carries both volume stacks and separate eye layers', () {
     final definition = getAvatarExample('controller')!;
     final scene = renderAvatarScene(definition: definition);
