@@ -303,7 +303,10 @@ class AvatarFrame {
       for (final part in entry.mark.parts(context)) {
         if (part.scale == 0) continue;
         final bounds = part.bounds;
-        if (!bounds.isFinite || bounds.isEmpty) continue;
+        if (!bounds.isFinite ||
+            !bounds.width.isFinite ||
+            !bounds.height.isFinite ||
+            bounds.isEmpty) continue;
         placed.add(
             (part: part, growth: growth, builtIn: entry.mark is AvatarMark));
       }

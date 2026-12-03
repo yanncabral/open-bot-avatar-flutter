@@ -87,6 +87,26 @@ void main() {
     expect(svg, contains('d="$spaced"'));
   });
 
+  test('marks discard authored boxes with overflowing dimensions', () {
+    const path = 'M-2 -2H2V2H-2Z';
+    final valid = AvatarMarkPart.svg(path);
+    final mark = AvatarMarkDefinition(
+        id: 'bounds',
+        builder: (_) => [
+              AvatarMarkPart.svg(path,
+                  bounds: const Rect.fromLTRB(-1e308, -2, 1e308, 2)),
+              valid,
+              AvatarMarkPart.svg(path,
+                  bounds: const Rect.fromLTRB(-2, -1e308, 2, 1e308)),
+            ]);
+    final frame = AvatarFrame(AvatarPose()..showMark(mark), 0, true);
+    expect(
+        frame
+            .layoutMarks(const Rect.fromLTWH(20, 20, 60, 60), 0)
+            .map((entry) => entry.part),
+        [valid]);
+  });
+
   test('blend orders marks by ID and uses the destination definition', () {
     final other = AvatarMarkDefinition(id: 'diamond', builder: (_) => []);
     final first = AvatarPose()
