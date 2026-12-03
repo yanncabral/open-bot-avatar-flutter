@@ -158,10 +158,10 @@ flutter run -d chrome
 ### Verify WebAssembly materials
 
 From `example/`, run `flutter build web --wasm` and serve `build/web` over
-HTTP. In Chrome, select **Glass** and **Fluffy**. The built application bundles
+HTTP. In Chrome, try **Flat**, **Glass**, and **Fluffy**. The built application bundles
 the package shaders under `assets/packages/open_bot_avatar/shaders/`.
 
-To run the material tests in Chrome with Flutter 3.44, build the example first
+To run the material tests in Chrome with Flutter 3.27 or 3.44, build the example first
 and make its web-compiled assets available under the test server's `assets/`
 route. From the repository root, with no existing `test/assets` directory or
 link, run:
@@ -179,6 +179,7 @@ link, run:
 ```
 
 Use the assets from the web build. The shaders in `build/unit_test_assets`
-are compiled for the native test runner.
+are compiled for the native test runner. If the shader files are missing
+after switching Flutter versions, run `flutter clean` in `example/` and rebuild.
 
 The upstream starter silhouettes, gallery and animation model originate in Open Bot Avatar by Dominik Scholz, licensed under MIT.
