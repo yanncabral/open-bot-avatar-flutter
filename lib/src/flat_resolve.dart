@@ -54,6 +54,17 @@ class FlatBodyResolver {
     }
   }
 
+  static int sampleScale(Rect pixels) {
+    // An odd scale keeps each sample at the center of a texel. At 3× it
+    // improves raster precision without moving the sample.
+    const precisionScale = 3;
+    const precisionAtlasLimit = 2048;
+    return pixels.width * 2 * precisionScale <= precisionAtlasLimit &&
+            pixels.height * 2 * precisionScale <= precisionAtlasLimit
+        ? precisionScale
+        : 1;
+  }
+
   Image _bake(Picture body, Rect pixels, double density, Offset pixelPhase) {
     const offsets = [
       Offset(.125, .375),
@@ -63,16 +74,7 @@ class FlatBodyResolver {
     ];
     final atlas = PictureRecorder();
     final width = pixels.width, height = pixels.height;
-    // An odd scale preserves each sample at the center of a texel. At 3×
-    // it reduces native path rasterization error near the sample without
-    // moving it. Bound the larger intermediate texture on high-DPI canvases.
-    const precisionScale = 3;
-    const precisionAtlasLimit = 2048;
-    final scale = !kIsWeb &&
-            width * 2 * precisionScale <= precisionAtlasLimit &&
-            height * 2 * precisionScale <= precisionAtlasLimit
-        ? precisionScale
-        : 1;
+    final scale = sampleScale(pixels);
     final target = Canvas(atlas)..scale(scale.toDouble());
     for (final (index, offset) in offsets.indexed) {
       final x = (index % 2) * width;
