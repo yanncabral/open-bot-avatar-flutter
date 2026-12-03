@@ -280,6 +280,46 @@ void main() {
     }
   });
 
+  test('ribbon gradients match upstream for neutral and saturated colors', () {
+    // Ordered RGB stop digests from e10afe4 liveFrame with Mug at 96 px.
+    final mug = getAvatarExample('mug')!;
+    for (final (rgb, working, done) in [
+      (0x000000, 258286517, 505182188),
+      (0xffffff, 657202466, 54160839),
+      (0xff0000, 218372192, 590273268),
+      (0x0000ff, 824597817, 845746111),
+      (0x00ff00, 226040985, 405281145),
+      (0xff00ff, 533075065, 757950410),
+      (0x123456, 96485353, 85319506),
+      (0x808080, 787712136, 71705642),
+    ]) {
+      for (final (state, time, expected) in [
+        (AvatarState.working, 2.6, working),
+        (AvatarState.done, 1.1, done),
+      ]) {
+        final frame = buildAvatarFrame(
+          definition: mug,
+          color: Color(0xff000000 | rgb),
+          state: state,
+          time: time,
+          stateAge: time,
+          size: 96,
+          view: (yaw: .65, pitch: 0),
+        );
+        var digest = 0;
+        for (final command in frame.commands.whereType<AvatarPathCommand>()) {
+          final gradient = command.gradient;
+          if (gradient == null) continue;
+          for (final color in gradient.colors) {
+            digest = (31 * digest + (color.argbBits & 0xffffff)) % 1000000007;
+          }
+        }
+        expect(digest, expected,
+            reason: '${rgb.toRadixString(16)} ${state.name}');
+      }
+    }
+  });
+
   test('vector frames can select the live slice detail for a display size', () {
     final mug = getAvatarExample('mug')!;
     // Upstream liveFrame at yaw offset .65 adds two eye draws to each stack.
