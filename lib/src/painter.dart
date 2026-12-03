@@ -321,7 +321,7 @@ class AvatarPainter extends CustomPainter {
       this.customMarkCache,
       this.flatResolver,
       this.flatBitmapCache,
-      this.retainFlatView = false,
+      this.retainLiveView = false,
       this.flatPixelPhase = Offset.zero,
       this.surface,
       this.bodyImage,
@@ -340,7 +340,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
   final FlatBodyBitmapCache? flatBitmapCache;
-  final bool retainFlatView;
+  final bool retainLiveView;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
@@ -353,9 +353,9 @@ class AvatarPainter extends CustomPainter {
     AvatarPose eyePose,
     Object eyes,
     double side,
-  })? _flatView;
+  })? _liveView;
 
-  Object _flatEyeKey(AvatarPose pose) {
+  Object _liveEyeKey(AvatarPose pose) {
     final eyes = geometry.eyeShapeInputs(pose);
     int snap(double value) => (value * 20 + .5).floor();
     final gaze = (snap(eyes.gaze.dx), snap(eyes.gaze.dy));
@@ -399,15 +399,15 @@ class AvatarPainter extends CustomPainter {
     final bodyScale = scaleForBody(pose);
     // Keep the last sampled view for subpixel turns, while the current pose
     // still supplies lift, roll, and squash to Flutter's canvas.
-    if (retainFlatView &&
+    if (retainLiveView &&
         !current.still &&
-        material == AvatarMaterial.flat &&
+        (material != AvatarMaterial.fluffy || depth == 0) &&
         customMaterial == null &&
         bodyScale == 1 &&
         pose.ribbons <= .01 &&
         pose.marks.isEmpty) {
-      final eyes = _flatEyeKey(pose);
-      final previous = _flatView;
+      final eyes = _liveEyeKey(pose);
+      final previous = _liveView;
       // Without a volume the live canvas uses its nominal 70 × 70 × 24 box.
       final motionSize = depth == 0 ? const Size.square(70) : bounds.size;
       final motionDepth = depth == 0 ? 24.0 : volume.maxDepth;
@@ -422,17 +422,18 @@ class AvatarPainter extends CustomPainter {
         project = previous.projection;
         eyePose = previous.eyePose;
       } else {
-        _flatView =
+        _liveView =
             (projection: project, eyePose: pose, eyes: eyes, side: side);
       }
     } else {
-      _flatView = null;
+      _liveView = null;
       flatBitmapCache?.clear();
     }
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
     canvas.scale(side / 100);
-    if (_flatView != null &&
+    if (_liveView != null &&
+        (surface == null || depth == 0) &&
         _paintRetainedFlat(
             canvas, volume, project, pose, eyePose, side, density)) {
       canvas.restore();
@@ -468,7 +469,11 @@ class AvatarPainter extends CustomPainter {
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
-      _applyRoot(bodyCanvas, bounds, pose);
+      if (_liveView != null && renderedSurface != null) {
+        _applyBitmapRoot(bodyCanvas, bounds, pose, side);
+      } else {
+        _applyRoot(bodyCanvas, bounds, pose);
+      }
       bodyCanvas.save();
       _about(bodyCanvas, bounds.center, () => bodyCanvas.scale(bodyScale));
       if (customImage != null) {
@@ -476,15 +481,17 @@ class AvatarPainter extends CustomPainter {
       } else if (image != null) {
         _drawMaterialImage(bodyCanvas, image, opacity: color.a);
       } else if (renderedSurface != null) {
+        flatBitmapCache?.clear();
         final glass = material == AvatarMaterial.glass;
         renderedSurface.body(bodyCanvas,
             eyes: geometry
-                .eyeShapes(pose, materialSockets: glass, applyGaze: !glass)
+                .eyeShapes(eyePose, materialSockets: glass, applyGaze: !glass)
                 .toList(),
             socketBounds: glass
-                ? geometry.happySocketBounds(pose, applyGaze: false)
+                ? geometry.happySocketBounds(eyePose, applyGaze: false)
                 : null,
-            socketOffset: glass ? geometry.eyeOffset(pose.gaze) : Offset.zero,
+            socketOffset:
+                glass ? geometry.eyeOffset(eyePose.gaze) : Offset.zero,
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,
@@ -1011,7 +1018,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
       oldDelegate.flatBitmapCache != flatBitmapCache ||
-      oldDelegate.retainFlatView != retainFlatView ||
+      oldDelegate.retainLiveView != retainLiveView ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
       liveBodyImage != null ||

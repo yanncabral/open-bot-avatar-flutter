@@ -983,7 +983,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 customMarkCache: _customMarkCache,
                 flatResolver: _flatResolver,
                 flatBitmapCache: _flatBitmapCache,
-                retainFlatView: true,
+                retainLiveView: true,
                 surface: _surface,
                 liveBodyImage: widget.customMaterial == null &&
                         widget.material == AvatarMaterial.fluffy

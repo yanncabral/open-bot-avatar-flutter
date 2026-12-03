@@ -132,7 +132,7 @@ void main() {
         eyeColor: const Color(0xff151515),
         depth: depth,
         material: AvatarMaterial.flat,
-        retainFlatView: true,
+        retainLiveView: true,
         flatResolver: resolver,
         flatBitmapCache: cache,
       );

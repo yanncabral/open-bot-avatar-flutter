@@ -2,10 +2,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/definition.dart';
-import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
+import 'package:open_bot_avatar/src/painter.dart'
+    show AvatarFrame, AvatarGeometry, AvatarPainter;
 import 'package:open_bot_avatar/src/surface_renderer.dart';
 import 'package:open_bot_avatar/src/volume.dart';
 
@@ -236,6 +238,43 @@ void main() {
     } finally {
       Image.onCreate = previous;
     }
+  });
+
+  test('live glass keeps the full avatar view across subpixel turns', () async {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final surface =
+        await SurfaceRenderer.load(geometry.volume(6), highQuality: false);
+    addTearDown(surface.dispose);
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+    addTearDown(frame.dispose);
+    final painter = AvatarPainter(
+      geometry: geometry,
+      frame: frame,
+      color: const Color(0xffff6a1a),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.glass,
+      surface: surface,
+      retainLiveView: true,
+    );
+
+    Future<Uint8List> paint(double yaw) async {
+      frame.value = AvatarFrame(AvatarPose(yaw: yaw), 0, false);
+      final recorder = PictureRecorder();
+      painter.paint(Canvas(recorder), const Size.square(100));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    final initial = await paint(.4);
+    expect(await paint(.41), orderedEquals(initial));
+    expect(await paint(.7), isNot(orderedEquals(initial)));
   });
 
   test('glass state marks keep separate centers in a recorded frame', () async {
