@@ -544,7 +544,19 @@ void main() {
     expect(sway, 1);
     await mouse.moveTo(const Offset(60, 60));
     expect(sway, closeTo(.3, .001));
+
+    final secondMouse = TestPointer(99, ui.PointerDeviceKind.mouse, 99);
+    await tester.sendEventToBinding(
+        secondMouse.addPointer(location: const Offset(70, 70)));
+    await tester.sendEventToBinding(secondMouse.hover(const Offset(80, 80)));
+    expect(sway, closeTo(.3, .001));
+    // A pointer leaving the view clears the shared target, regardless of
+    // which pointer supplied the last position.
     await mouse.removePointer();
+    expect(sway, 1);
+    await tester.sendEventToBinding(secondMouse.hover(const Offset(90, 90)));
+    expect(sway, closeTo(.3, .001));
+    await tester.sendEventToBinding(secondMouse.removePointer());
     await tester.pumpWidget(avatar(false));
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);

@@ -1149,7 +1149,6 @@ class _AvatarPointer with WidgetsBindingObserver {
   static final _views = <int, _AvatarPointer>{};
   final int viewId;
   final _listeners = <VoidCallback>{};
-  int? _device;
   Offset? position;
 
   static _AvatarPointer attach(int viewId, VoidCallback listener) {
@@ -1169,13 +1168,13 @@ class _AvatarPointer with WidgetsBindingObserver {
   @override
   void didChangeViewFocus(ViewFocusEvent event) {
     if (event.viewId == viewId && event.state == ViewFocusState.unfocused) {
-      _update(null, null);
+      _update(null);
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _update(null, null);
+    if (state != AppLifecycleState.resumed) _update(null);
   }
 
   void _handlePointer(PointerEvent event) {
@@ -1183,16 +1182,15 @@ class _AvatarPointer with WidgetsBindingObserver {
     if (event is PointerHoverEvent ||
         event is PointerMoveEvent ||
         event is PointerDownEvent) {
-      _update(event.position, event.device);
-    } else if ((event is PointerRemovedEvent && event.device == _device) ||
+      _update(event.position);
+    } else if (event is PointerRemovedEvent ||
         ((event is PointerCancelEvent || event is PointerUpEvent) &&
             event.kind != PointerDeviceKind.mouse)) {
-      _update(null, null);
+      _update(null);
     }
   }
 
-  void _update(Offset? next, int? device) {
-    _device = device;
+  void _update(Offset? next) {
     if (position == next) return;
     position = next;
     for (final listener in _listeners.toList()) {
