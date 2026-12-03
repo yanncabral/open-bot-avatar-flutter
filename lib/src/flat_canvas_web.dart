@@ -75,7 +75,15 @@ Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
       } else {
         ctx.fillStyle = _cssColor(color!);
       }
-      if (draw.pill case final pill?) {
+      if (draw.polygon case final points?) {
+        ctx.beginPath();
+        ctx.moveTo(points.first.dx, points.first.dy);
+        for (var i = 1; i < points.length; i++) {
+          ctx.lineTo(points[i].dx, points[i].dy);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (draw.pill case final pill?) {
         ctx.beginPath();
         ctx.roundRect(pill.left, pill.top, pill.width, pill.height,
             pill.shortestSide / 2);
@@ -128,6 +136,9 @@ extension type _Context(JSObject _) implements JSObject {
   external set lineCap(String value);
   external set lineWidth(double value);
   external void beginPath();
+  external void moveTo(double x, double y);
+  external void lineTo(double x, double y);
+  external void closePath();
   external void roundRect(
       double x, double y, double width, double height, double radius);
   external void fill([_Path path, String rule]);

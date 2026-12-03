@@ -4,6 +4,7 @@ part of 'painter.dart';
 typedef FlatCanvasDraw = ({
   String? data,
   Rect? pill,
+  List<Offset>? polygon,
   AvatarAffineTransform transform,
   bool evenOdd,
   Color? color,
@@ -91,6 +92,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
   void _capture(Rect localBounds,
       {String? data,
       Rect? pill,
+      List<Offset>? polygon,
       bool evenOdd = false,
       Color? color,
       double? strokeWidth,
@@ -110,6 +112,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
     draws.add((
       data: data,
       pill: pill,
+      polygon: polygon,
       transform: m,
       evenOdd: evenOdd,
       color: color,
@@ -142,12 +145,10 @@ class _FlatCanvasCapture extends _SvgCanvas {
         data: data, color: color, strokeWidth: width);
   }
 
-  @override
-  void drawGradient(Path path, Offset from, Offset to, List<Color> colors,
-      {required String Function() pathData}) {
-    final data = pathData();
-    _capture(_svgPointBounds(data),
-        data: data, gradient: AvatarLinearGradient._(from, to, colors));
+  void drawRibbon(
+      List<Offset> points, Offset from, Offset to, List<Color> colors) {
+    _capture(_sceneContourBounds([points]),
+        polygon: points, gradient: AvatarLinearGradient._(from, to, colors));
   }
 
   static final _coordinate = RegExp(r'-?\d+(?:\.\d+)?');

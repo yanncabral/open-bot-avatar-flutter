@@ -39,4 +39,35 @@ void main() {
       expect(capture.draws, isNotEmpty, reason: id);
     }
   });
+
+  test('flat canvas keeps the reference ribbon vertices before SVG rounding',
+      () {
+    final definition = getAvatarExample('mug')!;
+    final frame = ValueNotifier(AvatarFrame(
+        computeAvatarPose(
+          avatarId: definition.id,
+          state: AvatarState.working,
+          view: (yaw: .65, pitch: .26),
+          time: 2,
+          stateAge: 2,
+        ),
+        2,
+        false));
+    addTearDown(frame.dispose);
+    final capture = FlatCanvasFrame.capture(
+        AvatarPainter(
+          geometry: AvatarGeometry(definition),
+          frame: frame,
+          color: avatarGalleryColors[definition.id]!,
+          eyeColor: avatarDefaultEyeColor,
+          depth: 6,
+          material: AvatarMaterial.flat,
+        ),
+        96)!;
+    final ribbon = capture.draws.firstWhere((draw) => draw.polygon != null);
+    final vertex = ribbon.polygon!.first;
+    expect(vertex.dx, closeTo(92.15490357771344, 1e-8));
+    expect(vertex.dy, closeTo(59.698024976732256, 1e-8));
+    expect(capture.layout(.96, Offset.zero), (left: -13, top: -13, side: 122));
+  });
 }

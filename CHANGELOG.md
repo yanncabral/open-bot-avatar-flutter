@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Preserve full ribbon vertex precision when drawing flat frames on Canvas2D.
 - Display fitted Canvas2D textures in the live flat Web widget while keeping controller updates and Flutter compositing.
 - Match the reference Canvas2D bitmap layout and path rasterization for opaque flat image exports on Flutter Web.
 - Add `AvatarRenderer.scene` to the widget for layered flat rendering with the reference scene's slice spacing, eye transforms, backface visibility, and state marks.

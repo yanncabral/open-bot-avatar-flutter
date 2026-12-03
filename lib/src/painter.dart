@@ -1193,12 +1193,16 @@ class AvatarPainter extends CustomPainter {
       }
 
       final middle = colorAt((piece.from + piece.to) / 2);
-      final path = Path()..addPolygon(piece.points, true);
       final short = (piece.end - piece.start).distance <= .01;
       final end = short ? piece.start + const Offset(.01, 0) : piece.end;
       final colors = short
           ? [middle, middle, middle]
           : [colorAt(piece.from), middle, colorAt(piece.to)];
+      if (canvas is _FlatCanvasCapture) {
+        canvas.drawRibbon(piece.points, piece.start, end, colors);
+        continue;
+      }
+      final path = Path()..addPolygon(piece.points, true);
       if (canvas is _SvgCanvas) {
         canvas.drawGradient(path, piece.start, end, colors,
             pathData: () => _svgRibbonPolygon(piece.points));
