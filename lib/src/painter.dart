@@ -458,13 +458,17 @@ class AvatarPainter extends CustomPainter {
       _liveView = null;
       flatBitmapCache?.clear();
     }
+    final inset = Offset((size.width - side) / 2, (size.height - side) / 2);
+    // Centering a square in a rectangular layout can shift the sample grid.
+    final phase = flatPixelPhase + inset * devicePixelRatio;
+    final pixelPhase = Offset(phase.dx % 1, phase.dy % 1);
     canvas.save();
-    canvas.translate((size.width - side) / 2, (size.height - side) / 2);
+    canvas.translate(inset.dx, inset.dy);
     canvas.scale(side / 100);
     if (_liveView != null &&
         (surface == null || depth == 0) &&
-        _paintRetainedFlat(
-            canvas, volume, project, pose, eyePose, side, density)) {
+        _paintRetainedFlat(canvas, volume, project, pose, eyePose, side,
+            density, pixelPhase)) {
       canvas.restore();
       return;
     }
@@ -495,7 +499,7 @@ class AvatarPainter extends CustomPainter {
               _flatBodyExtent(volume, project, pose, bodyScale)
                   .intersect(canvas.getLocalClipBounds()),
               density,
-              flatPixelPhase)
+              pixelPhase)
           : null;
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
@@ -558,8 +562,7 @@ class AvatarPainter extends CustomPainter {
       if (recorder != null) {
         final picture = recorder.endRecording();
         try {
-          resolver!
-              .paint(canvas, picture, modelBounds!, density, flatPixelPhase);
+          resolver!.paint(canvas, picture, modelBounds!, density, pixelPhase);
         } finally {
           picture.dispose();
         }
@@ -631,7 +634,8 @@ class AvatarPainter extends CustomPainter {
       AvatarPose pose,
       AvatarPose eyePose,
       double side,
-      double density) {
+      double density,
+      Offset pixelPhase) {
     final resolver = flatResolver;
     final cache = flatBitmapCache;
     if (canvas is _SvgCanvas ||
@@ -645,14 +649,12 @@ class AvatarPainter extends CustomPainter {
     // Keep the full untransformed body. Cropping to the current clip would
     // lose pixels that might become visible when the root moves.
     final pixels = FlatBodyResolver.pixelBounds(
-        _flatBodyExtent(volume, project, AvatarPose(), 1),
-        density,
-        flatPixelPhase);
+        _flatBodyExtent(volume, project, AvatarPose(), 1), density, pixelPhase);
     if (pixels == null) {
       cache.clear();
       return false;
     }
-    final key = (project, pixels, density, flatPixelPhase);
+    final key = (project, pixels, density, pixelPhase);
     var bitmap = cache.find(key);
     if (bitmap == null) {
       final recorder = ui.PictureRecorder();
@@ -661,7 +663,7 @@ class AvatarPainter extends CustomPainter {
           eyeAntialias: FlatBodyResolver.sampleScale(pixels) > 1);
       final picture = recorder.endRecording();
       try {
-        bitmap = resolver.resolve(picture, pixels, density, flatPixelPhase);
+        bitmap = resolver.resolve(picture, pixels, density, pixelPhase);
         cache.replace(key, bitmap);
       } finally {
         picture.dispose();
@@ -671,7 +673,7 @@ class AvatarPainter extends CustomPainter {
     canvas.drawImageRect(
         bitmap,
         Offset.zero & pixels.size,
-        FlatBodyResolver.boundsOf(pixels, density, flatPixelPhase),
+        FlatBodyResolver.boundsOf(pixels, density, pixelPhase),
         Paint()..filterQuality = FilterQuality.low);
     return true;
   }

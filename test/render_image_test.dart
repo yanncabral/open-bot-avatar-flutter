@@ -10,6 +10,48 @@ import 'package:open_bot_avatar/src/render_resources.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('a rectangular avatar aligns flat samples to output pixels', () async {
+    final resolver = await FlatBodyResolver.load();
+    expect(resolver, isNotNull);
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(yaw: .65), 0, false));
+    addTearDown(frame.dispose);
+
+    Future<Uint8List> capture(
+        {required bool padded, required bool live}) async {
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder);
+      if (!padded) canvas.translate(.5, 0);
+      final cache = FlatBodyBitmapCache();
+      AvatarPainter(
+        geometry: geometry,
+        frame: frame,
+        color: avatarDefaultColor,
+        eyeColor: avatarDefaultEyeColor,
+        depth: 6,
+        material: AvatarMaterial.flat,
+        retainLiveView: live,
+        flatResolver: resolver,
+        flatBitmapCache: cache,
+        flatPixelPhase: padded ? Offset.zero : const Offset(.5, 0),
+      ).paint(canvas, padded ? const Size(101, 100) : const Size.square(100));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(101, 100);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+        cache.clear();
+      }
+    }
+
+    for (final live in [false, true]) {
+      expect(await capture(padded: true, live: live),
+          await capture(padded: false, live: live));
+    }
+  });
+
   test('flat supersampling preserves partial coverage at an eye edge',
       () async {
     final image = await renderAvatarImage(
