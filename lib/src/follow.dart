@@ -37,8 +37,9 @@ Offset avatarPointerGaze(Offset pointer, Rect bounds,
   final goal = valid ? 1.0 : 0.0;
   final elapsed = dt.isNaN ? 0.0 : dt.clamp(0.0, .1);
   double ease(double tau) => reducedMotion ? 1 : 1 - math.exp(-elapsed / tau);
-  final direction =
-      Offset.lerp(state.direction, wanted, ease(valid ? .12 : .3))!;
+  final direction = reducedMotion
+      ? wanted
+      : state.direction + (wanted - state.direction) * ease(valid ? .12 : .3);
   final attention = state.attention + (goal - state.attention) * ease(.3);
   final moving = (wanted.dx - direction.dx).abs() > .002 ||
       (wanted.dy - direction.dy).abs() > .002 ||

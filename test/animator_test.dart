@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,17 @@ void main() {
     );
     expect(gaze.dx, closeTo(.7615941559557649, 1e-12));
     expect(gaze.dy, 0);
+  });
+
+  test('follow uses the reference interpolation when changing direction', () {
+    final next = stepAvatarFollow(
+        (direction: const Offset(.4, -.4), attention: .5),
+        const Offset(-.7, .7),
+        .1);
+    final expected = .4 + (-.7 - .4) * (1 - math.exp(-.1 / .12));
+    expect(next.state.direction, Offset(expected, -expected));
+    expect(next.state.attention, closeTo(.6417343447131054, 1e-12));
+    expect(next.moving, isTrue);
   });
 
   test('follow integrates elapsed time and supports immediate release', () {
