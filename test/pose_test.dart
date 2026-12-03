@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
@@ -25,6 +26,23 @@ List<double> values(AvatarPose p) => [
     ];
 
 void main() {
+  test('custom eye arcs use upstream gaze interpolation', () {
+    for (final (arc, expected) in [(1.2, .28), (-.2, 1.12)]) {
+      final pose = computeAvatarPose(
+        avatarId: 'mug',
+        state: AvatarStateDefinition(
+          id: 'custom-arc',
+          builder: (context) => context.base
+            ..arc = arc
+            ..gaze = const Offset(.4, 0),
+        ),
+        reducedMotion: true,
+        lookAt: const Offset(1, 0),
+      );
+      expect(pose.gaze.dx, closeTo(expected, 1e-12));
+    }
+  });
+
   test('look values from storage resolve independently of the legacy preset',
       () {
     expect(resolveAvatarLook(state: 'done', mood: 'unknown', motion: 'happy'),

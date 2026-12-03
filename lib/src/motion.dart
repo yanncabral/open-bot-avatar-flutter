@@ -125,7 +125,7 @@ AvatarPose computeAvatarPose({
   if (target != null && weight > 0) {
     final share = reducedMotion ? 1.0 : .7;
     pose.gaze =
-        Offset.lerp(pose.gaze, target * share, weight * (1 - unit(pose.arc)))!;
+        Offset.lerp(pose.gaze, target * share, weight * (1 - pose.arc))!;
     if (!reducedMotion) {
       pose.yaw += weight * (target.dx * .32 + .3);
       pose.pitch += weight * (-target.dy * .18 - .1);
