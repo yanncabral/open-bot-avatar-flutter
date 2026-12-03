@@ -828,7 +828,7 @@ class AvatarPainter extends CustomPainter {
     final fill = srgbColor(color);
     final colorAlpha = fill.a;
     final bodyPaint = Paint()
-      ..color = fill.withValues(alpha: 1)
+      ..color = _liveScene ? fill : fill.withValues(alpha: 1)
       ..isAntiAlias = antialias;
     final eyePaint = Paint()
       ..color = srgbColor(eyeColor)
@@ -864,7 +864,7 @@ class AvatarPainter extends CustomPainter {
       if (outline case final body?) canvas.drawPath(body, flatPaint);
       return;
     }
-    // Composite the body once when the host supplies a translucent tint.
+    // Canvas applies the tint once to a run. Scene layers each use the tint.
     final density = (logicalSize ?? 100) / 100 * devicePixelRatio;
     final layers =
         _liveScene && canvas is! _SvgCanvas && density.isFinite && density > 0
@@ -877,7 +877,7 @@ class AvatarPainter extends CustomPainter {
         canvas.restore();
         groupOpen = false;
       }
-      if (!object.eye && !groupOpen && colorAlpha < 1) {
+      if (!_liveScene && !object.eye && !groupOpen && colorAlpha < 1) {
         canvas.saveLayer(
             null,
             Paint()

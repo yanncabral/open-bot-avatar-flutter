@@ -11,6 +11,41 @@ import 'package:open_bot_avatar/src/painter.dart'
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('translucent Scene tint accumulates across overlapping body layers',
+      () async {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final frame =
+        ValueNotifier(AvatarFrame(AvatarPose(yaw: .35, pitch: .15), 0, false));
+    addTearDown(frame.dispose);
+    final layers = AvatarSceneLayerCache();
+    addTearDown(layers.clear);
+    Future<int> centerAlpha(AvatarRenderer renderer) async {
+      final recorder = PictureRecorder();
+      AvatarPainter(
+        geometry: geometry,
+        frame: frame,
+        color: const Color(0x80ff6a1a),
+        eyeColor: const Color(0x00000000),
+        depth: 6,
+        material: AvatarMaterial.flat,
+        renderer: renderer,
+        sceneLayerCache: layers,
+      ).paint(Canvas(recorder), const Size.square(96));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(96, 96);
+      try {
+        return (await image.toByteData())!.getUint8(4 * (48 * 96 + 48) + 3);
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    expect(await centerAlpha(AvatarRenderer.canvas), closeTo(128, 1));
+    // The same tint on several visible CSS slices accumulates on the center.
+    expect(await centerAlpha(AvatarRenderer.scene), greaterThan(240));
+  });
+
   test('live scene composites antialiased edges from overlapping slices',
       () async {
     final definition = getAvatarExample('mug')!;
