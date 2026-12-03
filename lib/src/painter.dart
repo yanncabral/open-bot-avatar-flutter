@@ -783,10 +783,25 @@ class AvatarPainter extends CustomPainter {
           : plane;
       final halfWidth = width * (plain ? .5 : 1.02);
       final open = i == 0 ? eyeInputs.left : eyeInputs.right;
+      final pill = plain && (eyePaths != null || flatThumbnail)
+          ? Rect.fromCenter(
+              center: plane.center + gaze + Offset(0, (height - open) * .18),
+              width: width,
+              height: open)
+          : null;
       final Path shape;
       if (sceneEyes && plain) {
         shape = Path()
           ..addRRect(sceneEyePill(plane.center, width, height, open, gaze));
+      } else if (flatThumbnail && pill != null) {
+        shape = Path()
+          ..addRRect(RRect.fromRectAndRadius(
+              Rect.fromLTWH(
+                  eyePathCoordinate(pill.left),
+                  eyePathCoordinate(pill.top),
+                  eyePathCoordinate(pill.width),
+                  eyePathCoordinate(pill.height)),
+              Radius.circular(eyePathCoordinate(pill.shortestSide / 2))));
       } else if (happy) {
         shape = sceneEyes
             ? _happyArc(plane.center, width, height).shift(gaze)
@@ -794,12 +809,6 @@ class AvatarPainter extends CustomPainter {
       } else {
         shape = sceneEyes ? shapes[i].shift(gaze) : shapes[i];
       }
-      final pill = plain && eyePaths != null
-          ? Rect.fromCenter(
-              center: plane.center + gaze + Offset(0, (height - open) * .18),
-              width: width,
-              height: open)
-          : null;
       final x = plane.center.dx + gaze.dx;
       final z = paintedPlane.height +
           paintedPlane.slope.dx * gaze.dx +
@@ -837,7 +846,9 @@ class AvatarPainter extends CustomPainter {
     if (happy) {
       eyePaint
         ..style = PaintingStyle.stroke
-        ..strokeWidth = sceneEyes ? eyePathCoordinate(width * .6) : width * .6
+        ..strokeWidth = sceneEyes || flatThumbnail
+            ? eyePathCoordinate(width * .6)
+            : width * .6
         ..strokeCap = StrokeCap.round;
     }
     // Canvas resolves coverage once per run. In a live scene the original
