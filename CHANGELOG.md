@@ -1,4 +1,4 @@
-## Unreleased
+## 0.7.0
 
 - Reuse SVG contour data and bounds across frames for immutable volume slices.
 - Expose source SVG path data and fill rules on vector frame commands for custom renderers.
