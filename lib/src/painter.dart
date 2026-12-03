@@ -320,7 +320,7 @@ class AvatarPainter extends CustomPainter {
     final current = frame.value;
     final pose = current.pose;
     final volume = geometry.volume(depth);
-    final pixelSize = 100 / (side * devicePixelRatio);
+    final density = side / 100 * devicePixelRatio;
     final bounds = volume.bounds;
     final project = _Projection(pose, bounds.center);
     final bodyScale = scaleForBody(pose);
@@ -346,7 +346,7 @@ class AvatarPainter extends CustomPainter {
       final image = useMaterial ? liveBodyImage?.call() ?? bodyImage : null;
       final finish = customMaterial;
       final customImage = finish != null && useMaterial && canvas is! _SvgCanvas
-          ? _customBody(finish, volume, pose, project, 1 / pixelSize)
+          ? _customBody(finish, volume, pose, project, density)
           : null;
       if (customImage != null) {
         _drawMaterialImage(canvas, customImage, opacity: 1);
@@ -364,7 +364,7 @@ class AvatarPainter extends CustomPainter {
             eyeScale: geometry.eyeScale,
             color: color,
             ink: eyeColor,
-            pixelSize: pixelSize,
+            pixelSize: 1 / density,
             cy: project.cy,
             sy: project.sy,
             cp: project.cp,
@@ -377,7 +377,7 @@ class AvatarPainter extends CustomPainter {
     }
     canvas.restore();
     _ribbons(canvas, ribbons, front: true);
-    _marks(canvas, current, bounds, side * devicePixelRatio / 100);
+    _marks(canvas, current, bounds, density);
     canvas.restore();
   }
 

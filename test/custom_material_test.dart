@@ -20,12 +20,12 @@ void main() {
         });
     final controller = AvatarController();
     addTearDown(controller.dispose);
-    tester.view.devicePixelRatio = 2;
+    tester.view.devicePixelRatio = 6;
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(Center(
       child: OpenBotAvatar(
         definition: definition,
-        size: 60,
+        size: 20,
         controller: controller,
         customMaterial: finish,
         still: true,
@@ -35,7 +35,8 @@ void main() {
     expect(body.shape, isA<AvatarMaterialVolume>());
     expect(body.eyes, hasLength(2));
     expect(body.eyes.first.outline.getBounds().isEmpty, isFalse);
-    expect(body.pixelsPerUnit, closeTo(1.2, 1e-10));
+    // Reference uses size / 100 * DPR, just above the 1.2 mesh threshold.
+    expect(body.pixelsPerUnit, 20 / 100 * 6);
 
     controller.view = (yaw: .5, pitch: -.2);
     await tester.pump();
@@ -56,15 +57,15 @@ void main() {
         });
     final image = await renderAvatarImage(
         definition: definition,
-        size: 60,
-        pixelRatio: 2,
+        size: 20,
+        pixelRatio: 6,
         reducedMotion: true,
         customMaterial: finish);
     addTearDown(image.dispose);
 
     expect(image.width, 120);
     expect(image.height, 120);
-    expect(requests.single.pixelsPerUnit, closeTo(1.2, 1e-10));
+    expect(requests.single.pixelsPerUnit, 20 / 100 * 6);
     await expectLater(
         renderAvatarImage(definition: definition, pixelRatio: double.nan),
         throwsArgumentError);

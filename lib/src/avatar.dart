@@ -513,7 +513,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _prepareSurface(double logicalSize) {
-    final pixelsPerUnit = logicalSize * _devicePixelRatio / 100;
+    final pixelsPerUnit = logicalSize / 100 * _devicePixelRatio;
     final resized = pixelsPerUnit != _surfacePixelsPerUnit;
     _surfacePixelsPerUnit = pixelsPerUnit;
     final request =
@@ -523,7 +523,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 depth: _depth,
                 highQuality: widget.material == AvatarMaterial.glass &&
                     _depth > 0 &&
-                    logicalSize * _devicePixelRatio >= 140,
+                    pixelsPerUnit >= 1.4,
                 fluffy: widget.material == AvatarMaterial.fluffy
               )
             : null;

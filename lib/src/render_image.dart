@@ -57,7 +57,7 @@ Future<Image> renderAvatarImage({
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
   final scale = size / (viewBox?.longestSide ?? 100);
   final logicalSize = viewBox == null ? size.toDouble() : 100 * scale;
-  final density = logicalSize * pixelRatio / 100;
+  final density = logicalSize / 100 * pixelRatio;
   depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final geometry = AvatarGeometry(definition);
@@ -91,7 +91,7 @@ Future<Image> renderAvatarImage({
         material != AvatarMaterial.flat &&
         (depth > 0 || marks.isNotEmpty)) {
       final fluffy = material == AvatarMaterial.fluffy;
-      final highQuality = logicalSize * pixelRatio >= 140;
+      final highQuality = density >= 1.4;
       Future<SurfaceRenderer?> prepare(
           AvatarVolume volume, bool highQuality) async {
         try {
