@@ -46,15 +46,15 @@ class FlatBodyResolver {
 
   void paint(Canvas canvas, Picture body, Rect pixels, double density,
       Offset pixelPhase) {
-    final atlas = bake(body, pixels, density, pixelPhase);
+    final atlas = _bake(body, pixels, density, pixelPhase);
     try {
-      paintAtlas(canvas, atlas, pixels, density, pixelPhase);
+      _paintAtlas(canvas, atlas, pixels, density, pixelPhase);
     } finally {
       atlas.dispose();
     }
   }
 
-  Image bake(Picture body, Rect pixels, double density, Offset pixelPhase) {
+  Image _bake(Picture body, Rect pixels, double density, Offset pixelPhase) {
     const offsets = [
       Offset(.125, .375),
       Offset(-.375, .125),
@@ -83,24 +83,51 @@ class FlatBodyResolver {
     }
   }
 
-  void paintAtlas(Canvas canvas, Image atlas, Rect pixels, double density,
-      Offset pixelPhase) {
-    final width = pixels.width, height = pixels.height;
-    final origin = (pixels.topLeft - pixelPhase) / density;
-    final shader = _program.fragmentShader();
+  Image resolve(Picture body, Rect pixels, double density, Offset pixelPhase) {
+    final atlas = _bake(body, pixels, density, pixelPhase);
     try {
-      shader
-        ..setFloat(0, width)
-        ..setFloat(1, height)
-        ..setFloat(2, origin.dx)
-        ..setFloat(3, origin.dy)
-        ..setFloat(4, density)
-        ..setImageSampler(0, atlas);
-      final bounds = origin & Size(width / density, height / density);
+      final shader = _shader(atlas, pixels, density, pixelPhase);
+      try {
+        return _stamp(shader, pixels, density, pixelPhase);
+      } finally {
+        shader.dispose();
+      }
+    } finally {
+      atlas.dispose();
+    }
+  }
+
+  static Rect boundsOf(Rect pixels, double density, Offset pixelPhase) =>
+      ((pixels.topLeft - pixelPhase) / density) &
+      Size(pixels.width / density, pixels.height / density);
+
+  FragmentShader _shader(
+      Image atlas, Rect pixels, double density, Offset pixelPhase) {
+    final origin = (pixels.topLeft - pixelPhase) / density;
+    return _program.fragmentShader()
+      ..setFloat(0, pixels.width)
+      ..setFloat(1, pixels.height)
+      ..setFloat(2, origin.dx)
+      ..setFloat(3, origin.dy)
+      ..setFloat(4, density)
+      ..setImageSampler(0, atlas);
+  }
+
+  void _paintAtlas(Canvas canvas, Image atlas, Rect pixels, double density,
+      Offset pixelPhase) {
+    final shader = _shader(atlas, pixels, density, pixelPhase);
+    final bounds = boundsOf(pixels, density, pixelPhase);
+    try {
       if (kIsWeb) {
         // CanvasKit retains the shader's uniform storage until it
         // rasterizes the command. Finish that draw before disposing it.
-        _paintWeb(canvas, shader, bounds, width, height, density);
+        final stamp = _stamp(shader, pixels, density, pixelPhase);
+        try {
+          canvas.drawImageRect(stamp, Offset.zero & pixels.size, bounds,
+              Paint()..isAntiAlias = false);
+        } finally {
+          stamp.dispose();
+        }
       } else {
         canvas.drawRect(bounds, Paint()..shader = shader);
       }
@@ -109,8 +136,9 @@ class FlatBodyResolver {
     }
   }
 
-  void _paintWeb(Canvas canvas, FragmentShader shader, Rect bounds,
-      double width, double height, double density) {
+  Image _stamp(
+      FragmentShader shader, Rect pixels, double density, Offset pixelPhase) {
+    final bounds = boundsOf(pixels, density, pixelPhase);
     final recorder = PictureRecorder();
     final target = Canvas(recorder)
       ..scale(density)
@@ -118,35 +146,29 @@ class FlatBodyResolver {
     target.drawRect(bounds, Paint()..shader = shader);
     final resolved = recorder.endRecording();
     try {
-      final stamp = resolved.toImageSync(width.toInt(), height.toInt());
-      try {
-        canvas.drawImageRect(stamp, Rect.fromLTWH(0, 0, width, height), bounds,
-            Paint()..isAntiAlias = false);
-      } finally {
-        stamp.dispose();
-      }
+      return resolved.toImageSync(pixels.width.toInt(), pixels.height.toInt());
     } finally {
       resolved.dispose();
     }
   }
 }
 
-// Owned by the mounted widget so it can release the last atlas on disposal.
-class FlatBodyAtlasCache {
+// Owned by the mounted widget so it can release the last bitmap on disposal.
+class FlatBodyBitmapCache {
   Object? _key;
-  Image? _atlas;
+  Image? _bitmap;
 
-  Image? find(Object key) => _key == key ? _atlas : null;
+  Image? find(Object key) => _key == key ? _bitmap : null;
 
-  void replace(Object key, Image atlas) {
+  void replace(Object key, Image bitmap) {
     clear();
     _key = key;
-    _atlas = atlas;
+    _bitmap = bitmap;
   }
 
   void clear() {
-    _atlas?.dispose();
-    _atlas = null;
+    _bitmap?.dispose();
+    _bitmap = null;
     _key = null;
   }
 }

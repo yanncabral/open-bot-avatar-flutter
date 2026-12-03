@@ -120,7 +120,7 @@ void main() {
       () async {
     final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
     addTearDown(frame.dispose);
-    final cache = FlatBodyAtlasCache();
+    final cache = FlatBodyBitmapCache();
     addTearDown(cache.clear);
     final resolver = (await FlatBodyResolver.load())!;
     final painter = AvatarPainter(
@@ -132,7 +132,7 @@ void main() {
       material: AvatarMaterial.flat,
       retainFlatView: true,
       flatResolver: resolver,
-      flatAtlasCache: cache,
+      flatBitmapCache: cache,
     );
 
     Future<Uint8List> paint(AvatarPose pose) async {
@@ -149,29 +149,29 @@ void main() {
       }
     }
 
-    var atlasCount = 0;
+    var renderedTextures = 0;
     final previous = Image.onCreate;
     Image.onCreate = (image) {
-      if (image.width > 100 || image.height > 100) atlasCount++;
+      if (image.width != 100 || image.height != 100) renderedTextures++;
       previous?.call(image);
     };
     addTearDown(() => Image.onCreate = previous);
 
     final initial = await paint(AvatarPose(yaw: .4));
-    expect(atlasCount, 1);
+    expect(renderedTextures, 2);
     expect(await paint(AvatarPose(yaw: .41)), orderedEquals(initial));
     expect(
         await paint(
             AvatarPose(yaw: .41, blink: .0001, gaze: const Offset(.0001, 0))),
         orderedEquals(initial));
-    expect(atlasCount, 1);
+    expect(renderedTextures, 2);
     final lifted = await paint(AvatarPose(yaw: .41, lift: 5));
     const rowBytes = 100 * 4;
     expect(lifted.sublist(5 * rowBytes),
         orderedEquals(initial.sublist(0, 95 * rowBytes)));
     expect(await paint(AvatarPose(yaw: .41, roll: 10, sx: 1.1, sy: .9)),
         isNot(orderedEquals(initial)));
-    expect(atlasCount, 1);
+    expect(renderedTextures, 2);
     expect(await paint(AvatarPose(yaw: .7)), isNot(orderedEquals(initial)));
     expect(await paint(AvatarPose(yaw: .4, blink: .5)),
         isNot(orderedEquals(initial)));

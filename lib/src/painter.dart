@@ -320,7 +320,7 @@ class AvatarPainter extends CustomPainter {
       this.customMaterial,
       this.customMarkCache,
       this.flatResolver,
-      this.flatAtlasCache,
+      this.flatBitmapCache,
       this.retainFlatView = false,
       this.flatPixelPhase = Offset.zero,
       this.surface,
@@ -339,7 +339,7 @@ class AvatarPainter extends CustomPainter {
   final AvatarCustomMaterial? customMaterial;
   final AvatarMaterialMarkCache? customMarkCache;
   final FlatBodyResolver? flatResolver;
-  final FlatBodyAtlasCache? flatAtlasCache;
+  final FlatBodyBitmapCache? flatBitmapCache;
   final bool retainFlatView;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
@@ -424,7 +424,7 @@ class AvatarPainter extends CustomPainter {
       }
     } else {
       _flatView = null;
-      flatAtlasCache?.clear();
+      flatBitmapCache?.clear();
     }
     canvas.save();
     canvas.translate((size.width - side) / 2, (size.height - side) / 2);
@@ -529,7 +529,7 @@ class AvatarPainter extends CustomPainter {
       double side,
       double density) {
     final resolver = flatResolver;
-    final cache = flatAtlasCache;
+    final cache = flatBitmapCache;
     if (canvas is _SvgCanvas ||
         resolver == null ||
         cache == null ||
@@ -549,21 +549,25 @@ class AvatarPainter extends CustomPainter {
       return false;
     }
     final key = (project, pixels, density, flatPixelPhase);
-    var atlas = cache.find(key);
-    if (atlas == null) {
+    var bitmap = cache.find(key);
+    if (bitmap == null) {
       final recorder = ui.PictureRecorder();
       _flatVolume(Canvas(recorder), project, volume, eyePose, side,
           antialias: false);
       final picture = recorder.endRecording();
       try {
-        atlas = resolver.bake(picture, pixels, density, flatPixelPhase);
-        cache.replace(key, atlas);
+        bitmap = resolver.resolve(picture, pixels, density, flatPixelPhase);
+        cache.replace(key, bitmap);
       } finally {
         picture.dispose();
       }
     }
     _applyRoot(canvas, volume.bounds, pose);
-    resolver.paintAtlas(canvas, atlas, pixels, density, flatPixelPhase);
+    canvas.drawImageRect(
+        bitmap,
+        Offset.zero & pixels.size,
+        FlatBodyResolver.boundsOf(pixels, density, flatPixelPhase),
+        Paint()..filterQuality = FilterQuality.low);
     return true;
   }
 
@@ -968,7 +972,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.material != material ||
       oldDelegate.customMaterial != customMaterial ||
       oldDelegate.flatResolver != flatResolver ||
-      oldDelegate.flatAtlasCache != flatAtlasCache ||
+      oldDelegate.flatBitmapCache != flatBitmapCache ||
       oldDelegate.retainFlatView != retainFlatView ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
