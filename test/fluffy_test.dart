@@ -191,6 +191,24 @@ void main() {
     }
   });
 
+  test('a shallow fluffy coat uses the reference minimum extent', () async {
+    final definition = getAvatarExample('mug')!;
+    final volume = AvatarVolume(
+        parseAvatarPath('M20 10H80V89.9934H20Z'), definition.eyes, .1);
+    final coat = await renderFluffyBody(
+      AvatarGeometry(definition),
+      volume,
+      AvatarPose(),
+      avatarDefaultColor,
+      const Color(0),
+      1,
+    );
+    addTearDown(coat!.image.dispose);
+    // The reference takes ceil(hypot(30, 39.9967, .5) + 4).
+    expect(coat.bounds.width, 108);
+    expect(coat.image.width, 108);
+  });
+
   test('obsolete coat exits before rasterizing the prepared mesh', () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final volume = geometry.volume(6);

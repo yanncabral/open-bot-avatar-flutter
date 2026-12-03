@@ -92,7 +92,7 @@ Future<FluffyBodyImage?> renderFluffyBody(
       isObsolete?.call() == true) {
     return null;
   }
-  final depth = math.max(.55, volume.maxDepth / 2);
+  final depth = math.max(.5, volume.maxDepth / 2);
   final width = volume.bounds.width / 2;
   final height = volume.bounds.height / 2;
   final radius =
@@ -156,7 +156,7 @@ Future<FluffyBodyImage> renderFluffyMark(
   final placement = volume.markPlacement!;
   final density = SurfaceRenderer.outlineDensity(volume, pixelsPerUnit);
   final width = volume.bounds.width / 2, height = volume.bounds.height / 2;
-  final depth = math.max(.55, volume.maxDepth / 2);
+  final depth = math.max(.5, volume.maxDepth / 2);
   final radius =
       (math.sqrt(width * width + height * height + depth * depth) + 4)
           .ceilToDouble();
