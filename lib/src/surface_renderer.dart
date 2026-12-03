@@ -281,7 +281,7 @@ class SurfaceRenderer {
       _dye = dye;
       _dyeColor = pigment;
     }
-    final values = <double>[
+    var values = <double>[
       field.gridX.toDouble(),
       field.gridY.toDouble(),
       field.gridZ.toDouble(),
@@ -347,6 +347,9 @@ class SurfaceRenderer {
       ink.a,
       if (_dye case final dye?) dye.yellow,
     ]);
+    // WebGL records glass eye regions as float32 uniforms. Compare at the
+    // same precision so changes too small to reach the shader reuse the image.
+    if (glassView != null) values = Float32List.fromList(values);
 
     final Image image;
     if (capsuleKey != null) {

@@ -225,6 +225,8 @@ void main() {
       final centered = await paintEyes(0, 14);
       expect(atlases, 1);
       expect(rasters, 1);
+      await paintEyes(.0000001, 14);
+      expect(rasters, 1);
       await paintEyes(0, 14, yaw: .0001);
       expect(rasters, 1);
       await paintEyes(0, 14, yaw: .02);
