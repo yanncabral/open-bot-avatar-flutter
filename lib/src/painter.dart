@@ -372,6 +372,7 @@ class AvatarPainter extends CustomPainter {
       this.flatPixelPhase = Offset.zero,
       this.surface,
       this.bodyImage,
+      this.ribbonImages = const {},
       this.liveBodyImage,
       this.markSurfaces = const {},
       this.markImages = const {},
@@ -399,6 +400,7 @@ class AvatarPainter extends CustomPainter {
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
+  final Map<bool, ({ui.Image image, Rect bounds})> ribbonImages;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
   final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
@@ -1176,6 +1178,10 @@ class AvatarPainter extends CustomPainter {
   void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
       {required bool front}) {
     if (pieces.isEmpty) return;
+    if (ribbonImages[front] case final image?) {
+      _drawMaterialImage(canvas, image, opacity: 1);
+      return;
+    }
     final palette = geometry.colorsForRibbons(color);
     for (final piece in pieces) {
       if (piece.front != front) continue;
@@ -1199,7 +1205,7 @@ class AvatarPainter extends CustomPainter {
           ? [middle, middle, middle]
           : [colorAt(piece.from), middle, colorAt(piece.to)];
       if (canvas is _FlatCanvasCapture) {
-        canvas.drawRibbon(piece.points, piece.start, end, colors);
+        canvas.drawRibbon(piece.points, piece.start, end, colors, front: front);
         continue;
       }
       final path = Path()..addPolygon(piece.points, true);
@@ -1236,6 +1242,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.retainLiveView != retainLiveView ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
+      oldDelegate.ribbonImages != ribbonImages ||
       liveBodyImage != null ||
       oldDelegate.surface != surface ||
       oldDelegate.markSurfaces != markSurfaces ||

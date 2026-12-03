@@ -11,6 +11,7 @@ import 'fluffy_body.dart';
 import 'marks.dart';
 import 'motion.dart';
 import 'painter.dart';
+import 'render_resources.dart';
 import 'srgb.dart';
 import 'surface_renderer.dart';
 import 'volume.dart';
@@ -114,6 +115,7 @@ Future<Image> renderAvatarImage({
       AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
   SurfaceRenderer? surface;
   FluffyBodyImage? bodyImage;
+  final ribbonImages = <bool, FluffyBodyImage>{};
   final markImages = <Object, FluffyBodyImage>{};
   final markSurfaces = <AvatarMarkOutlineKey, SurfaceRenderer>{};
   final customMarkCache =
@@ -232,6 +234,40 @@ Future<Image> renderAvatarImage({
         }
       }
     }
+    if (kIsWeb &&
+        !current.still &&
+        viewBox == null &&
+        customMaterial == null &&
+        material != AvatarMaterial.flat &&
+        current.pose.ribbons > .01) {
+      final capture = FlatCanvasFrame.capture(
+          AvatarPainter(
+            geometry: geometry,
+            frame: frame,
+            depth: depth,
+            material: AvatarMaterial.flat,
+            color: color,
+            eyeColor: eyeColor,
+          ),
+          logicalSize);
+      if (capture != null) {
+        for (final front in [false, true]) {
+          final layer = capture.ribbons(front: front, margin: 3);
+          if (layer.draws.isEmpty) continue;
+          final (texture, _, _) = await loadInRenderZone(
+              () => textureFlatCanvas(layer, density, Offset.zero));
+          if (texture != null) {
+            ribbonImages[front] = (
+              image: texture.image,
+              bounds: (texture.pixelOffset / density) &
+                  (Size(texture.image.width.toDouble(),
+                          texture.image.height.toDouble()) /
+                      density),
+            );
+          }
+        }
+      }
+    }
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
@@ -267,6 +303,7 @@ Future<Image> renderAvatarImage({
           eyeColor: eyeColor,
           surface: surface,
           bodyImage: bodyImage,
+          ribbonImages: ribbonImages,
           markSurfaces: markSurfaces,
           markImages: markImages,
           devicePixelRatio: pixelRatio,
@@ -282,6 +319,9 @@ Future<Image> renderAvatarImage({
     customMarkCache?.clear();
     surface?.dispose();
     bodyImage?.image.dispose();
+    for (final ribbon in ribbonImages.values) {
+      ribbon.image.dispose();
+    }
     for (final mark in markImages.values) {
       mark.image.dispose();
     }

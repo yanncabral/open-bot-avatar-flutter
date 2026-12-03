@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Use Canvas2D ribbon coverage in Web image exports of glass and fluffy avatars.
 - Keep custom Web export viewports on the browser rasterizer, including fractional crops and flat thumbnails.
 - Render flat Web thumbnails from the standalone SVG used by the reference still mode.
 - Use the reference Canvas2D rasterization for zero-depth flat Web avatars and image exports.

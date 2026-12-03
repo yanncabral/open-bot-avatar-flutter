@@ -5,6 +5,7 @@ typedef FlatCanvasDraw = ({
   String? data,
   Rect? pill,
   List<Offset>? polygon,
+  bool? frontRibbon,
   AvatarAffineTransform transform,
   bool evenOdd,
   Color? color,
@@ -90,6 +91,12 @@ class FlatCanvasFrame {
   final Rect? bounds;
   final Rect cap;
 
+  FlatCanvasFrame ribbons({required bool front, required double margin}) =>
+      FlatCanvasFrame._(
+          draws.where((draw) => draw.frontRibbon == front).toList(),
+          bounds?.inflate(margin),
+          cap.inflate(margin));
+
   ({int left, int top, int side}) layout(double scale, Offset origin) {
     final bounds = this.bounds;
     var fit = cap;
@@ -128,6 +135,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
       {String? data,
       Rect? pill,
       List<Offset>? polygon,
+      bool? frontRibbon,
       bool evenOdd = false,
       Color? color,
       double? strokeWidth,
@@ -148,6 +156,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
       data: data,
       pill: pill,
       polygon: polygon,
+      frontRibbon: frontRibbon,
       transform: m,
       evenOdd: evenOdd,
       color: color,
@@ -181,9 +190,12 @@ class _FlatCanvasCapture extends _SvgCanvas {
   }
 
   void drawRibbon(
-      List<Offset> points, Offset from, Offset to, List<Color> colors) {
+      List<Offset> points, Offset from, Offset to, List<Color> colors,
+      {required bool front}) {
     _capture(_sceneContourBounds([points]),
-        polygon: points, gradient: AvatarLinearGradient._(from, to, colors));
+        polygon: points,
+        frontRibbon: front,
+        gradient: AvatarLinearGradient._(from, to, colors));
   }
 
   static final _coordinate = RegExp(r'-?\d+(?:\.\d+)?');

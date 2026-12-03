@@ -74,6 +74,38 @@ void main() {
     expect(rgba.getUint8(pixel + 3), 255);
   });
 
+  test('Web ribbons use the same coverage over each material', () async {
+    final definition = getAvatarExample('mug')!;
+    Future<List<int>> ribbonAlpha(AvatarMaterial material) async {
+      final image = await renderAvatarImage(
+        definition: definition,
+        material: material,
+        state: AvatarState.done,
+        view: (yaw: .65, pitch: .26),
+        time: 2,
+        stateAge: 2,
+        size: 96,
+        color: avatarGalleryColors[definition.id]!,
+      );
+      try {
+        final rgba = (await image.toByteData())!;
+        // These pixels touch the ribbons outside the body and its shadow.
+        return [
+          for (final (x, y) in [(26, 3), (8, 63), (19, 90), (58, 95)])
+            rgba.getUint8(4 * (y * 96 + x) + 3),
+        ];
+      } finally {
+        image.dispose();
+      }
+    }
+
+    final expected = await ribbonAlpha(AvatarMaterial.flat);
+    expect(expected.any((alpha) => alpha > 0 && alpha < 255), isTrue);
+    for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
+      expect(await ribbonAlpha(material), expected, reason: material.name);
+    }
+  }, skip: !kIsWeb);
+
   for (final material in AvatarMaterial.values) {
     test('${material.name} shades equivalent Display P3 and sRGB colors',
         () async {
