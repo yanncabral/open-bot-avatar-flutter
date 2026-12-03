@@ -430,6 +430,32 @@ void main() {
     expect(antialiased, greaterThan(12));
   });
 
+  test('a zoomed flat export limits its sample atlas to the visible crop',
+      () async {
+    final allocations = <(int, int)>[];
+    final previous = Image.onCreate;
+    Image.onCreate = (image) {
+      allocations.add((image.width, image.height));
+      previous?.call(image);
+    };
+    try {
+      final image = await renderAvatarImage(
+        definition: getAvatarExample('mug')!,
+        size: 192,
+        viewBox: const Rect.fromLTWH(45, 42, 8, 12),
+        pose: AvatarPose(yaw: 0, pitch: 0),
+      );
+      addTearDown(image.dispose);
+      expect(allocations, contains((260, 388)));
+      expect(allocations.every((size) => size.$1 <= 264 && size.$2 <= 392),
+          isTrue);
+      final data = (await image.toByteData())!;
+      expect(data.getUint8(4 * (96 * image.width + 96) + 3), 255);
+    } finally {
+      Image.onCreate = previous;
+    }
+  }, skip: kIsWeb ? 'Image creation hooks are native only' : false);
+
   test('a rectangular view box clips content in the square padding', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('mug')!,

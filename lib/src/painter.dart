@@ -386,7 +386,9 @@ class AvatarPainter extends CustomPainter {
               pose.gaze.dx.abs() <= 1 &&
               pose.gaze.dy.abs() <= 1
           ? FlatBodyResolver.pixelBounds(
-              _flatBodyExtent(volume, project, pose, bodyScale), density)
+              _flatBodyExtent(volume, project, pose, bodyScale)
+                  .intersect(canvas.getLocalClipBounds()),
+              density)
           : null;
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
