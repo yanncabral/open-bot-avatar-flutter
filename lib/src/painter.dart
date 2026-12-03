@@ -397,15 +397,15 @@ class AvatarPainter extends CustomPainter {
     var project = _Projection(pose, bounds.center);
     var eyePose = pose;
     final bodyScale = scaleForBody(pose);
-    // Keep the last sampled view for subpixel turns, while the current pose
-    // still supplies lift, roll, and squash to Flutter's canvas.
-    if (retainLiveView &&
+    final compositeRoot = retainLiveView &&
         !current.still &&
-        (material != AvatarMaterial.fluffy || depth == 0) &&
         customMaterial == null &&
         bodyScale == 1 &&
         pose.ribbons <= .01 &&
-        pose.marks.isEmpty) {
+        pose.marks.isEmpty;
+    // Keep the last sampled view for subpixel turns, while the current pose
+    // still supplies lift, roll, and squash to Flutter's canvas.
+    if (compositeRoot && (material != AvatarMaterial.fluffy || depth == 0)) {
       final eyes = _liveEyeKey(pose);
       final previous = _liveView;
       // Without a volume the live canvas uses its nominal 70 × 70 × 24 box.
@@ -469,7 +469,7 @@ class AvatarPainter extends CustomPainter {
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
-      if (_liveView != null && renderedSurface != null) {
+      if (compositeRoot && (renderedSurface != null || image != null)) {
         _applyBitmapRoot(bodyCanvas, bounds, pose, side);
       } else {
         _applyRoot(bodyCanvas, bounds, pose);

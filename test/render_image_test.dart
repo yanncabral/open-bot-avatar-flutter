@@ -191,6 +191,42 @@ void main() {
     });
   }
 
+  test('live fluffy bitmap uses the reference root translation precision',
+      () async {
+    final body = await decodeRenderPixels(
+        Uint8List.fromList([255, 0, 0, 255, 0, 0, 255, 255]), 1, 2);
+    addTearDown(body.dispose);
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+    addTearDown(frame.dispose);
+    final painter = AvatarPainter(
+      geometry: AvatarGeometry(getAvatarExample('mug')!),
+      frame: frame,
+      color: const Color(0xffff641e),
+      eyeColor: const Color(0xff151515),
+      depth: 6,
+      material: AvatarMaterial.fluffy,
+      retainLiveView: true,
+      bodyImage: (image: body, bounds: const Rect.fromLTWH(30, 30, 40, 2)),
+    );
+
+    Future<Uint8List> paint(double lift) async {
+      frame.value = AvatarFrame(AvatarPose(lift: lift), 0, false);
+      final recorder = PictureRecorder();
+      painter.paint(Canvas(recorder), const Size.square(100));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(100, 100);
+      try {
+        return (await image.toByteData())!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+        picture.dispose();
+      }
+    }
+
+    expect(await paint(.504), orderedEquals(await paint(.5)));
+    expect(await paint(.5), isNot(orderedEquals(await paint(1))));
+  });
+
   test('decodes and paints premultiplied pixels without darkening the edge',
       () async {
     final pixels = Uint8List.fromList([64, 32, 16, 128, 255, 106, 26, 255]);
