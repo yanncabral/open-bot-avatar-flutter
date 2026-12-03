@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/fluffy_body.dart'
     show webFluffyContextEpoch;
-import 'package:open_bot_avatar/src/painter.dart' show AvatarPainter;
+import 'package:open_bot_avatar/src/painter.dart' show AvatarFrame, AvatarPainter;
 
 // Flutter widget tests use software rendering for the asynchronous coat.
 const _coatTimeout = Duration(seconds: 30);
@@ -141,6 +141,53 @@ void main() {
 
     await tester.pumpWidget(avatar(const Offset(-.8, .3), .4));
     expect(pose().gaze.dx, lessThan(0));
+  });
+
+  testWidgets('shared controllers can be replaced and detached independently',
+      (tester) async {
+    final definition = getAvatarExample('mug')!;
+    final shared = AvatarController();
+    final replacement = AvatarController(state: AvatarState.blocked);
+    addTearDown(shared.dispose);
+    addTearDown(replacement.dispose);
+
+    Widget avatar(String key, AvatarController controller) => OpenBotAvatar(
+          key: ValueKey(key),
+          definition: definition,
+          controller: controller,
+          reducedMotion: true,
+        );
+    Widget pair(AvatarController? first) => Column(
+          children: [
+            if (first != null) avatar('first', first),
+            avatar('second', shared),
+          ],
+        );
+    List<AvatarFrame> frames() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((paint) => (paint.painter as AvatarPainter).frame.value)
+        .toList();
+
+    await tester.pumpWidget(pair(shared));
+    shared.state = AvatarState.thinking;
+    await tester.pump();
+    expect(frames().map((frame) => frame.pose.marks.single.mark),
+        [AvatarMark.dots, AvatarMark.dots]);
+
+    await tester.pumpWidget(pair(replacement));
+    final replacedFrame = frames().first;
+    expect(replacedFrame.pose.marks.single.mark, AvatarMark.bang);
+    shared.state = AvatarState.idle;
+    await tester.pump();
+    expect(frames().first, same(replacedFrame));
+    expect(frames().last.pose.marks, isEmpty);
+
+    await tester.pumpWidget(pair(null));
+    final remainingFrame = frames().single;
+    replacement.state = AvatarState.done;
+    await tester.pump();
+    expect(frames().single, same(remainingFrame));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('updates pixel density when the view metrics change',
