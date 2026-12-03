@@ -258,6 +258,8 @@ void main() {
     expect(texel(64, 0, 0), 99);
     expect(texel(511, 511, 0), 121);
     expect(texel(0, 0, 1), 95);
+    expect(FiberTexture.rootMips[1][6], 155);
+    expect(FiberTexture.rootMips[2][8], 148);
     expect(texel(511, 511, 3), 255);
   });
 

@@ -119,26 +119,41 @@ class FiberTexture {
       seed = (seed * 1664525 + 1013904223).toUnsigned(32);
       volume[i] = seed >>> 24;
     }
+    // Keep the source sum so upper mips average the original texels.
+    var sums = Int32List.fromList(volume);
+    var samples = 1;
     for (var n = 64; n >= 1; n ~/= 2) {
       levels.add(volume.asUnmodifiableView());
       if (n == 1) break;
       final half = n ~/ 2;
       final next = Uint8List(half * half * half);
+      final nextSums = Int32List(next.length);
+      samples *= 8;
       for (var z = 0; z < half; z++) {
         for (var y = 0; y < half; y++) {
           for (var x = 0; x < half; x++) {
             var sum = 0;
             for (var i = 0; i < 8; i++) {
-              sum += volume[
+              sum += sums[
                   ((2 * z + (i >> 2)) * n + 2 * y + ((i >> 1) & 1)) * n +
                       2 * x +
                       (i & 1)];
             }
-            next[(z * half + y) * half + x] = (sum + 4) ~/ 8;
+            final index = (z * half + y) * half + x;
+            nextSums[index] = sum;
+            final value = sum ~/ samples;
+            final remainder = sum % samples;
+            // The reference R8 reduction resolves half values toward 128.
+            next[index] = value +
+                (2 * remainder > samples ||
+                        (2 * remainder == samples && value < 128)
+                    ? 1
+                    : 0);
           }
         }
       }
       volume = next;
+      sums = nextSums;
     }
     return levels;
   }

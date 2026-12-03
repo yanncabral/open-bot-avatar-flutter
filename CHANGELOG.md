@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Match the brush texture mipmaps more closely to the reference WebGL renderer.
 - Apply the visible gaze limit after easing toward an explicit target.
 - Match the reference eye opening for custom poses with signed or extended blink and squint values.
 
