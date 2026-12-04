@@ -643,7 +643,7 @@ void main() {
         view: (yaw: yaw, pitch: 0),
       );
       final bodyCurves =
-          RegExp(r'<path id="([^"]+)"[^>]* d="[^"]*Q[^"]*"').allMatches(svg);
+          RegExp(r'<path id="([^"]+)"[^>]* d="[^"]*[Qq][^"]*"').allMatches(svg);
       expect(bodyCurves, isNotEmpty, reason: 'yaw $yaw');
       for (final curve in bodyCurves) {
         expect(svg, contains('href="#${curve[1]}" fill="#ff6a1a"'));

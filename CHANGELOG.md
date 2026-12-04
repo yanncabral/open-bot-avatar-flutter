@@ -1,3 +1,8 @@
+## 0.7.1
+
+- Match the reference SVG slice trace order and relative coordinates, eliminating edge coverage differences in the tested flat Web animation frames.
+
+
 ## 0.7.0
 
 - Reuse SVG contour data and bounds across frames for immutable volume slices.

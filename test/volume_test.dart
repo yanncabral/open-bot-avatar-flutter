@@ -16,8 +16,7 @@ void main() {
     final path = svgSliceContours(const [
       [Offset.zero, Offset(10, 0), Offset(10, 10), Offset(0, 10)],
     ]);
-    // Absolute commands equivalent to the reference's relative path.
-    expect(path, 'M5 0L10 0L10 10L0 10L0 0Z');
+    expect(path, 'M5 0l5 0 0 10-10 0 0-10Z');
   });
 
   test('only volume-owned contours retain their serialization and bounds', () {
@@ -48,7 +47,7 @@ void main() {
     for (final stack in [controller.depthSlices, controller.horizontalSlices]) {
       final slice = stack.firstWhere((slice) =>
           slice.contours != null &&
-          svgSliceContours(slice.contours!).contains('T'));
+          svgSliceContours(slice.contours!).contains('t'));
       final source = svgSliceContours(slice.contours!);
       final actual = parseAvatarPath(source, centered: true).computeMetrics();
       final expected = slice.outline.computeMetrics();

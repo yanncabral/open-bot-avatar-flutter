@@ -950,7 +950,7 @@ class _VolumePart {
         );
         if (contour.length < 3) continue;
         final oriented = _orientedLoop(contour, true);
-        contours.add(oriented);
+        contours.add(contour);
         _drawSliceLoop(oriented, path: path);
       }
       if (path.getBounds().isEmpty) continue;
@@ -1066,7 +1066,6 @@ class _VolumePart {
       }
       contours.add(contour);
     }
-    final oriented = <List<Offset>>[];
     for (final contour in contours) {
       var nested = 0;
       for (final other in contours) {
@@ -1076,9 +1075,8 @@ class _VolumePart {
       }
       final loop = _orientedLoop(contour, nested.isEven);
       _drawSliceLoop(loop, path: path);
-      oriented.add(loop);
     }
-    return (path: path, inset: inset.isFinite ? inset : 0, contours: oriented);
+    return (path: path, inset: inset.isFinite ? inset : 0, contours: contours);
   }
 }
 
@@ -1182,7 +1180,10 @@ List<List<Offset>> _retainSliceContours(List<List<Offset>> contours) {
   return immutable;
 }
 
-/// Serializes the same rounded contours used by the Canvas path.
+/// Serializes the rounded contours in their original trace order.
+///
+/// Canvas2D can rasterize equivalent absolute and relative paths differently,
+/// so keep the relative commands and integer hundredths used by the source.
 String svgSliceContours(List<List<Offset>> contours) {
   final cache = _sliceContourCache[contours];
   if (cache?.svg case final svg?) return svg;
@@ -1216,14 +1217,37 @@ Rect sliceContourBounds(List<List<Offset>> contours) {
 
 final _sliceDecimalTail = RegExp(r'\.?0+$');
 
+final _sliceLeadingZero = RegExp(r'^(-?)0(?=\.)');
+
 void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
-  String number(double value) =>
-      value.toStringAsFixed(2).replaceFirst(_sliceDecimalTail, '');
-  String point(Offset p) => '${number(p.dx)} ${number(p.dy)}';
+  var command = '';
+  var last = '';
+  void emit(String next, Offset pair) {
+    if (svg == null) return;
+    if (command != next) {
+      svg.write(next);
+      command = next;
+      last = '';
+    }
+    for (final value in [pair.dx, pair.dy]) {
+      final number = (value / 100)
+          .toStringAsFixed(2)
+          .replaceFirst(_sliceDecimalTail, '')
+          .replaceFirstMapped(_sliceLeadingZero, (match) => match[1]!);
+      if (last.isNotEmpty &&
+          !number.startsWith('-') &&
+          !(number.startsWith('.') && last.contains('.'))) {
+        svg.write(' ');
+      }
+      svg.write(number);
+      last = number;
+    }
+  }
+
   final n = loop.length;
   final points = [
     for (final p in loop)
-      Offset((p.dx * 50 + .5).floor() / 50, (p.dy * 50 + .5).floor() / 50),
+      Offset(2.0 * (p.dx * 50 + .5).floor(), 2.0 * (p.dy * 50 + .5).floor()),
   ];
   final corners = List<bool>.generate(n, (i) {
     final a = loop[(i + n - 1) % n], p = loop[i], b = loop[(i + 1) % n];
@@ -1232,9 +1256,9 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
     final dot = before.dx * after.dx + before.dy * after.dy;
     return math.atan2(cross, dot) > .6 || cross > .4 * (b - a).distance;
   });
-  final first = (points.first + points[1]) / 2;
-  path?.moveTo(first.dx, first.dy);
-  svg?.write('M${point(first)}');
+  var current = (points.first + points[1]) / 2;
+  path?.moveTo(current.dx / 100, current.dy / 100);
+  emit('M', current);
   var previousCurve = false;
   for (var k = 1; k <= n; k++) {
     final i = k % n, next = (i + 1) % n;
@@ -1242,19 +1266,26 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
     final end = (control + points[next]) / 2;
     final corner = corners[i];
     if (corner) {
-      path?.lineTo(control.dx, control.dy);
-      svg?.write('L${point(control)}');
+      path?.lineTo(control.dx / 100, control.dy / 100);
+      emit('l', control - current);
+      current = control;
       // The midpoint only needs an explicit line when starting a curve.
       if (k < n && !corners[next]) {
-        path?.lineTo(end.dx, end.dy);
-        svg?.write('L${point(end)}');
+        path?.lineTo(end.dx / 100, end.dy / 100);
+        emit('l', end - current);
+        current = end;
       }
     } else {
-      path?.quadraticBezierTo(control.dx, control.dy, end.dx, end.dy);
+      path?.quadraticBezierTo(
+          control.dx / 100, control.dy / 100, end.dx / 100, end.dy / 100);
       // The next control reflects this one about their shared midpoint.
-      svg?.write(previousCurve
-          ? 'T${point(end)}'
-          : 'Q${point(control)} ${point(end)}');
+      if (previousCurve) {
+        emit('t', end - current);
+      } else {
+        emit('q', control - current);
+        emit('q', end - current);
+      }
+      current = end;
     }
     previousCurve = !corner;
   }
