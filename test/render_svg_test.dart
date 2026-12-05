@@ -9,6 +9,41 @@ import 'package:open_bot_avatar/src/painter.dart' show AvatarGeometry;
 import 'support/color_bits.dart';
 
 void main() {
+  test('vector exports validate definitions created by the constructor', () {
+    final mug = getAvatarExample('mug')!;
+    final invalid = AvatarDefinition(
+      id: mug.id,
+      name: mug.name,
+      path: mug.path,
+      eyes: const AvatarEyes(x: 200, y: 50, spacing: 16, scale: 1),
+    );
+    renderAvatarSvg(definition: mug);
+    expect(() => renderAvatarSvg(definition: invalid), throwsFormatException);
+    expect(() => buildAvatarFrame(definition: invalid), throwsFormatException);
+    expect(() => renderAvatarScene(definition: invalid), throwsFormatException);
+    expect(() => buildAvatarSceneFrame(definition: invalid),
+        throwsFormatException);
+
+    final invalidName = AvatarDefinition(
+      id: mug.id,
+      name: '<Mug>',
+      path: mug.path,
+      eyes: mug.eyes,
+    );
+    expect(
+        () => renderAvatarSvg(definition: invalidName), throwsFormatException);
+
+    final padded = AvatarDefinition(
+      id: mug.id,
+      name: ' ${mug.name} ',
+      path: mug.path,
+      eyes: mug.eyes,
+    );
+    expect(
+        renderAvatarSvg(definition: padded), renderAvatarSvg(definition: mug));
+    expect(buildAvatarFrame(definition: padded).name, mug.name);
+  });
+
   test('exports a deterministic frame of a state transition', () {
     final definition = getAvatarExample('mug')!;
     const blend = AvatarMotionBlend(

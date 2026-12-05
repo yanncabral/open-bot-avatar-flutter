@@ -7,6 +7,7 @@ part of 'painter.dart';
 /// [time] is in seconds and controls animated marks. A null [label] uses the
 /// avatar's name. Pass an empty label for decorative output. Use [avatarExtent]
 /// as [viewBox] to include the full built-in animation envelope.
+/// Throws [FormatException] if the definition fails JSON v1 validation.
 String renderAvatarSvg({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -31,6 +32,7 @@ String renderAvatarSvg({
   if (box.isEmpty || !box.isFinite)
     throw ArgumentError.value(
         viewBox, 'viewBox', 'Must be a finite nonempty rectangle.');
+  definition = _validatedVectorDefinition(definition);
   final sink = _SvgCanvas();
   _paintFlatFrame(
       sink,
@@ -55,6 +57,7 @@ String renderAvatarSvg({
 /// Captures a flat avatar as ordered drawing commands in its 100 × 100
 /// coordinate space. Custom renderers can replay or inspect this frame.
 /// Supply [size] in logical pixels to use the live widget's slice detail.
+/// Throws [FormatException] if the definition fails JSON v1 validation.
 AvatarVectorFrame buildAvatarFrame({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -73,6 +76,7 @@ AvatarVectorFrame buildAvatarFrame({
   double? size,
   bool reducedMotion = false,
 }) {
+  definition = _validatedVectorDefinition(definition);
   final commands = <AvatarDrawCommand>[];
   _paintFlatFrame(
       _SvgCanvas.vector(commands, size),
@@ -93,6 +97,12 @@ AvatarVectorFrame buildAvatarFrame({
       reducedMotion);
   return AvatarVectorFrame._(definition.name, List.unmodifiable(commands));
 }
+
+final _vectorDefinitions = Expando<AvatarDefinition>();
+
+AvatarDefinition _validatedVectorDefinition(AvatarDefinition definition) =>
+    _vectorDefinitions[definition] ??=
+        AvatarDefinition.fromJson(definition.toJson());
 
 void _paintFlatFrame(
     _SvgCanvas sink,

@@ -81,10 +81,12 @@ class AvatarSceneLayerCache {
 /// `color` and the eye tint with `--avatar-ink`. The markup contains both slice
 /// stacks, independent eye layers, and empty SVG overlays for animation.
 /// Depth is rounded to the nearest half unit as in the reference scene.
+/// Throws [FormatException] if the definition fails JSON v1 validation.
 String renderAvatarScene({
   required AvatarDefinition definition,
   double depth = avatarDefaultDepth,
 }) {
+  definition = _validatedVectorDefinition(definition);
   depth = avatarRenderDepth(depth);
   final geometry = AvatarGeometry(definition);
   final volume = geometry.volume(depth);
@@ -205,6 +207,7 @@ typedef AvatarSceneEye = ({
 /// Samples the CSS scene at a given time. Apply [AvatarSceneFrame] fields to
 /// the corresponding data attributes from [renderAvatarScene].
 /// [color] supplies the ribbon palette. State marks inherit CSS currentColor.
+/// Throws [FormatException] if the definition fails JSON v1 validation.
 AvatarSceneFrame buildAvatarSceneFrame({
   required AvatarDefinition definition,
   AvatarPose? pose,
@@ -222,6 +225,7 @@ AvatarSceneFrame buildAvatarSceneFrame({
   double time = 0,
   bool reducedMotion = false,
 }) {
+  definition = _validatedVectorDefinition(definition);
   depth = avatarRenderDepth(depth);
   final clock = time.isFinite ? time : 0.0;
   final resolved = pose ??
