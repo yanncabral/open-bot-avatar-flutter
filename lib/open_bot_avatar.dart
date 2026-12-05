@@ -37,6 +37,8 @@ export 'src/motion.dart'
         avatarBasePitch,
         avatarDoneTurnSeconds,
         avatarDoneCycleSeconds,
+        isAvatarState,
+        isAvatarMood,
         resolveAvatarLook,
         computeAvatarPose;
 export 'src/render_image.dart' show renderAvatarImage;

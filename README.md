@@ -29,6 +29,8 @@ Create the controller in your owning widget's state and call `controller.dispose
 For callers migrating from the original presets, `motion: AvatarMotion.thinking`
 sets the initial state and `AvatarMotion.happy` sets the initial mood. An
 explicit `state` or `mood` takes precedence over its corresponding preset default.
+Use `isAvatarState` and `isAvatarMood` to validate stored names before passing
+them to `resolveAvatarLook`.
 
 | State | Animation |
 | --- | --- |

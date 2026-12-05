@@ -91,6 +91,24 @@ void main() {
     }
   });
 
+  test('built-in names can be validated before resolving a stored look', () {
+    for (final state in AvatarState.values) {
+      expect(isAvatarState(state), isTrue);
+      expect(isAvatarState(state.name), isTrue);
+    }
+    for (final mood in AvatarMood.values) {
+      expect(isAvatarMood(mood), isTrue);
+      expect(isAvatarMood(mood.name), isTrue);
+    }
+    final custom = AvatarStateDefinition(id: 'custom', builder: (c) => c.base);
+    for (final invalid in [null, '', 'Idle', ' idle', 'happy', 0, custom]) {
+      expect(isAvatarState(invalid), isFalse);
+    }
+    for (final invalid in [null, '', 'Happy', 'happy ', 'thinking', 0]) {
+      expect(isAvatarMood(invalid), isFalse);
+    }
+  });
+
   test('look values from storage resolve independently of the legacy preset',
       () {
     expect(resolveAvatarLook(state: 'done', mood: 'unknown', motion: 'happy'),

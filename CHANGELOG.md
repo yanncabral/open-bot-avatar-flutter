@@ -1,5 +1,7 @@
 ## 0.7.13
 
+- Expose strict validators for built-in state and mood values and names.
+
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
 - Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.
 - Match Canvas2D sampling for clipped glass and fluffy textures in native exports and live widgets.

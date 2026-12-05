@@ -21,6 +21,30 @@ const avatarDoneTurnSeconds = 3.87;
 /// seeded variation before repeating the cycle.
 const avatarDoneCycleSeconds = 6.2;
 
+/// Whether [value] is a built-in state or its canonical name.
+bool isAvatarState(Object? value) => _builtInState(value) != null;
+
+/// Whether [value] is a built-in mood or its canonical name.
+bool isAvatarMood(Object? value) => _builtInMood(value) != null;
+
+AvatarState? _builtInState(Object? value) {
+  if (value is AvatarState) return value;
+  if (value is! String) return null;
+  for (final state in AvatarState.values) {
+    if (state.name == value) return state;
+  }
+  return null;
+}
+
+AvatarMood? _builtInMood(Object? value) {
+  if (value is AvatarMood) return value;
+  if (value is! String) return null;
+  for (final mood in AvatarMood.values) {
+    if (mood.name == value) return mood;
+  }
+  return null;
+}
+
 /// Resolves names or typed values read from storage into the avatar's look.
 /// A recognized state and mood independently override the legacy motion.
 ({AvatarBehavior state, AvatarMood mood}) resolveAvatarLook({
@@ -38,14 +62,9 @@ const avatarDoneCycleSeconds = 6.2;
   final fallbackMood =
       preset == AvatarMotion.happy ? AvatarMood.happy : AvatarMood.neutral;
   return (
-    state: state is AvatarBehavior
-        ? state
-        : AvatarState.values.firstWhere((item) => item.name == state,
-            orElse: () => fallbackState),
-    mood: mood is AvatarMood
-        ? mood
-        : AvatarMood.values.firstWhere((item) => item.name == mood,
-            orElse: () => fallbackMood),
+    state:
+        state is AvatarBehavior ? state : _builtInState(state) ?? fallbackState,
+    mood: _builtInMood(mood) ?? fallbackMood,
   );
 }
 
