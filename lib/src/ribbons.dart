@@ -14,6 +14,26 @@ typedef RibbonPiece = ({
   Offset end,
 });
 
+typedef RibbonPlacement = ({
+  double strength,
+  bool celebration,
+  double sweep,
+  double lift,
+  double stretch,
+});
+
+RibbonPlacement? ribbonPlacementOf(AvatarPose pose) {
+  final strength = unit(pose.ribbons);
+  if (strength <= .01 || !pose.sweep.isFinite) return null;
+  return (
+    strength: strength,
+    celebration: pose.cage >= .5,
+    sweep: pose.sweep,
+    lift: pose.lift,
+    stretch: pose.sy,
+  );
+}
+
 double _mix(double a, double b, double t) => a + (b - a) * t;
 
 class RibbonRim {
@@ -97,18 +117,15 @@ class RibbonRim {
   static double _cross(Offset a, Offset b) => a.dx * b.dy - a.dy * b.dx;
 
   List<RibbonPiece> pieces(AvatarPose pose) {
-    final strength = unit(pose.ribbons);
-    if (strength <= .01 || !pose.sweep.isFinite) return const [];
-    final celebration = pose.cage >= .5;
-    final dir = pose.sweep < 0 ? -1 : 1;
-    final sweep = pose.sweep.abs();
+    final placement = ribbonPlacementOf(pose);
+    if (placement == null) return const [];
+    final (:strength, :celebration, sweep: angle, :lift, :stretch) = placement;
+    final dir = angle < 0 ? -1 : 1;
+    final sweep = angle.abs();
     final since = sweep / (celebration ? 15 : 6.3);
     final radius = celebration ? cage : work;
-    final center = Offset(
-        bounds.center.dx,
-        bounds.bottom +
-            pose.sy * (bounds.center.dy - bounds.bottom) +
-            pose.lift);
+    final center = Offset(bounds.center.dx,
+        bounds.bottom + stretch * (bounds.center.dy - bounds.bottom) + lift);
     final lanes = celebration ? 3 : _mix(3, 5, noise(seed, 47)).round();
     const designUnit = 80 / 228.541;
     final result = <RibbonPiece>[];

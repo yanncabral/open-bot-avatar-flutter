@@ -8,6 +8,7 @@ import 'flat_canvas_stub.dart'
 import 'painter.dart';
 import 'motion.dart';
 import 'render_resources.dart';
+import 'ribbons.dart';
 
 typedef _FlatTexture = ({Image image, Offset pixelOffset});
 typedef _FlatLayout = (
@@ -26,6 +27,7 @@ typedef _FlatLayout = (
 /// Keeps one fitted browser texture and at most one texture upload in flight.
 class FlatCanvasLive extends ChangeNotifier {
   _FlatTexture? _texture;
+  RibbonPlacement? _textureRibbons;
   _FlatLayout? _layout;
   Object? _requested;
   bool _pending = false;
@@ -61,7 +63,7 @@ class FlatCanvasLive extends ChangeNotifier {
     // A fitted material bitmap contains the ribbons. Discard it as soon as
     // their visibility changes so the direct painter shows the current pose
     // while the browser uploads a replacement.
-    final hasRibbons = !frame.still && frame.pose.ribbons > .01;
+    final ribbons = frame.still ? null : ribbonPlacementOf(frame.pose);
     final layout = (
       painter.geometry,
       material,
@@ -72,7 +74,7 @@ class FlatCanvasLive extends ChangeNotifier {
       ratio,
       painter.flatThumbnail,
       retainedView != null,
-      hasRibbons,
+      ribbons != null,
     );
     if (layout != _layout) {
       clear();
@@ -83,9 +85,9 @@ class FlatCanvasLive extends ChangeNotifier {
 
     final inset = (Offset(size.width, size.height) - Offset(side, side)) / 2;
     final Object key = material == AvatarMaterial.flat
-        ? retainedView ?? painter.frame.value
+        ? retainedView ?? frame
         : (
-            painter.frame.value,
+            frame,
             coat?.image,
             painter.surface,
             Object.hashAll(painter.markImages.values.map((mark) => mark.image)),
@@ -111,11 +113,11 @@ class FlatCanvasLive extends ChangeNotifier {
       }
       _requested = key;
       _pending = true;
-      unawaited(_upload(upload, _generation));
+      unawaited(_upload(upload, _generation, ribbons));
     }
 
     final texture = _texture;
-    if (texture == null) return false;
+    if (texture == null || _textureRibbons != ribbons) return false;
     canvas
       ..save()
       ..translate(inset.dx, inset.dy);
@@ -128,8 +130,8 @@ class FlatCanvasLive extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _upload(
-      Future<_FlatTexture?> Function() upload, int generation) async {
+  Future<void> _upload(Future<_FlatTexture?> Function() upload, int generation,
+      RibbonPlacement? ribbons) async {
     final (texture, _, _) = await loadInRenderZone(upload);
     _pending = false;
     if (_disposed || _generation != generation) {
@@ -137,10 +139,12 @@ class FlatCanvasLive extends ChangeNotifier {
     } else if (texture != null) {
       _texture?.image.dispose();
       _texture = texture;
+      _textureRibbons = ribbons;
     } else {
       _unavailable = true;
       _texture?.image.dispose();
       _texture = null;
+      _textureRibbons = null;
     }
     if (!_disposed) notifyListeners();
   }
@@ -152,6 +156,7 @@ class FlatCanvasLive extends ChangeNotifier {
     _requested = null;
     _texture?.image.dispose();
     _texture = null;
+    _textureRibbons = null;
   }
 
   @override

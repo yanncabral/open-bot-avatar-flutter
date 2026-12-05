@@ -466,6 +466,17 @@ void main() {
         }
 
         final current = painter.frame as ValueNotifier<AvatarFrame>;
+        current.value = AvatarFrame(
+          AvatarPose(yaw: .65, pitch: .26, ribbons: 1, cage: 1, sweep: -36),
+          old.time,
+          false,
+        );
+        final movedRecorder = ui.PictureRecorder();
+        final reused = browser.paint(
+            painter, Canvas(movedRecorder), const Size.square(96));
+        movedRecorder.endRecording().dispose();
+        expect(reused, isFalse, reason: 'The saved ribbons face the other way');
+
         current.value = AvatarFrame(AvatarPose(), old.time, false);
         final recorder = ui.PictureRecorder();
         painter.paint(Canvas(recorder), const Size.square(96));
