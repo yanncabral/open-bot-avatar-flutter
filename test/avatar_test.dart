@@ -145,6 +145,50 @@ void main() {
     expect(uploads, 1);
   }, skip: !kIsWeb);
 
+  test('live Web canvas composites a material texture', () async {
+    final geometry = AvatarGeometry(getAvatarExample('mug')!);
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+    final browser = FlatCanvasLive();
+    addTearDown(frame.dispose);
+    addTearDown(browser.dispose);
+
+    final coatRecorder = ui.PictureRecorder();
+    Canvas(coatRecorder).drawColor(const Color(0xff773399), BlendMode.src);
+    final coatPicture = coatRecorder.endRecording();
+    final coat = await coatPicture.toImage(16, 16);
+    coatPicture.dispose();
+    addTearDown(coat.dispose);
+    final painter = AvatarPainter(
+      geometry: geometry,
+      frame: frame,
+      depth: 6,
+      material: AvatarMaterial.fluffy,
+      color: avatarDefaultColor,
+      eyeColor: avatarDefaultEyeColor,
+      bodyImage: (image: coat, bounds: const Rect.fromLTWH(40, 40, 20, 20)),
+      flatCanvasLive: browser,
+    );
+    final recorder = ui.PictureRecorder();
+    painter.paint(Canvas(recorder), const Size.square(96));
+    recorder.endRecording().dispose();
+    final deadline = DateTime.now().add(_coatTimeout);
+    while (!browser.hasTexture && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(browser.hasTexture, isTrue);
+
+    final composedRecorder = ui.PictureRecorder();
+    painter.paint(Canvas(composedRecorder), const Size.square(96));
+    final composed = composedRecorder.endRecording();
+    final image = await composed.toImage(96, 96);
+    addTearDown(composed.dispose);
+    addTearDown(image.dispose);
+    final rgba = (await image.toByteData())!;
+    final center = 4 * (48 * 96 + 48);
+    expect(List.generate(4, (i) => rgba.getUint8(center + i)),
+        [0x77, 0x33, 0x99, 0xff]);
+  }, skip: !kIsWeb);
+
   for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
     testWidgets('the Web ${material.name} widget composes current ribbons',
         (tester) async {

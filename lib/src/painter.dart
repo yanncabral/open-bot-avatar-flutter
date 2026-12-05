@@ -470,8 +470,11 @@ class AvatarPainter extends CustomPainter {
       _liveView = null;
       flatBitmapCache?.clear();
     }
+    final hasRibbons = !current.still && pose.ribbons > .01;
+    if (!hasRibbons) ribbonCanvasLive?.clear();
     if (flatCanvasLive case final live? when canvas is! _SvgCanvas) {
-      final retainedView = _liveView?.eyePose;
+      final retainedView =
+          material == AvatarMaterial.flat ? _liveView?.eyePose : null;
       if (live.paint(this, canvas, size,
           retainedView: retainedView,
           applyRoot: retainedView == null
@@ -482,8 +485,6 @@ class AvatarPainter extends CustomPainter {
                   canvas.scale(100 / side);
                 })) return;
     }
-    final hasRibbons = !current.still && pose.ribbons > .01;
-    if (!hasRibbons) ribbonCanvasLive?.clear();
     final inset = Offset((size.width - side) / 2, (size.height - side) / 2);
     // Centering a square in a rectangular layout can shift the sample grid.
     final phase = flatPixelPhase + inset * devicePixelRatio;

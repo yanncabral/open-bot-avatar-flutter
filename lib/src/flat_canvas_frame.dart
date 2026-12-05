@@ -2,7 +2,7 @@ part of 'painter.dart';
 
 /// A frame in model coordinates, using SVG paths and pre-rendered bitmaps.
 typedef FlatCanvasDraw = ({
-  ({ui.Image image, Rect source, Rect target})? bitmap,
+  ({ui.Image image, ui.Image owner, Rect source, Rect target})? bitmap,
   String? data,
   Rect? pill,
   List<Offset>? polygon,
@@ -60,6 +60,7 @@ class FlatCanvasFrame {
 
   static FlatCanvasFrame capture(AvatarPainter painter, double? sliceSize,
       {AvatarPose? retainedView,
+      double? materialDensity,
       bool ribbonsOnly = false,
       List<RibbonPiece>? ribbonPieces}) {
     final sink = _FlatCanvasCapture(sliceSize,
@@ -85,9 +86,11 @@ class FlatCanvasFrame {
         frame: viewFrame ?? painter.frame,
         depth: painter.depth,
         material: painter.material,
-        bodyImage: ribbonsOnly ? null : painter.bodyImage,
+        bodyImage: ribbonsOnly
+            ? null
+            : painter.liveBodyImage?.call() ?? painter.bodyImage,
         surface: ribbonsOnly ? null : painter.surface,
-        devicePixelRatio: painter.devicePixelRatio,
+        devicePixelRatio: materialDensity ?? painter.devicePixelRatio,
         markImages: ribbonsOnly ? const {} : painter.markImages,
         markSurfaces: ribbonsOnly ? const {} : painter.markSurfaces,
         color: painter.color,
@@ -112,6 +115,8 @@ class FlatCanvasFrame {
   }
 
   final List<ui.Image> _images;
+
+  bool get hasImages => _images.isNotEmpty;
 
   void disposeImages() {
     for (final image in _images) {
@@ -185,7 +190,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
   bool _beginFrameTransform(Rect bounds, AvatarPose pose) => false;
 
   void _capture(Rect localBounds,
-      {({ui.Image image, Rect source, Rect target})? bitmap,
+      {({ui.Image image, ui.Image owner, Rect source, Rect target})? bitmap,
       String? data,
       Rect? pill,
       List<Offset>? polygon,
@@ -243,7 +248,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
     // A later capsule can evict this texture before the browser reads it.
     final retained = _images.putIfAbsent(image, image.clone);
     _capture(dst,
-        bitmap: (image: retained, source: src, target: dst),
+        bitmap: (image: retained, owner: image, source: src, target: dst),
         color: paint.color);
   }
 

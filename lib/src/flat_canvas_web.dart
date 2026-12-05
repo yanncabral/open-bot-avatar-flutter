@@ -28,25 +28,8 @@ Future<Image?> rasterizeMaterialCanvas(
     FlatCanvasFrame frame, int pixels, double scale,
     {required Offset origin, Rect? clip}) async {
   try {
-    final images = Map<Image, _Canvas>.identity();
-    for (final draw in frame.draws) {
-      final image = draw.bitmap?.image;
-      if (image == null || images.containsKey(image)) continue;
-      final bytes =
-          await image.toByteData(format: ImageByteFormat.rawStraightRgba);
-      if (bytes == null) return null;
-      final source = _canvas(image.width)..height = image.height;
-      final context = source.getContext('2d');
-      if (context == null) return null;
-      final rgba =
-          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
-      context.putImageData(
-          _ImageData.fromBytes(
-              Uint8ClampedList.fromList(rgba).toJS, image.width, image.height),
-          0,
-          0);
-      images[image] = source;
-    }
+    final images = await _materialSources(frame);
+    if (images == null) return null;
     final bitmap = _paintBitmap(frame, scale, origin,
         viewportSide: clip == null ? null : pixels, images: images);
     if (bitmap == null) return null;
@@ -55,6 +38,38 @@ Future<Image?> rasterizeMaterialCanvas(
   } catch (_) {
     return null;
   }
+}
+
+// The clip and transform change more often than the coat or mark texture.
+final _materialCanvases = Expando<_Canvas>();
+
+Future<Map<Image, _Canvas>?> _materialSources(FlatCanvasFrame frame) async {
+  final images = Map<Image, _Canvas>.identity();
+  for (final draw in frame.draws) {
+    final bitmap = draw.bitmap;
+    if (bitmap == null || images.containsKey(bitmap.image)) continue;
+    final image = bitmap.image;
+    if (_materialCanvases[bitmap.owner] case final cached?) {
+      images[image] = cached;
+      continue;
+    }
+    final bytes =
+        await image.toByteData(format: ImageByteFormat.rawStraightRgba);
+    if (bytes == null) return null;
+    final source = _canvas(image.width)..height = image.height;
+    final context = source.getContext('2d');
+    if (context == null) return null;
+    final rgba =
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    context.putImageData(
+        _ImageData.fromBytes(
+            Uint8ClampedList.fromList(rgba).toJS, image.width, image.height),
+        0,
+        0);
+    _materialCanvases[bitmap.owner] = source;
+    images[image] = source;
+  }
+  return images;
 }
 
 Future<Image>? _exportBitmap(_Canvas canvas, int left, int top, int pixels,
@@ -137,7 +152,12 @@ Future<_Canvas?> _paintThumbnail(FlatThumbnail frame) async {
 Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
     FlatCanvasFrame frame, double scale, Offset phase,
     {int? viewportSide}) async {
-  final bitmap = _paintBitmap(frame, scale, phase, viewportSide: viewportSide);
+  final images = frame.hasImages
+      ? await _materialSources(frame)
+      : const <Image, _Canvas>{};
+  if (images == null) return null;
+  final bitmap = _paintBitmap(frame, scale, phase,
+      viewportSide: viewportSide, images: images);
   if (bitmap == null) return null;
   final (canvas, left, top, side) = bitmap;
   return _texture(canvas, left, top, side, phase);

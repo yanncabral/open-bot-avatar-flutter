@@ -515,7 +515,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _ticker = createTicker(_tick);
     _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
     WidgetsBinding.instance.addObserver(this);
-    widget.controller?.addListener(_refresh);
+    widget.controller?.addListener(_controllerChanged);
     if (kIsWeb) webFluffyContextEpoch.addListener(_restoreFluffyContext);
   }
 
@@ -542,8 +542,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void didUpdateWidget(OpenBotAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.removeListener(_refresh);
-      widget.controller?.addListener(_refresh);
+      oldWidget.controller?.removeListener(_controllerChanged);
+      widget.controller?.addListener(_controllerChanged);
+    }
+    if (_material != AvatarMaterial.flat &&
+        (oldWidget.controller != widget.controller ||
+            oldWidget.state != widget.state)) {
+      _flatCanvasLive?.clear();
     }
     if (oldWidget.customMaterial != widget.customMaterial ||
         oldWidget.renderer != widget.renderer) {
@@ -640,6 +645,11 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     final previous = _reduce;
     _updateMotionPreference();
     if (_reduce != previous) _refresh();
+  }
+
+  void _controllerChanged() {
+    if (_material != AvatarMaterial.flat) _flatCanvasLive?.clear();
+    _refresh();
   }
 
   void _refresh() {
@@ -1074,8 +1084,9 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   bool get _useBrowserCanvas =>
       kIsWeb &&
-      (widget.renderer == AvatarRenderer.canvas || widget.still) &&
-      _material == AvatarMaterial.flat &&
+      (widget.still
+          ? _material == AvatarMaterial.flat
+          : widget.renderer == AvatarRenderer.canvas) &&
       _customMaterial == null;
 
   @override
@@ -1146,7 +1157,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (kIsWeb) webFluffyContextEpoch.removeListener(_restoreFluffyContext);
-    widget.controller?.removeListener(_refresh);
+    widget.controller?.removeListener(_controllerChanged);
     _pointer?.detach(_pointerChanged);
     _surfaceRequest = null;
     _surfaceGeneration++;

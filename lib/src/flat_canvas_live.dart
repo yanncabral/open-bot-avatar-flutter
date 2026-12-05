@@ -12,6 +12,7 @@ import 'render_resources.dart';
 typedef _FlatTexture = ({Image image, Offset pixelOffset});
 typedef _FlatLayout = (
   AvatarGeometry,
+  AvatarMaterial,
   double,
   Color,
   Color,
@@ -36,11 +37,25 @@ class FlatCanvasLive extends ChangeNotifier {
 
   bool paint(AvatarPainter painter, Canvas canvas, Size size,
       {AvatarPose? retainedView, void Function(Canvas)? applyRoot}) {
-    if (_unavailable) return false;
+    final material = painter.material;
+    final coat = painter.liveBodyImage?.call() ?? painter.bodyImage;
+    final waitingForCoat = material == AvatarMaterial.fluffy &&
+        coat == null &&
+        painter.depth > 0 &&
+        AvatarPainter.scaleForBody(painter.frame.value.pose) > .001;
+    final hasMaterial = coat != null ||
+        painter.surface != null ||
+        painter.markImages.isNotEmpty ||
+        painter.markSurfaces.isNotEmpty;
+    if (waitingForCoat || (material != AvatarMaterial.flat && !hasMaterial)) {
+      clear();
+      return false;
+    }
     final ratio = painter.devicePixelRatio;
     final side = size.shortestSide;
     final layout = (
       painter.geometry,
+      material,
       painter.depth,
       painter.color,
       painter.eyeColor,
@@ -52,10 +67,20 @@ class FlatCanvasLive extends ChangeNotifier {
     if (layout != _layout) {
       clear();
       _layout = layout;
+      _unavailable = false;
     }
+    if (_unavailable) return false;
 
     final inset = (Offset(size.width, size.height) - Offset(side, side)) / 2;
-    final Object key = retainedView ?? painter.frame.value;
+    final Object key = material == AvatarMaterial.flat
+        ? retainedView ?? painter.frame.value
+        : (
+            painter.frame.value,
+            coat?.image,
+            painter.surface,
+            Object.hashAll(painter.markImages.values.map((mark) => mark.image)),
+            Object.hashAll(painter.markSurfaces.values),
+          );
     if (!_pending && _requested != key) {
       final phase = Offset((inset.dx * ratio) % 1, (inset.dy * ratio) % 1);
       final scale = side * ratio / 100;
@@ -64,9 +89,15 @@ class FlatCanvasLive extends ChangeNotifier {
         final thumbnail = captureFlatThumbnail(painter, scale, phase);
         upload = () => textureFlatThumbnail(thumbnail, phase);
       } else {
-        final capture =
-            FlatCanvasFrame.capture(painter, side, retainedView: retainedView);
-        upload = () => textureFlatCanvas(capture, scale, phase);
+        final capture = FlatCanvasFrame.capture(painter, side,
+            retainedView: retainedView, materialDensity: scale);
+        upload = () async {
+          try {
+            return await textureFlatCanvas(capture, scale, phase);
+          } finally {
+            capture.disposeImages();
+          }
+        };
       }
       _requested = key;
       _pending = true;
