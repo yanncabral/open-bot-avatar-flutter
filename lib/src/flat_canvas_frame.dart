@@ -1,7 +1,8 @@
 part of 'painter.dart';
 
-/// A flat frame in model coordinates, using the same path data as SVG output.
+/// A frame in model coordinates, using SVG paths and pre-rendered bitmaps.
 typedef FlatCanvasDraw = ({
+  ({ui.Image image, Rect source, Rect target})? bitmap,
   String? data,
   Rect? pill,
   List<Offset>? polygon,
@@ -82,7 +83,9 @@ class FlatCanvasFrame {
         geometry: painter.geometry,
         frame: viewFrame ?? painter.frame,
         depth: painter.depth,
-        material: AvatarMaterial.flat,
+        material: painter.material,
+        bodyImage: ribbonsOnly ? null : painter.bodyImage,
+        markImages: ribbonsOnly ? const {} : painter.markImages,
         color: painter.color,
         eyeColor: painter.eyeColor,
         flatThumbnail: painter.flatThumbnail,
@@ -90,8 +93,14 @@ class FlatCanvasFrame {
     } finally {
       viewFrame?.dispose();
     }
+    // The reference fits the flat silhouettes, then adds the coat's margin.
+    // Including the texture's transparent square changes the sampling grid
+    // after Canvas2D rounds the fitted bitmap origin.
+    final bounds = !ribbonsOnly && painter.bodyImage != null
+        ? capture(painter, sliceSize, ribbonsOnly: true).bounds?.inflate(3)
+        : sink.bounds;
     return FlatCanvasFrame._(
-        sink.draws, sink.bounds, painter.geometry.extent(painter.depth));
+        sink.draws, bounds, painter.geometry.extent(painter.depth));
   }
 
   final List<FlatCanvasDraw> draws;
@@ -159,7 +168,8 @@ class _FlatCanvasCapture extends _SvgCanvas {
   bool _beginFrameTransform(Rect bounds, AvatarPose pose) => false;
 
   void _capture(Rect localBounds,
-      {String? data,
+      {({ui.Image image, Rect source, Rect target})? bitmap,
+      String? data,
       Rect? pill,
       List<Offset>? polygon,
       bool? frontRibbon,
@@ -181,6 +191,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
     }
     if (ribbonsOnly && frontRibbon == null) return;
     draws.add((
+      bitmap: bitmap,
       data: data,
       pill: pill,
       polygon: polygon,
@@ -207,6 +218,12 @@ class _FlatCanvasCapture extends _SvgCanvas {
         data: data,
         color: color,
         evenOdd: path.fillType == PathFillType.evenOdd);
+  }
+
+  @override
+  void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {
+    _capture(dst,
+        bitmap: (image: image, source: src, target: dst), color: paint.color);
   }
 
   @override

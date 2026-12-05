@@ -1,3 +1,8 @@
+## 0.7.3
+
+- Composite fluffy Web image exports in Canvas2D using the reference bitmap bounds and material margin.
+
+
 ## 0.7.2
 
 - Match the browser’s R16F interpolation precision when sampling the glass distance field.

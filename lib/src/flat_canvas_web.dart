@@ -1,5 +1,6 @@
 import 'dart:js_interop';
 import 'dart:ui';
+import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
 
 import 'painter.dart';
@@ -19,6 +20,39 @@ Future<Image>? rasterizeFlatCanvas(
     return _exportBitmap(canvas, left, top, pixels, clip: clip);
   } catch (_) {
     // Older browsers can lack Path2D or roundRect.
+    return null;
+  }
+}
+
+Future<Image?> rasterizeMaterialCanvas(
+    FlatCanvasFrame frame, int pixels, double scale,
+    {required Offset origin, Rect? clip}) async {
+  try {
+    final images = Map<Image, _Canvas>.identity();
+    for (final draw in frame.draws) {
+      final image = draw.bitmap?.image;
+      if (image == null || images.containsKey(image)) continue;
+      final bytes =
+          await image.toByteData(format: ImageByteFormat.rawStraightRgba);
+      if (bytes == null) return null;
+      final source = _canvas(image.width)..height = image.height;
+      final context = source.getContext('2d');
+      if (context == null) return null;
+      final rgba =
+          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+      context.putImageData(
+          _ImageData.fromBytes(
+              Uint8ClampedList.fromList(rgba).toJS, image.width, image.height),
+          0,
+          0);
+      images[image] = source;
+    }
+    final bitmap = _paintBitmap(frame, scale, origin,
+        viewportSide: clip == null ? null : pixels, images: images);
+    if (bitmap == null) return null;
+    final (canvas, left, top, _) = bitmap;
+    return await _exportBitmap(canvas, left, top, pixels, clip: clip);
+  } catch (_) {
     return null;
   }
 }
@@ -118,7 +152,7 @@ Future<({Image image, Offset pixelOffset})> _texture(
 
 (_Canvas, int, int, int)? _paintBitmap(
     FlatCanvasFrame frame, double scale, Offset phase,
-    {int? viewportSide}) {
+    {int? viewportSide, Map<Image, _Canvas> images = const {}}) {
   final layout = viewportSide == null
       ? frame.layout(scale, phase)
       : (left: 0, top: 0, side: viewportSide);
@@ -126,13 +160,13 @@ Future<({Image image, Offset pixelOffset})> _texture(
   final ctx = canvas.getContext('2d');
   if (ctx == null) return null;
   _drawFrame(ctx, frame, scale, phase, layout.side,
-      left: layout.left, top: layout.top);
+      left: layout.left, top: layout.top, images: images);
   return (canvas, layout.left, layout.top, layout.side);
 }
 
 void _drawFrame(
     _Context ctx, FlatCanvasFrame frame, double scale, Offset origin, int side,
-    {int left = 0, int top = 0}) {
+    {int left = 0, int top = 0, Map<Image, _Canvas> images = const {}}) {
   _Canvas? scratch;
   _Context? layerContext;
   FlatCanvasLayer? layer;
@@ -167,7 +201,22 @@ void _drawFrame(
         m.x * scale + origin.dx - left, m.y * scale + origin.dy - top);
     final gradient = draw.gradient;
     final color = draw.color;
-    if (draw.strokeWidth case final width?) {
+    if (draw.bitmap case final bitmap?) {
+      final source = bitmap.source, dest = bitmap.target;
+      target
+        ..globalAlpha = color!.a
+        ..drawImageRect(
+            images[bitmap.image]!,
+            source.left,
+            source.top,
+            source.width,
+            source.height,
+            dest.left,
+            dest.top,
+            dest.width,
+            dest.height)
+        ..globalAlpha = 1;
+    } else if (draw.strokeWidth case final width?) {
       target.strokeStyle = _cssColor(color!);
       target.lineWidth = width;
       target.stroke(_path(draw.data!));
@@ -261,6 +310,10 @@ extension type _Context(JSObject _) implements JSObject {
   external _Gradient createLinearGradient(
       double x0, double y0, double x1, double y1);
   external void drawImage(JSObject image, int x, int y);
+  @JS('drawImage')
+  external void drawImageRect(JSObject image, double sx, double sy, double sw,
+      double sh, double dx, double dy, double dw, double dh);
+  external void putImageData(_ImageData image, int x, int y);
   external _ImageData getImageData(int x, int y, int width, int height);
 }
 
@@ -268,7 +321,10 @@ extension type _Gradient(JSObject _) implements JSObject {
   external void addColorStop(double stop, JSString color);
 }
 
-extension type _ImageData(JSObject _) implements JSObject {
+@JS('ImageData')
+extension type _ImageData._(JSObject _) implements JSObject {
+  external _ImageData.fromBytes(
+      JSUint8ClampedArray data, int width, int height);
   external JSUint8ClampedArray get data;
 }
 

@@ -10,6 +10,26 @@ import 'package:open_bot_avatar/src/render_resources.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Web fluffy export samples the coat in its fitted frame', () async {
+    final shield = avatarGallery.firstWhere((avatar) => avatar.id == 'shield');
+    final image = await renderAvatarImage(
+      definition: shield,
+      material: AvatarMaterial.fluffy,
+      color: avatarGalleryColors[shield.id]!,
+      view: (yaw: 0, pitch: 0),
+      time: .5,
+      stateAge: .5,
+      size: 96,
+    );
+    addTearDown(image.dispose);
+    final pixels = (await image.toByteData())!;
+    // Upstream Canvas2D coverage at DPR 1 with the Shield’s front view.
+    // Allow the observed difference between hardware and SwiftShader.
+    for (final (x, y, alpha) in [(83, 28, 238), (83, 40, 232), (12, 43, 174)]) {
+      expect(pixels.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 3));
+    }
+  }, skip: !kIsWeb);
+
   test('a rectangular avatar aligns flat samples to output pixels', () async {
     final resolver = await FlatBodyResolver.load();
     expect(resolver, isNotNull);

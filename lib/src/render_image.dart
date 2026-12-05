@@ -231,6 +231,30 @@ Future<Image> renderAvatarImage({
         if (image != null) return await image;
       }
     }
+    // Compose the WebGL coat and its ribbons with the browser's image sampling.
+    if (kIsWeb &&
+        !still &&
+        material == AvatarMaterial.fluffy &&
+        bodyImage != null &&
+        surface == null &&
+        markSurfaces.isEmpty &&
+        customMaterial == null) {
+      final capture = FlatCanvasFrame.capture(
+          AvatarPainter(
+            geometry: geometry,
+            frame: frame,
+            depth: depth,
+            material: material,
+            color: color,
+            eyeColor: eyeColor,
+            bodyImage: bodyImage,
+            markImages: markImages,
+          ),
+          logicalSize);
+      final image = await rasterizeMaterialCanvas(capture, pixelSize, density,
+          origin: pixelOrigin, clip: pixelClip);
+      if (image != null) return image;
+    }
     if (kIsWeb &&
         !current.still &&
         customMaterial == null &&

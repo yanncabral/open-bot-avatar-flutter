@@ -21,3 +21,8 @@ Future<({Image image, Offset pixelOffset})?> textureFlatThumbnail(
     null;
 
 Future<Image?> rasterizeViewportMask(Rect clip, int pixels) async => null;
+
+Future<Image?> rasterizeMaterialCanvas(
+        FlatCanvasFrame frame, int pixels, double scale,
+        {required Offset origin, Rect? clip}) async =>
+    null;
