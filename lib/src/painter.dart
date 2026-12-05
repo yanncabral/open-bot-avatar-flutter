@@ -1618,7 +1618,9 @@ class AvatarPainter extends CustomPainter {
               canvas.drawRRect(shape, paint);
             } else {
               canvas.drawPath(
-                  _sampledCapsule(shape, pixelsPerUnit * scale.abs()), paint);
+                  _sampledCapsule(shape, pixelsPerUnit * scale.abs(),
+                      builtIn: builtIn),
+                  paint);
             }
           }
         }
@@ -1828,14 +1830,15 @@ RRect _markCapsuleOutline(Rect box, {required bool builtIn}) {
   return RRect.fromLTRBR(-r, top - r, r, bottom + r, Radius.circular(r));
 }
 
-Path _sampledCapsule(RRect capsule, double density) {
+Path _sampledCapsule(RRect capsule, double density, {required bool builtIn}) {
   final radius = capsule.tlRadiusX;
   final top = Offset(capsule.center.dx, capsule.top + radius);
   final bottom = Offset(capsule.center.dx, capsule.bottom - radius);
-  // Divide each rational quarter arc into four segments at ordinary avatar
-  // sizes. Refine the arcs as the output grows to limit the chord error.
-  var segments = 4;
-  while (radius * density * (1 - math.cos(math.pi / (4 * segments))) > .25) {
+  // The reference uses fewer conic subdivisions for small authored circles.
+  // Refine the arcs as the output grows to limit the chord error.
+  final radiusInPixels = radius * density;
+  var segments = !builtIn && radiusInPixels <= 2 ? 2 : 4;
+  while (radiusInPixels * (1 - math.cos(math.pi / (4 * segments))) > .25) {
     segments *= 2;
   }
   final vertices = <Offset>[];

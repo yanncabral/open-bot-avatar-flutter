@@ -6,6 +6,7 @@
 - Share native subpixel coverage between the flat body and custom capsule marks during transitions.
 - Match Canvas2D edge sampling for native animated custom capsule marks after they replace the body.
 - Match native custom capsule thumbnails to the reference SVG's edge samples.
+- Match the reference conic subdivision for small custom capsules.
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
 - Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.
 - Match Canvas2D sampling for clipped glass and fluffy textures in native exports and live widgets.
