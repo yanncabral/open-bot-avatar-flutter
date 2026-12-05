@@ -54,6 +54,12 @@ class AvatarValidation {
   bool get ok => value != null;
 }
 
+final _typedDefinitions = Expando<AvatarValidation>();
+
+/// Validates an immutable typed definition once for the rendering entry points.
+AvatarValidation validateTypedAvatar(AvatarDefinition definition) =>
+    _typedDefinitions[definition] ??= validateAvatar(definition.toJson());
+
 // Use the reference's ECMAScript whitespace set. Dart's String.trim also
 // strips U+0085, which counts toward the upstream name length.
 final _nameContent = RegExp(r'\S(?:.*\S)?', dotAll: true);

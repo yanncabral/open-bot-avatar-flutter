@@ -2,6 +2,7 @@
 
 - Expose strict validators for built-in state and mood values and names.
 - Validate typed definitions before exporting SVG, vector frames, or CSS scenes.
+- Validate typed definitions when mounting or updating the avatar widget.
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
 - Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.
 - Match Canvas2D sampling for clipped glass and fluffy textures in native exports and live widgets.

@@ -15,6 +15,35 @@ import 'package:open_bot_avatar/src/painter.dart'
 const _coatTimeout = Duration(seconds: 30);
 
 void main() {
+  testWidgets('invalid widget definitions fail and can be replaced',
+      (tester) async {
+    final mug = getAvatarExample('mug')!;
+    final invalid = AvatarDefinition(
+      id: mug.id,
+      name: mug.name,
+      path: mug.path,
+      eyes: const AvatarEyes(x: 200, y: 50, spacing: 16, scale: 1),
+    );
+    final controller = AvatarController();
+    addTearDown(controller.dispose);
+    Future<void> show(AvatarDefinition definition) => tester.pumpWidget(
+        OpenBotAvatar(definition: definition, controller: controller));
+
+    await show(invalid);
+    expect(tester.takeException(), isA<FormatException>());
+    await show(mug);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CustomPaint), findsOneWidget);
+    await show(invalid);
+    expect(tester.takeException(), isA<FormatException>());
+    controller.state = AvatarState.blocked;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    await show(mug);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CustomPaint), findsOneWidget);
+  });
+
   for (final (depth, color) in [
     (0.0, const Color(0xfff4f4f4)),
     (6.0, const Color(0xfff4f4f4)),

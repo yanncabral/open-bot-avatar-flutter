@@ -98,11 +98,11 @@ AvatarVectorFrame buildAvatarFrame({
   return AvatarVectorFrame._(definition.name, List.unmodifiable(commands));
 }
 
-final _vectorDefinitions = Expando<AvatarDefinition>();
-
-AvatarDefinition _validatedVectorDefinition(AvatarDefinition definition) =>
-    _vectorDefinitions[definition] ??=
-        AvatarDefinition.fromJson(definition.toJson());
+AvatarDefinition _validatedVectorDefinition(AvatarDefinition definition) {
+  final validation = validateTypedAvatar(definition);
+  return validation.value ??
+      (throw FormatException(validation.errors.join('\n')));
+}
 
 void _paintFlatFrame(
     _SvgCanvas sink,

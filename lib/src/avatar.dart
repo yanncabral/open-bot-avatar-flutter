@@ -103,6 +103,7 @@ class AvatarController extends ChangeNotifier {
 }
 
 /// An interactive Flutter rendering of an Open Bot Avatar definition.
+/// Definitions must satisfy the version 1 contract.
 class OpenBotAvatar extends StatefulWidget {
   const OpenBotAvatar({
     super.key,
@@ -199,6 +200,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late final Ticker _ticker;
   late final ValueNotifier<AvatarFrame> _frame;
   late AvatarGeometry _geometry;
+  late AvatarValidation _definition;
   final _customMarkCache = AvatarMaterialMarkCache();
   SurfaceRenderer? _surface;
   SurfaceRenderer? _capsuleSurface;
@@ -278,6 +280,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _prepareCoat() {
+    if (!_definition.ok) return;
     final frame = _frame.value;
     final pose = frame.pose;
     final reuse = _mayReuseCoat;
@@ -531,12 +534,23 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _clockOrigin =
         _sharedClockOrigin = math.min(_sharedClockOrigin ?? now, now);
     _prepareFlatResolver();
-    _geometry = AvatarGeometry(widget.definition);
     _ticker = createTicker(_tick);
     _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
+    _setDefinition();
     WidgetsBinding.instance.addObserver(this);
     widget.controller?.addListener(_refresh);
     if (kIsWeb) webFluffyContextEpoch.addListener(_restoreFluffyContext);
+  }
+
+  void _setDefinition() {
+    _definition = validateTypedAvatar(widget.definition);
+    final definition = _definition.value;
+    if (definition == null) {
+      _offscreen = false;
+      _ticker.stop();
+    } else {
+      _geometry = AvatarGeometry(definition);
+    }
   }
 
   void _restoreFluffyContext() {
@@ -569,9 +583,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         oldWidget.renderer != widget.renderer) {
       _customMarkCache.clear();
     }
-    if (oldWidget.definition != widget.definition)
-      _geometry = AvatarGeometry(widget.definition);
-    if (widget.followPointer != oldWidget.followPointer ||
+    final changedDefinition = oldWidget.definition != widget.definition;
+    if (changedDefinition) _setDefinition();
+    if (changedDefinition ||
+        widget.followPointer != oldWidget.followPointer ||
         widget.still != oldWidget.still) {
       _syncPointer(View.maybeOf(context)?.viewId);
     }
@@ -594,7 +609,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (!_usesFlatResolver || _flatResolver != null) return;
     FlatBodyResolver.load().then((resolver) {
       if (!mounted || resolver == null || _flatResolver != null) return;
-      setState(() => _flatResolver = resolver);
+      _flatResolver = resolver;
+      if (_definition.ok) setState(() {});
     });
   }
 
@@ -656,13 +672,12 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         renderer.dispose();
         return;
       }
-      setState(() {
-        if (useEmptyAtlas) {
-          _capsuleSurface = renderer;
-        } else {
-          _surface = renderer;
-        }
-      });
+      if (useEmptyAtlas) {
+        _capsuleSurface = renderer;
+      } else {
+        _surface = renderer;
+      }
+      if (_definition.ok) setState(() {});
     }, onError: (Object error, StackTrace stack) {
       // Backends without runtime effects keep the flat rendering.
     });
@@ -683,6 +698,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _refresh() {
+    if (!_definition.ok) return;
     if (kIsWeb && _material != AvatarMaterial.flat) {
       // State and mood changes invalidate older textures. Continuous gaze
       // updates can keep displaying the last frame while the next uploads.
@@ -1093,7 +1109,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   }
 
   void _syncPointer(int? viewId) {
-    final target = widget.followPointer && !widget.still ? viewId : null;
+    final target =
+        _definition.ok && widget.followPointer && !widget.still ? viewId : null;
     if (_pointer?.viewId == target) return;
     _pointer?.detach(_pointerChanged);
     _pointer =
@@ -1141,6 +1158,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
 
   @override
   Widget build(BuildContext context) {
+    final definition = _definition.value ??
+        (throw FormatException(_definition.errors.join('\n')));
     final result = SizedBox.square(
       dimension: widget.size,
       child: RepaintBoundary(
@@ -1203,7 +1222,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         ),
       ),
     );
-    final label = widget.label ?? widget.definition.name;
+    final label = widget.label ?? definition.name;
     return label.isEmpty
         ? result
         : Semantics(
