@@ -1,6 +1,7 @@
 ## 0.7.13
 
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
+- Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.
 
 
 ## 0.7.12

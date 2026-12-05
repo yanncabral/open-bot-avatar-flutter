@@ -12,7 +12,9 @@ final webFluffyContextEpoch = ValueNotifier(0);
 
 bool get webFluffyCanAnimate => false;
 
-const glassQuantizesVolumeWeights = true;
+// Keep full interpolation weights for the native packed SDF atlas, matching
+// the reference software WebGL sampler for the R16F volume.
+const glassQuantizesVolumeWeights = false;
 
 Uint8List? renderWebFluffy(
   FluffyStrands geometry,

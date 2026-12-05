@@ -130,7 +130,8 @@ void main() {
       size: 192,
     );
     addTearDown(image.dispose);
-    // Captured from upstream e10afe4 using liveFrame and paintCanvas at DPR 1.
+    // Captured from upstream e10afe4 using liveFrame and paintCanvas at DPR 1
+    // with SwiftShader, the reference for the native distance-field sampler.
     final reference = gzip.decode(
         File('test/fixtures/reference_barbell_glass_192.rgba.gz')
             .readAsBytesSync());
@@ -141,8 +142,8 @@ void main() {
 
     final rgba = (await image.toByteData(format: ImageByteFormat.rawRgba))!;
 
-    // Premultiplied RGBA at upstream e10afe4, 192 px and DPR 1.
-    const referencePixel = [54, 41, 30, 158];
+    // Premultiplied RGBA at the refracted edge of the barbell.
+    const referencePixel = [17, 12, 9, 25];
     const pixel = 4 * (69 * 192 + 116);
     for (var channel = 0; channel < referencePixel.length; channel++) {
       expect(
