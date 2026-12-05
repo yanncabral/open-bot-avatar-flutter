@@ -529,6 +529,35 @@ void main() {
     expect(translucent.back, isNot(contains('oba-g13hoq1t')));
   });
 
+  test('celebration ribbons preserve reference colors across the gamut', () {
+    final mug = getAvatarExample('mug')!;
+    // First and last gradient stops from sceneFrame at upstream e10afe4.
+    for (final (color, first, last) in [
+      (0xff000000, '#798d92', '#5c6e76'),
+      (0xffffffff, '#bac1d2', '#707282'),
+      (0xff808080, '#a8bbc4', '#4e505f'),
+      (0xff7f8080, '#a7bbc4', '#4e505f'),
+      (0xff8888aa, '#e1abff', '#4e48b7'),
+      (0xffff0000, '#ffaa68', '#a30053'),
+      (0xff0000ff, '#0095d0', '#25007c'),
+    ]) {
+      final frame = buildAvatarSceneFrame(
+        definition: mug,
+        state: AvatarState.done,
+        time: 1.1,
+        stateAge: 1.1,
+        view: (yaw: .3, pitch: .17),
+        color: Color(color),
+      );
+      final stops = RegExp(r'stop-color="([^"]+)"')
+          .allMatches(frame.back + frame.front)
+          .map((match) => match[1]!);
+      expect(stops, hasLength(147), reason: color.toRadixString(16));
+      expect(stops.first, first, reason: color.toRadixString(16));
+      expect(stops.last, last, reason: color.toRadixString(16));
+    }
+  });
+
   test('scene ribbon gradient IDs survive changes to state marks', () {
     final definition = getAvatarExample('mug')!;
     String front(AvatarPose pose) =>
