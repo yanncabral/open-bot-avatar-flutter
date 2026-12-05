@@ -17,6 +17,7 @@ import 'surface_renderer.dart';
 import 'motion.dart';
 import 'marks.dart';
 import 'ribbons.dart';
+import 'render_resources.dart';
 import 'ribbon_canvas_live.dart';
 import 'srgb.dart';
 import 'volume.dart';
@@ -439,6 +440,8 @@ class AvatarPainter extends CustomPainter {
       this.ribbonImages = const {},
       this.ribbonCanvasLive,
       this.liveBodyImage,
+      this.liveBodyPose,
+      this.fittedCoatBitmap,
       this.liveCoatPending,
       this.markSurfaces = const {},
       this.markImages = const {},
@@ -470,6 +473,8 @@ class AvatarPainter extends CustomPainter {
   final RibbonBitmaps ribbonImages;
   final RibbonCanvasLive? ribbonCanvasLive;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
+  final AvatarPose? Function()? liveBodyPose;
+  final FittedMaterialBitmapCache? fittedCoatBitmap;
   final bool Function()? liveCoatPending;
   final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
@@ -481,7 +486,7 @@ class AvatarPainter extends CustomPainter {
     double side,
   })? _liveView;
 
-  ({Object key, Rect viewport})? _retainedGlassViewport;
+  ({Object key, Rect viewport})? _retainedMaterialViewport;
 
   static double scaleForBody(AvatarPose pose) {
     final marks = pose.marks;
@@ -607,30 +612,36 @@ class AvatarPainter extends CustomPainter {
               density,
               pixelPhase)
           : null;
+      final fittedCache = image != null
+          ? fittedCoatBitmap
+          : material == AvatarMaterial.glass
+              ? renderedSurface?.fittedBitmapCache
+              : null;
+      final texturePose =
+          image == null ? eyePose : liveBodyPose?.call() ?? eyePose;
       if (!kIsWeb &&
           compositeRoot &&
-          material == AvatarMaterial.glass &&
-          renderedSurface != null &&
+          fittedCache != null &&
           canvas is! _SvgCanvas &&
-          _paintRetainedGlass(canvas, renderedSurface, project, eyePose, pose,
-              bounds, side, density, pixelPhase)) {
+          _paintRetainedMaterial(canvas, fittedCache, renderedSurface, image,
+              project, texturePose, pose, bounds, side, density, pixelPhase)) {
         canvas.restore();
         return;
       }
-      var glassViewport = materialViewport;
+      var viewport = materialViewport;
       var viewportPixelRatio = 1.0;
       if (!kIsWeb &&
           retainLiveView &&
           !current.still &&
           !compositeRoot &&
-          material == AvatarMaterial.glass &&
           customMaterial == null &&
-          renderedSurface != null &&
+          (image != null ||
+              material == AvatarMaterial.glass && renderedSurface != null) &&
           canvas is! _SvgCanvas) {
         final transform = canvas.getTransform();
         final pixelOrigin =
             Offset(transform[12], transform[13]) * devicePixelRatio;
-        glassViewport =
+        viewport =
             FlatCanvasFrame.materialViewport(this, side, density, pixelOrigin);
         viewportPixelRatio = devicePixelRatio;
       }
@@ -652,11 +663,14 @@ class AvatarPainter extends CustomPainter {
       if (customImage != null) {
         _drawMaterialImage(bodyCanvas, customImage, opacity: 1);
       } else if (image != null) {
-        _drawMaterialImage(bodyCanvas, image, opacity: color.a);
+        _drawMaterialImage(bodyCanvas, image,
+            opacity: color.a,
+            viewport: viewport,
+            viewportPixelRatio: viewportPixelRatio);
       } else if (renderedSurface != null) {
         flatBitmapCache?.clear();
         _paintSurface(bodyCanvas, renderedSurface, project, eyePose, density,
-            viewport: glassViewport, viewportPixelRatio: viewportPixelRatio);
+            viewport: viewport, viewportPixelRatio: viewportPixelRatio);
       } else {
         _flatVolume(
             bodyCanvas,
@@ -724,9 +738,11 @@ class AvatarPainter extends CustomPainter {
         sp: project.sp);
   }
 
-  bool _paintRetainedGlass(
+  bool _paintRetainedMaterial(
       Canvas canvas,
-      SurfaceRenderer surface,
+      FittedMaterialBitmapCache cache,
+      SurfaceRenderer? surface,
+      AvatarMaterialImage? image,
       _Projection project,
       AvatarPose eyePose,
       AvatarPose pose,
@@ -735,33 +751,37 @@ class AvatarPainter extends CustomPainter {
       double density,
       Offset pixelPhase) {
     final viewKey = (
-      project.cy,
-      project.sy,
-      project.cp,
-      project.sp,
+      eyePose.yaw,
+      eyePose.pitch,
       geometry.eyeShapeInputs(eyePose),
       side,
       density,
       pixelPhase,
     );
-    final previous = _retainedGlassViewport;
+    final previous = _retainedMaterialViewport;
     final viewport = previous?.key == viewKey
         ? previous!.viewport
         : FlatCanvasFrame.materialViewport(this, side, density, pixelPhase,
             retainedView: eyePose);
-    _retainedGlassViewport = (key: viewKey, viewport: viewport);
+    _retainedMaterialViewport = (key: viewKey, viewport: viewport);
     final pixels = viewport.width.toInt();
     if (pixels <= 0 || pixels > 4096) return false;
     // Canvas2D clips and samples the texture before the DOM applies the root.
     // Reuse that fitted bitmap when only lift, roll, or squash has changed.
     final origin = viewport.topLeft - pixelPhase;
-    final layer = surface.retainGlassFrame((viewKey, color, eyeColor), pixels,
+    final layer = cache.obtain((viewKey, image?.image, color, eyeColor), pixels,
         (layerCanvas) {
       layerCanvas
         ..translate(-origin.dx, -origin.dy)
         ..scale(density);
-      _paintSurface(layerCanvas, surface, project, eyePose, density,
-          viewport: Offset.zero & viewport.size);
+      final clip = Offset.zero & viewport.size;
+      if (image == null) {
+        _paintSurface(layerCanvas, surface!, project, eyePose, density,
+            viewport: clip);
+      } else {
+        _drawMaterialImage(layerCanvas, image,
+            opacity: color.a, viewport: clip);
+      }
     });
     canvas.save();
     _applyBitmapRoot(canvas, bounds, pose, side);
@@ -1244,15 +1264,23 @@ class AvatarPainter extends CustomPainter {
   }
 
   void _drawMaterialImage(Canvas canvas, AvatarMaterialImage image,
-      {required double opacity}) {
+      {required double opacity,
+      Rect? viewport,
+      double viewportPixelRatio = 1}) {
+    final paint = Paint()
+      ..filterQuality = FilterQuality.low
+      ..color = Color.from(alpha: opacity, red: 1, green: 1, blue: 1);
+    if (viewport != null &&
+        drawMaterialQuad(canvas, image.image, image.bounds, viewport, paint,
+            pixelRatio: viewportPixelRatio)) {
+      return;
+    }
     canvas.drawImageRect(
         image.image,
         Rect.fromLTWH(
             0, 0, image.image.width.toDouble(), image.image.height.toDouble()),
         image.bounds,
-        Paint()
-          ..filterQuality = FilterQuality.low
-          ..color = Color.from(alpha: opacity, red: 1, green: 1, blue: 1));
+        paint);
   }
 
   void _marks(
@@ -1469,6 +1497,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.flatCanvasLive != flatCanvasLive ||
       oldDelegate.retainLiveView != retainLiveView ||
       oldDelegate.materialViewport != materialViewport ||
+      oldDelegate.fittedCoatBitmap != fittedCoatBitmap ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
       oldDelegate.ribbonImages != ribbonImages ||

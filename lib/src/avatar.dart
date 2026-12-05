@@ -203,12 +203,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   SurfaceRenderer? _surface;
   FlatBodyResolver? _flatResolver;
   final _flatBitmapCache = FlatBodyBitmapCache();
+  final _fittedCoatBitmap = FittedMaterialBitmapCache();
   final _flatCanvasLive = kIsWeb ? FlatCanvasLive() : null;
   (AvatarBehavior, AvatarMood)? _browserMaterialLook;
   final _ribbonCanvasLive = kIsWeb ? RibbonCanvasLive() : null;
   final _sceneLayerCache = AvatarSceneLayerCache();
   FluffyBodyImage? _coat;
-  ({_CoatKey key, FluffyBodyImage coat})? _previousCoat;
+  ({_CoatKey key, FluffyBodyImage coat, AvatarPose pose})? _previousCoat;
   _CoatKey? _coatKey;
   AvatarPose? _coatPose;
   double _coatChangedAt = 0;
@@ -260,6 +261,21 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             )
           : null;
 
+  // While a compatible replacement is being prepared, keep drawing the coat
+  // from the previous view rather than briefly switching to the flat renderer.
+  ({FluffyBodyImage coat, AvatarPose pose})? get _displayedCoat {
+    if (_coat case final coat?) return (coat: coat, pose: _coatPose!);
+    final saved = _previousCoat;
+    if (!kIsWeb &&
+        !_still &&
+        (_coatPending || !_coatAttempted) &&
+        saved != null &&
+        saved.key.style == _coatKey?.style) {
+      return (coat: saved.coat, pose: saved.pose);
+    }
+    return null;
+  }
+
   void _prepareCoat() {
     final frame = _frame.value;
     final pose = frame.pose;
@@ -279,6 +295,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       key = previous;
     }
     if (previous != key) {
+      if (previous?.style != key?.style) _fittedCoatBitmap.clear();
       if (restored != null) {
         _previousCoat = null;
       } else if (saved != null &&
@@ -288,13 +305,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
       }
       if (_coat case final coat?) {
         if (key != null && previous?.style == key.style) {
-          _previousCoat = (key: previous!, coat: coat);
+          _previousCoat = (key: previous!, coat: coat, pose: _coatPose!);
         } else {
           coat.image.dispose();
         }
       }
       _coatKey = restored?.key ?? key;
-      _coatPose = key == null ? null : pose;
+      _coatPose = restored?.pose ?? (key == null ? null : pose);
       _coatChangedAt = _time;
       _coatAttempted = restored != null;
       _coat = restored?.coat;
@@ -410,7 +427,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
             coat != null &&
             _previousCoat == null &&
             _coatKey?.style == request.style) {
-          _previousCoat = (key: request, coat: coat);
+          _previousCoat = (key: request, coat: coat, pose: pose);
         } else {
           coat?.image.dispose();
         }
@@ -1131,7 +1148,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 surface: _surface,
                 liveBodyImage: _customMaterial == null &&
                         _material == AvatarMaterial.fluffy
-                    ? () => _coat
+                    ? () => _displayedCoat?.coat
+                    : null,
+                liveBodyPose: !kIsWeb && _material == AvatarMaterial.fluffy
+                    ? () => _displayedCoat?.pose
+                    : null,
+                fittedCoatBitmap: !kIsWeb && _material == AvatarMaterial.fluffy
+                    ? _fittedCoatBitmap
                     : null,
                 liveCoatPending:
                     browserCanvas && _material == AvatarMaterial.fluffy
@@ -1168,6 +1191,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _clearMarkSurfaces();
     _customMarkCache.clear();
     _flatBitmapCache.clear();
+    _fittedCoatBitmap.clear();
     _flatCanvasLive?.dispose();
     _ribbonCanvasLive?.dispose();
     _sceneLayerCache.clear();

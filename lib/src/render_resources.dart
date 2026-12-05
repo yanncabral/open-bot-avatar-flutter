@@ -43,6 +43,34 @@ Future<Image> decodeRenderPixels(
   }
 }
 
+/// Owns a fitted bitmap independently of the untransformed material texture.
+class FittedMaterialBitmapCache {
+  ({Object key, Image image})? _frame;
+
+  Image obtain(Object key, int side, void Function(Canvas) paint) {
+    final previous = _frame;
+    if (previous?.key == key) return previous!.image;
+
+    final recorder = PictureRecorder();
+    Picture? picture;
+    try {
+      paint(Canvas(recorder));
+      picture = recorder.endRecording();
+      final image = picture.toImageSync(side, side);
+      previous?.image.dispose();
+      _frame = (key: key, image: image);
+      return image;
+    } finally {
+      (picture ?? recorder.endRecording()).dispose();
+    }
+  }
+
+  void clear() {
+    _frame?.image.dispose();
+    _frame = null;
+  }
+}
+
 // When Canvas2D must clip a transformed bitmap quad against its fitted
 // viewport, the texture coordinates follow the snapped triangle vertices.
 bool drawMaterialQuad(

@@ -203,6 +203,64 @@ void main() {
     expect(browser.hasTexture, isFalse);
   }, skip: !kIsWeb);
 
+  testWidgets('native fluffy widget reuses the fitted Canvas2D coat',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final definition =
+        avatarGallery.firstWhere((avatar) => avatar.id == 'shield');
+    final pose = computeAvatarPose(
+        avatarId: definition.id,
+        state: AvatarState.working,
+        view: (yaw: .65, pitch: .26),
+        time: .5,
+        stateAge: .5);
+    final controller = AvatarController(
+        state: AvatarStateDefinition(id: 'fitted-coat', builder: (_) => pose));
+    addTearDown(controller.dispose);
+    final host = GlobalKey();
+    await tester.pumpWidget(Center(
+      child: RepaintBoundary(
+        key: host,
+        child: OpenBotAvatar(
+          definition: definition,
+          controller: controller,
+          size: 96,
+          material: AvatarMaterial.fluffy,
+          color: avatarGalleryColors[definition.id]!,
+          reducedMotion: false,
+        ),
+      ),
+    ));
+    await tester.runAsync(() async {
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+              as AvatarPainter;
+      final clock = Stopwatch()..start();
+      while (painter().liveBodyImage?.call() == null &&
+          clock.elapsed < _coatTimeout) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(painter().liveBodyImage?.call(), isNotNull);
+      final boundary =
+          host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage();
+      try {
+        final bytes = (await image.toByteData())!;
+        const pixel = 4 * (84 * 96 + 44);
+        // Upstream e10afe4 at DPR 1, after the CSS root transform.
+        const expected = [4, 20, 40, 60];
+        for (var channel = 0; channel < expected.length; channel++) {
+          expect(bytes.getUint8(pixel + channel), closeTo(expected[channel], 3),
+              reason: 'channel $channel');
+        }
+      } finally {
+        image.dispose();
+      }
+    });
+  }, skip: kIsWeb);
+
   for (final (ratio, renderOverlay, x, y, reference) in [
     (1.0, false, 43, 80, [100, 129, 160, 188]),
     (2.0, false, 74, 154, [35, 45, 57, 71]),
@@ -1251,7 +1309,12 @@ void main() {
       expect(painter().liveBodyImage?.call()?.image, same(coat));
       controller.view = (yaw: .8, pitch: 0);
       await tester.pump();
-      expect(painter().liveBodyImage?.call(), isNull);
+      if (kIsWeb) {
+        expect(painter().liveBodyImage?.call(), isNull);
+      } else {
+        expect(painter().liveBodyImage?.call()?.image, same(coat));
+        expect(painter().liveBodyPose?.call()?.yaw, lessThan(0));
+      }
       // Move away from the in-flight pose and back within its tolerance
       // without letting a second raster job start.
       controller.view = (yaw: .001, pitch: 0);
@@ -1263,7 +1326,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         await tester.pump();
         turnedCoat = painter().liveBodyImage?.call()?.image;
-      } while (turnedCoat == null && DateTime.now().isBefore(turnDeadline));
+      } while ((turnedCoat == null || identical(turnedCoat, coat)) &&
+          DateTime.now().isBefore(turnDeadline));
       expect(turnedCoat, isNotNull);
       expect(turnedCoat, isNot(same(coat)));
       await tester.pumpWidget(const SizedBox());

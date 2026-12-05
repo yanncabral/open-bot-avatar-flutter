@@ -319,8 +319,8 @@ Future<Image> renderAvatarImage({
     }
     Rect? materialViewport;
     if (!kIsWeb &&
-        surface != null &&
-        material == AvatarMaterial.glass &&
+        (bodyImage != null ||
+            surface != null && material == AvatarMaterial.glass) &&
         !still) {
       if (clip != null) {
         materialViewport =

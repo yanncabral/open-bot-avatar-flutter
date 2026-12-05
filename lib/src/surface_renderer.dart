@@ -77,7 +77,7 @@ class SurfaceRenderer {
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
   _SurfaceRaster? _bodyRaster;
-  ({Object key, Image image})? _retainedGlass;
+  final fittedBitmapCache = FittedMaterialBitmapCache();
   Image? _glassSockets;
   List<String>? _glassSocketShape;
   final _glassEyeTiles = <String, FluffySocket>{};
@@ -165,24 +165,6 @@ class SurfaceRenderer {
       plainPill: plainPill,
       eyeScale: eyeScale,
     );
-  }
-
-  Image retainGlassFrame(Object key, int side, void Function(Canvas) paint) {
-    final previous = _retainedGlass;
-    if (previous?.key == key) return previous!.image;
-
-    final recorder = PictureRecorder();
-    Picture? picture;
-    try {
-      paint(Canvas(recorder));
-      picture = recorder.endRecording();
-      final image = picture.toImageSync(side, side);
-      previous?.image.dispose();
-      _retainedGlass = (key: key, image: image);
-      return image;
-    } finally {
-      (picture ?? recorder.endRecording()).dispose();
-    }
   }
 
   bool get highQuality => _atlas.key.$2;
@@ -559,7 +541,7 @@ class SurfaceRenderer {
   void dispose() {
     _dye?.image.dispose();
     _bodyRaster?.image.dispose();
-    _retainedGlass?.image.dispose();
+    fittedBitmapCache.clear();
     _glassSockets?.dispose();
     _glassEyeTiles.clear();
     _body.dispose();

@@ -2,7 +2,8 @@
 
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
 - Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.
-- Match Canvas2D sampling for clipped glass textures in native exports and retain fitted textures in live widgets.
+- Match Canvas2D sampling for clipped glass and fluffy textures in native exports and live widgets.
+- Keep the last compatible native fluffy coat visible while its replacement renders.
 
 
 ## 0.7.12
