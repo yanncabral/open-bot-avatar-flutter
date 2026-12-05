@@ -12,6 +12,8 @@ final webFluffyContextEpoch = ValueNotifier(0);
 
 bool get webFluffyCanAnimate => false;
 
+const glassQuantizesVolumeWeights = true;
+
 Uint8List? renderWebFluffy(
   FluffyStrands geometry,
   List<FluffySocket> sockets,

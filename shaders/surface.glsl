@@ -76,7 +76,8 @@ float mapSDF(vec3 p) {
   // Match the texel-center mapping and subtexel weights of the reference's
   // filtered 3D texture when sampling the packed 2D atlas.
   texel = (texel + .5) / atlas.xyz * atlas.xyz - .5;
-  texel = clamp(floor(texel * 256. + .5) / 256., vec3(0.), atlas.xyz - 1.);
+  if (quantizeVolumeWeights > .5) texel = floor(texel * 256. + .5) / 256.;
+  texel = clamp(texel, vec3(0.), atlas.xyz - 1.);
 #endif
   float z = floor(texel.z);
   float sdInsidePos = mix(readPlane(texel.xy, z),

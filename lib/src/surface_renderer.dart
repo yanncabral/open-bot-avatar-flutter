@@ -8,6 +8,8 @@ import 'volume.dart';
 import 'render_resources.dart';
 import 'fiber_texture.dart';
 import 'fluffy_socket.dart';
+import 'fluffy_webgl_stub.dart' if (dart.library.js_interop) 'fluffy_webgl.dart'
+    show glassQuantizesVolumeWeights;
 import 'dye_ramp.dart';
 import 'srgb.dart';
 
@@ -290,6 +292,8 @@ class SurfaceRenderer {
       _dyeColor = pigment;
     }
     var values = <double>[
+      if (_fibers == null) glassQuantizesVolumeWeights ? 1 : 0,
+
       field.gridX.toDouble(),
       field.gridY.toDouble(),
       field.gridZ.toDouble(),

@@ -15,6 +15,7 @@ import 'volume.dart';
 
 part 'fluffy_webgl_bindings.dart';
 part 'fluffy_webgl_shaders.dart';
+part 'glass_sampling_web.dart';
 
 _WebCoat? _renderer;
 ({_Canvas canvas, _Gl gl})? _context;

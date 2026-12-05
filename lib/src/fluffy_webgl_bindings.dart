@@ -54,6 +54,7 @@ extension type _Gl(JSObject _) implements JSObject {
   external void deleteShader(JSObject shader);
   external void deleteProgram(JSObject program);
   external void drawElements(int mode, int count, int type, int offset);
+  external void drawArrays(int mode, int first, int count);
   external void drawArraysInstanced(
       int mode, int first, int count, int instances);
   external void readPixels(int x, int y, int width, int height, int format,
@@ -61,21 +62,13 @@ extension type _Gl(JSObject _) implements JSObject {
   external int getError();
   external void activeTexture(int unit);
   external JSObject createTexture();
+  external void deleteTexture(JSObject texture);
   external void bindTexture(int target, JSObject texture);
   external void texParameteri(int target, int key, int value);
   external void texImage2D(int target, int level, int internalformat, int width,
       int height, int border, int format, int type, JSUint8Array pixels);
-  external void texImage3D(
-      int target,
-      int level,
-      int internalformat,
-      int width,
-      int height,
-      int depth,
-      int border,
-      int format,
-      int type,
-      JSUint8Array pixels);
+  external void texImage3D(int target, int level, int internalformat, int width,
+      int height, int depth, int border, int format, int type, JSObject pixels);
   external void generateMipmap(int target);
   external void pixelStorei(int name, int value);
   external void uniform4fv(JSObject? location, JSFloat32Array data);

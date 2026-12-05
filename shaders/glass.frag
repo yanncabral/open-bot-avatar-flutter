@@ -4,6 +4,7 @@ out vec4 result;
 
 // Sample the seated eye distance tiles in the shared surface code.
 #define GLASS_FIELD_24_BIT
+uniform float quantizeVolumeWeights;
 #include "surface.glsl"
 
 const float IOR = 1.50;

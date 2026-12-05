@@ -1,3 +1,8 @@
+## 0.7.2
+
+- Match the browser’s R16F interpolation precision when sampling the glass distance field.
+
+
 ## 0.7.1
 
 - Match the reference SVG slice trace order and relative coordinates, eliminating edge coverage differences in the tested flat Web animation frames.
