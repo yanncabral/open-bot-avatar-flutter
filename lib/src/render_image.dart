@@ -232,16 +232,13 @@ Future<Image> renderAvatarImage({
       }
     }
     // Compose the material and its ribbons with the browser's image sampling.
-    final hasFluffyCoat = material == AvatarMaterial.fluffy &&
-        bodyImage != null &&
-        surface == null;
-    final hasGlassBody =
-        material == AvatarMaterial.glass && surface != null && marks.isEmpty;
     if (kIsWeb &&
         !still &&
-        (hasFluffyCoat || hasGlassBody) &&
-        markSurfaces.isEmpty &&
-        customMaterial == null) {
+        customMaterial == null &&
+        (bodyImage != null ||
+            surface != null ||
+            markImages.isNotEmpty ||
+            markSurfaces.isNotEmpty)) {
       final capture = FlatCanvasFrame.capture(
           AvatarPainter(
             geometry: geometry,
@@ -254,11 +251,16 @@ Future<Image> renderAvatarImage({
             surface: surface,
             devicePixelRatio: density,
             markImages: markImages,
+            markSurfaces: markSurfaces,
           ),
           logicalSize);
-      final image = await rasterizeMaterialCanvas(capture, pixelSize, density,
-          origin: pixelOrigin, clip: pixelClip);
-      if (image != null) return image;
+      try {
+        final image = await rasterizeMaterialCanvas(capture, pixelSize, density,
+            origin: pixelOrigin, clip: pixelClip);
+        if (image != null) return image;
+      } finally {
+        capture.disposeImages();
+      }
     }
     if (kIsWeb &&
         !current.still &&

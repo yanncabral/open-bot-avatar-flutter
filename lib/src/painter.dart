@@ -1169,16 +1169,22 @@ class AvatarPainter extends CustomPainter {
         _drawMaterialImage(canvas, image, opacity: color.a);
       } else if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
         final renderer = surface;
-        if (canvas is _SvgCanvas) {
-          canvas.drawMarkCapsule(capsule, fill, builtIn: builtIn);
-        } else if (renderer == null ||
-            !renderer.capsule(canvas, capsule, color, pixelsPerUnit)) {
-          canvas.drawRRect(_markCapsuleOutline(capsule, builtIn: builtIn),
-              Paint()..color = fill);
+        final shaded = (canvas is! _SvgCanvas ||
+                canvas is _FlatCanvasCapture) &&
+            (renderer?.capsule(canvas, capsule, color, pixelsPerUnit) ?? false);
+        if (!shaded) {
+          if (canvas is _SvgCanvas) {
+            canvas.drawMarkCapsule(capsule, fill, builtIn: builtIn);
+          } else {
+            canvas.drawRRect(_markCapsuleOutline(capsule, builtIn: builtIn),
+                Paint()..color = fill);
+          }
         }
       } else if (outline != null) {
         final renderer = markSurfaces[outlineKey];
-        if (part.svg case final source? when canvas is _SvgCanvas) {
+        if (renderer != null && canvas is _FlatCanvasCapture) {
+          renderer.outlineMark(canvas, color, pixelsPerUnit);
+        } else if (part.svg case final source? when canvas is _SvgCanvas) {
           canvas.drawSourcePath(outline, Paint()..color = fill, source);
         } else if (renderer == null) {
           canvas.drawPath(outline, Paint()..color = fill);

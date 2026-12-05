@@ -1,3 +1,8 @@
+## 0.7.5
+
+- Composite fluffy and glass state-mark textures in Canvas2D for Web exports, including frames where the marks replace the body.
+
+
 ## 0.7.4
 
 - Composite Web glass exports with the same fitted Canvas2D bounds as the source renderer when the body is visible and no state marks are present.

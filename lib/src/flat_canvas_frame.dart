@@ -55,7 +55,8 @@ FlatThumbnail captureFlatThumbnail(
 }
 
 class FlatCanvasFrame {
-  FlatCanvasFrame._(this.draws, this.bounds, this.cap);
+  FlatCanvasFrame._(this.draws, this.bounds, this.cap,
+      [this._images = const []]);
 
   static FlatCanvasFrame capture(AvatarPainter painter, double? sliceSize,
       {AvatarPose? retainedView,
@@ -88,22 +89,34 @@ class FlatCanvasFrame {
         surface: ribbonsOnly ? null : painter.surface,
         devicePixelRatio: painter.devicePixelRatio,
         markImages: ribbonsOnly ? const {} : painter.markImages,
+        markSurfaces: ribbonsOnly ? const {} : painter.markSurfaces,
         color: painter.color,
         eyeColor: painter.eyeColor,
         flatThumbnail: painter.flatThumbnail,
       ).paint(sink, const Size.square(100));
+      // Fit the flat silhouettes with the material's margin, independent
+      // of the transparent pixels around its textures.
+      final bounds = sink._images.isEmpty
+          ? sink.bounds
+          : capture(painter, sliceSize, ribbonsOnly: true).bounds?.inflate(3);
+      return FlatCanvasFrame._(sink.draws, bounds,
+          painter.geometry.extent(painter.depth), sink._images.values.toList());
+    } catch (_) {
+      for (final image in sink._images.values) {
+        image.dispose();
+      }
+      rethrow;
     } finally {
       viewFrame?.dispose();
     }
-    // The reference fits the flat silhouettes, then adds the coat's margin.
-    // Including the texture's transparent square changes the sampling grid
-    // after Canvas2D rounds the fitted bitmap origin.
-    final hasMaterial = painter.bodyImage != null || painter.surface != null;
-    final bounds = !ribbonsOnly && hasMaterial
-        ? capture(painter, sliceSize, ribbonsOnly: true).bounds?.inflate(3)
-        : sink.bounds;
-    return FlatCanvasFrame._(
-        sink.draws, bounds, painter.geometry.extent(painter.depth));
+  }
+
+  final List<ui.Image> _images;
+
+  void disposeImages() {
+    for (final image in _images) {
+      image.dispose();
+    }
   }
 
   final List<FlatCanvasDraw> draws;
@@ -148,6 +161,7 @@ class _FlatCanvasCapture extends _SvgCanvas {
   final List<RibbonPiece>? ribbonPieces;
 
   final draws = <FlatCanvasDraw>[];
+  final _images = Map<ui.Image, ui.Image>.identity();
   Rect? bounds;
   Rect? localBoundsOverride;
   FlatCanvasLayer? _layer;
@@ -225,8 +239,12 @@ class _FlatCanvasCapture extends _SvgCanvas {
 
   @override
   void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {
+    if (ribbonsOnly) return;
+    // A later capsule can evict this texture before the browser reads it.
+    final retained = _images.putIfAbsent(image, image.clone);
     _capture(dst,
-        bitmap: (image: image, source: src, target: dst), color: paint.color);
+        bitmap: (image: retained, source: src, target: dst),
+        color: paint.color);
   }
 
   @override
