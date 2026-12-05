@@ -3,6 +3,7 @@
 uniform vec2 tileSize;
 uniform vec2 drawOrigin;
 uniform float pixelsPerUnit;
+uniform float roundCoverageUp;
 uniform sampler2D samples;
 out vec4 result;
 
@@ -15,6 +16,9 @@ void main() {
     texture(samples, uv + vec2(0., .5)) +
     texture(samples, uv + vec2(.5, .5))
   );
-  // Resolve into 8-bit premultiplied channels using the reference rounding.
-  result = floor(resolved * 255. + .5001) / 255.;
+  // The fitted Canvas2D bitmap rounds coverage up, including 3/4 to 192.
+  vec4 bytes = resolved * 255.;
+  result = (roundCoverageUp > .5
+      ? ceil(bytes - .0001)
+      : floor(bytes + .5001)) / 255.;
 }

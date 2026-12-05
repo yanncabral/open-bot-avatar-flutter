@@ -106,7 +106,8 @@ class FlatBodyResolver {
   Image resolve(Picture body, Rect pixels, double density, Offset pixelPhase) {
     final atlas = _bake(body, pixels, density, pixelPhase);
     try {
-      final shader = _shader(atlas, pixels, density, pixelPhase);
+      final shader =
+          _shader(atlas, pixels, density, pixelPhase, roundCoverageUp: !kIsWeb);
       try {
         return _stamp(shader, pixels, density, pixelPhase);
       } finally {
@@ -122,7 +123,8 @@ class FlatBodyResolver {
       Size(pixels.width / density, pixels.height / density);
 
   FragmentShader _shader(
-      Image atlas, Rect pixels, double density, Offset pixelPhase) {
+      Image atlas, Rect pixels, double density, Offset pixelPhase,
+      {bool roundCoverageUp = false}) {
     final origin = (pixels.topLeft - pixelPhase) / density;
     return _program.fragmentShader()
       ..setFloat(0, pixels.width)
@@ -130,6 +132,7 @@ class FlatBodyResolver {
       ..setFloat(2, origin.dx)
       ..setFloat(3, origin.dy)
       ..setFloat(4, density)
+      ..setFloat(5, roundCoverageUp ? 1 : 0)
       ..setImageSampler(0, atlas);
   }
 

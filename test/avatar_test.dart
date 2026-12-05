@@ -203,6 +203,60 @@ void main() {
     expect(browser.hasTexture, isFalse);
   }, skip: !kIsWeb);
 
+  testWidgets('native flat widget resolves the eye edge once', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final definition = getAvatarExample('mug')!;
+    final pose = computeAvatarPose(
+        avatarId: definition.id,
+        state: AvatarState.idle,
+        view: (yaw: .65, pitch: .26),
+        time: .5,
+        stateAge: .5);
+    final controller = AvatarController(
+        state: AvatarStateDefinition(id: 'flat-eye', builder: (_) => pose));
+    addTearDown(controller.dispose);
+    final host = GlobalKey();
+    await tester.pumpWidget(Center(
+      child: TickerMode(
+        enabled: false,
+        child: RepaintBoundary(
+          key: host,
+          child: OpenBotAvatar(
+            definition: definition,
+            controller: controller,
+            size: 96,
+            color: avatarGalleryColors[definition.id]!,
+            reducedMotion: false,
+          ),
+        ),
+      ),
+    ));
+    await tester.runAsync(() async {
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+              as AvatarPainter;
+      final clock = Stopwatch()..start();
+      while (painter().flatResolver == null && clock.elapsed < _coatTimeout) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+      expect(painter().flatResolver, isNotNull);
+      final boundary =
+          host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage();
+      try {
+        final bytes = (await image.toByteData())!;
+        const pixel = 4 * (25 * 96 + 45);
+        // Canvas2D at DPR 1 after applying the upstream CSS root transform.
+        expect(bytes.getUint8(pixel), closeTo(191, 3));
+        expect(bytes.getUint8(pixel + 3), 255);
+      } finally {
+        image.dispose();
+      }
+    });
+  }, skip: kIsWeb);
+
   testWidgets('native fluffy widget reuses the fitted Canvas2D coat',
       (tester) async {
     tester.view.devicePixelRatio = 1;

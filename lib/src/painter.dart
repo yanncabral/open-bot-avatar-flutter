@@ -683,8 +683,9 @@ class AvatarPainter extends CustomPainter {
                     ? null
                     : side,
             antialias: recorder == null,
-            eyeAntialias: modelBounds != null &&
-                FlatBodyResolver.sampleScale(modelBounds) > 1,
+            eyeAntialias: !kIsWeb ||
+                modelBounds != null &&
+                    FlatBodyResolver.sampleScale(modelBounds) > 1,
             visibility: _liveScene ? visibility : null);
       }
       bodyCanvas.restore();
@@ -878,7 +879,7 @@ class AvatarPainter extends CustomPainter {
       final recorder = ui.PictureRecorder();
       _flatVolume(Canvas(recorder), project, volume, eyePose, side,
           antialias: false,
-          eyeAntialias: FlatBodyResolver.sampleScale(pixels) > 1);
+          eyeAntialias: kIsWeb && FlatBodyResolver.sampleScale(pixels) > 1);
       final picture = recorder.endRecording();
       try {
         bitmap = resolver.resolve(picture, pixels, density, pixelPhase);
@@ -1105,7 +1106,7 @@ class AvatarPainter extends CustomPainter {
     final eyePaint = Paint()
       ..color = srgbColor(eyeColor)
       // Preserve partial eye coverage in the enlarged sample atlas.
-      ..isAntiAlias = antialias || eyeAntialias || !kIsWeb;
+      ..isAntiAlias = antialias || eyeAntialias;
     if (happy) {
       eyePaint
         ..style = PaintingStyle.stroke
