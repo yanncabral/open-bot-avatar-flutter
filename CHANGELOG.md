@@ -1,3 +1,8 @@
+## 0.7.6
+
+- Use fitted Canvas2D textures for live fluffy and glass widgets on Web, and discard stale textures when the controller changes.
+
+
 ## 0.7.5
 
 - Composite fluffy and glass state-mark textures in Canvas2D for Web exports, including frames where the marks replace the body.
