@@ -584,7 +584,36 @@ class AvatarPainter extends CustomPainter {
             ribbonImages;
     final svg = canvas is _SvgCanvas && canvas.commands == null ? canvas : null;
     final svgRoot = svg?._beginFrameTransform(bounds, pose) ?? false;
-    _ribbons(canvas, ribbons,
+    // The reference resolves coverage after the back ribbons, flat body
+    // and front ribbons have all drawn to the same multisample surface.
+    final unified = flatResolver != null &&
+        !kIsWeb &&
+        !_liveScene &&
+        canvas is! _SvgCanvas &&
+        material == AvatarMaterial.flat &&
+        customMaterial == null &&
+        color.a == 1 &&
+        ribbons.isNotEmpty &&
+        layers.isEmpty &&
+        surface == null &&
+        bodyImage == null &&
+        liveBodyImage == null &&
+        _usesNormalEyeBounds(eyePose) &&
+        bodyScale > 0;
+    final unifiedBounds = unified
+        ? FlatBodyResolver.pixelBounds(
+            _flatBodyExtent(volume, project, pose, bodyScale)
+                .expandToInclude(sliceContourBounds(
+                    [for (final ribbon in ribbons) ribbon.points]))
+                .intersect(canvas.getLocalClipBounds()),
+            density,
+            pixelPhase)
+        : null;
+    final unifiedRecorder = unifiedBounds == null ? null : ui.PictureRecorder();
+    final unifiedCanvas =
+        unifiedRecorder == null ? canvas : Canvas(unifiedRecorder);
+    _ribbons(unifiedCanvas, ribbons,
+        sampleTogether: unifiedRecorder != null,
         front: false,
         image: layers[false],
         samplingDensity: density,
@@ -599,7 +628,8 @@ class AvatarPainter extends CustomPainter {
           ? _customBody(finish, volume, pose, project, density)
           : null;
       final resolver = flatResolver;
-      final modelBounds = resolver != null &&
+      final modelBounds = unifiedRecorder == null &&
+              resolver != null &&
               canvas is! _SvgCanvas &&
               renderedSurface == null &&
               image == null &&
@@ -649,7 +679,7 @@ class AvatarPainter extends CustomPainter {
           modelBounds != null &&
           FlatBodyResolver.sampleScale(modelBounds, preferred: 5) == 5;
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
-      final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
+      final bodyCanvas = recorder == null ? unifiedCanvas : Canvas(recorder);
       bodyCanvas.save();
       if (svgRoot) {
         svg!._matrix = _SvgCanvas._identity;
@@ -685,8 +715,9 @@ class AvatarPainter extends CustomPainter {
                 : flatThumbnail
                     ? null
                     : side,
-            antialias: recorder == null,
-            eyeAntialias: !sampleAtFive &&
+            antialias: recorder == null && unifiedRecorder == null,
+            eyeAntialias: unifiedRecorder == null &&
+                !sampleAtFive &&
                 (!kIsWeb ||
                     modelBounds != null &&
                         FlatBodyResolver.sampleScale(modelBounds) > 1),
@@ -705,11 +736,24 @@ class AvatarPainter extends CustomPainter {
         }
       }
     }
-    _ribbons(canvas, ribbons,
+    _ribbons(unifiedCanvas, ribbons,
+        sampleTogether: unifiedRecorder != null,
         front: true,
         image: layers[true],
         samplingDensity: density,
         samplingPhase: pixelPhase);
+    if (unifiedRecorder != null) {
+      final picture = unifiedRecorder.endRecording();
+      try {
+        flatResolver!.paint(
+            canvas, picture, unifiedBounds!, density, pixelPhase,
+            precision:
+                FlatBodyResolver.sampleScale(unifiedBounds, preferred: 7),
+            roundCoverageUp: true);
+      } finally {
+        picture.dispose();
+      }
+    }
     _marks(canvas, current, bounds, density);
     if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
@@ -1406,6 +1450,7 @@ class AvatarPainter extends CustomPainter {
 
   void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
       {required bool front,
+      bool sampleTogether = false,
       ({ui.Image image, Rect bounds})? image,
       double samplingDensity = 0,
       Offset samplingPhase = Offset.zero}) {
@@ -1418,10 +1463,13 @@ class AvatarPainter extends CustomPainter {
     // decimals. The live canvas uses the original floating-point vertices.
     Offset scenePoint(Offset point) =>
         Offset(eyePathCoordinate(point.dx), eyePathCoordinate(point.dy));
-    final resolver =
-        !kIsWeb && !_liveScene && samplingDensity > 0 && canvas is! _SvgCanvas
-            ? flatResolver
-            : null;
+    final resolver = !sampleTogether &&
+            !kIsWeb &&
+            !_liveScene &&
+            samplingDensity > 0 &&
+            canvas is! _SvgCanvas
+        ? flatResolver
+        : null;
     final layer = pieces.where((piece) => piece.front == front).toList();
     if (layer.isEmpty) return;
     Rect? layerPixels;
@@ -1466,7 +1514,7 @@ class AvatarPainter extends CustomPainter {
         continue;
       }
       final List<Offset> points;
-      if (layerRecorder != null) {
+      if (layerRecorder != null || sampleTogether) {
         points = [
           for (final point in piece.points)
             Offset(snap(point.dx, samplingPhase.dx),
@@ -1491,7 +1539,7 @@ class AvatarPainter extends CustomPainter {
               colors,
               [0, .5, 1]);
         }
-        if (layerRecorder != null) {
+        if (layerRecorder != null || sampleTogether) {
           layerCanvas.drawPath(path, paint..isAntiAlias = false);
           continue;
         }

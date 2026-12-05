@@ -145,6 +145,32 @@ void main() {
     }
   });
 
+  test('native flat exports share coverage between the body and ribbons',
+      () async {
+    // Canvas2D at DPR 1, from upstream e10afe4. The front ribbon meets the
+    // silhouette at (69, 37) and the back ribbon at (74, 69).
+    final mug = getAvatarExample('mug')!;
+    for (final (state, time, samples) in [
+      (AvatarState.working, 2.6, [(74, 69, 128), (0, 48, 255)]),
+      (AvatarState.done, 1.1, [(69, 37, 255), (45, 11, 192), (75, 13, 255)]),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: mug,
+        state: state,
+        time: time,
+        stateAge: time,
+        view: (yaw: .65, pitch: .26),
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      for (final (x, y, expected) in samples) {
+        expect(data.getUint8((y * 96 + x) * 4 + 3), closeTo(expected, 2),
+            reason: '${state.name} alpha at ($x, $y)');
+      }
+    }
+  });
+
   test('glass export matches the reference clipped texture quad', () async {
     // SwiftShader and Canvas2D at DPR 1, from upstream e10afe4.
     for (final (id, x, y, expected) in [
