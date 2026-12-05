@@ -62,6 +62,47 @@ void main() {
       }
     }
   });
+
+  test('flat gallery exports track the native reference coverage', () async {
+    // Straight RGBA from liveFrame and paintCanvas at upstream e10afe4.
+    // Rasterized with Chromium SwiftShader at DPR 1 on a transparent canvas.
+    const size = 96;
+    const stride = size * size * 4;
+    const frames = [
+      ('palette', AvatarState.idle, .37, .2, .1),
+      ('watering-can', AvatarState.idle, .37, .2, .1),
+      ('camera', AvatarState.done, 1.1, 1.4, .35),
+    ];
+    final definitions = {
+      for (final avatar in [...avatarExamples, ...avatarGallery])
+        avatar.id: avatar,
+    };
+    final expected = Uint8List.fromList(gzip.decode(
+      File('test/fixtures/reference_flat_gallery_96.rgba.gz').readAsBytesSync(),
+    ));
+    expect(expected, hasLength(stride * frames.length));
+    for (final (index, (id, state, time, yaw, pitch)) in frames.indexed) {
+      final image = await renderAvatarImage(
+        definition: definitions[id]!,
+        state: state,
+        time: time,
+        stateAge: time,
+        view: (yaw: yaw, pitch: pitch),
+        size: size,
+      );
+      addTearDown(image.dispose);
+      final data =
+          (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+      _expectRasterNear(
+        data,
+        Uint8List.sublistView(expected, index * stride, (index + 1) * stride),
+        minAlphaOverlap: .997,
+        maxColorError: .3,
+        label: '$id / ${state.name}',
+      );
+    }
+  });
+
   test('tiny material bodies retain fractional coverage in transitions',
       () async {
     // SwiftShader Canvas2D coverage while the coat gives way to a mark.
