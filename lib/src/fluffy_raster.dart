@@ -35,6 +35,10 @@ class FluffyRaster {
   late final _centerY = List<double>.generate(
       rows, (row) => (startRow + row + .5) * _pixelScale - radius);
 
+  // The reference snaps vertices to a sixteenth of a framebuffer pixel.
+  double projectVertex(double position) =>
+      ((position + radius) * _modelScale * 16).round() / 16;
+
   Offset samplePoint(int index, {bool center = false}) {
     final pixel = index ~/ 4;
     final column = pixel % size, row = pixel ~/ size;
@@ -116,17 +120,16 @@ class FluffyRaster {
   /// Adds an orthographic triangle. A larger Z is closer to the viewer.
   void addTriangle(Float32List positions, int a, int b, int c, int id,
       {bool cullBack = false, CoatCoverage? accepts}) {
-    final scale = _modelScale;
-    final ay = (positions[3 * a + 1] + radius) * scale;
-    final by = (positions[3 * b + 1] + radius) * scale;
-    final cy = (positions[3 * c + 1] + radius) * scale;
+    final ay = projectVertex(positions[3 * a + 1]);
+    final by = projectVertex(positions[3 * b + 1]);
+    final cy = projectVertex(positions[3 * c + 1]);
     final minY = math.min(ay, math.min(by, cy));
     final maxY = math.max(ay, math.max(by, cy));
     if (maxY < startRow || minY >= endRow) return;
 
-    final ax = (positions[3 * a] + radius) * scale;
-    final bx = (positions[3 * b] + radius) * scale;
-    final cx = (positions[3 * c] + radius) * scale;
+    final ax = projectVertex(positions[3 * a]);
+    final bx = projectVertex(positions[3 * b]);
+    final cx = projectVertex(positions[3 * c]);
     final abx = bx - ax, aby = by - ay;
     final acx = cx - ax, acy = cy - ay;
     final det = abx * acy - aby * acx;
@@ -134,12 +137,13 @@ class FluffyRaster {
 
     // A sample on a shared edge belongs to a single triangle, including
     // when the two triangles of a two-sided strand have opposite winding.
+    // WebGL includes the bottom horizontal edge in framebuffer coordinates.
     final winding = det > 0 ? 1 : -1;
-    bool isTopLeft(double dx, double dy) =>
-        dy * winding < 0 || (dy == 0 && dx * winding > 0);
-    final edgeAB = isTopLeft(abx, aby);
-    final edgeBC = isTopLeft(cx - bx, cy - by);
-    final edgeCA = isTopLeft(-acx, -acy);
+    bool ownsEdge(double dx, double dy) =>
+        dy * winding < 0 || (dy == 0 && dx * winding < 0);
+    final edgeAB = ownsEdge(abx, aby);
+    final edgeBC = ownsEdge(cx - bx, cy - by);
+    final edgeCA = ownsEdge(-acx, -acy);
 
     final minX = math.min(ax, math.min(bx, cx));
     final maxX = math.max(ax, math.max(bx, cx));
@@ -170,15 +174,15 @@ class FluffyRaster {
               : bNumerator > 0 || cNumerator > 0) {
             continue;
           }
-          final wb = bNumerator / det;
-          final wc = cNumerator / det;
-          final wa = 1 - (wb + wc);
-          if (wa < 0 ||
-              (wa == 0 && !edgeBC) ||
-              (wb == 0 && !edgeCA) ||
-              (wc == 0 && !edgeAB)) {
+          final aNumerator = det - bNumerator - cNumerator;
+          if ((winding > 0 ? aNumerator < 0 : aNumerator > 0) ||
+              (aNumerator == 0 && !edgeBC) ||
+              (bNumerator == 0 && !edgeCA) ||
+              (cNumerator == 0 && !edgeAB)) {
             continue;
           }
+          final wb = bNumerator / det;
+          final wc = cNumerator / det;
           final pixel = row + x;
           final index = pixel * 4 + sample;
           final z = az + wb * abz + wc * acz;

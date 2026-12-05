@@ -315,12 +315,16 @@ class FluffyFrame {
           layer = shell / shells;
           positions = projected[shell];
         }
-        final ax = positions[a * 3], ay = positions[a * 3 + 1];
-        final edgeBx = positions[b * 3] - ax;
-        final edgeBy = positions[b * 3 + 1] - ay;
-        final edgeCx = positions[c * 3] - ax;
-        final edgeCy = positions[c * 3 + 1] - ay;
-        final x = point.dx - ax, y = point.dy - ay;
+        final ax = raster.projectVertex(positions[a * 3]);
+        final ay = raster.projectVertex(positions[a * 3 + 1]);
+        final edgeBx = raster.projectVertex(positions[b * 3]) - ax;
+        final edgeBy = raster.projectVertex(positions[b * 3 + 1]) - ay;
+        final edgeCx = raster.projectVertex(positions[c * 3]) - ax;
+        final edgeCy = raster.projectVertex(positions[c * 3 + 1]) - ay;
+        final index = pixel ~/ 4;
+        final row = startRow + index ~/ pixels;
+        final column = index % pixels;
+        final x = column + .5 - ax, y = row + .5 - ay;
         final det = edgeBx * edgeCy - edgeBy * edgeCx;
         final wb = (x * edgeCy - y * edgeCx) / det;
         final wc = (edgeBx * y - edgeBy * x) / det;
@@ -429,16 +433,14 @@ class FluffyFrame {
                 u * positions[b * 3 + 2] +
                 v * positions[c * 3 + 2];
             return sampleEye(s, z, a, b, c, u, v,
-                        strand: false, pixelCenter: point + shift)
+                        strand: false, pixelCenter: point + shift * pixelWidth)
                     ?.eye
                     .distance ??
                 3.8;
           }
 
-          final index = pixel ~/ 4;
-          final row = startRow + index ~/ pixels;
-          final dx = (index % pixels).isEven ? pixelWidth : -pixelWidth;
-          final dy = (pixels - 1 - row).isEven ? -pixelWidth : pixelWidth;
+          final dx = column.isEven ? 1.0 : -1.0;
+          final dy = (pixels - 1 - row).isEven ? -1.0 : 1.0;
           final aa = math.max(
               .15,
               (distanceAt(Offset(dx, 0)) - d).abs() +

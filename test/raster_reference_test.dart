@@ -14,6 +14,8 @@ void main() {
 
   test('Mug raster exports stay close to the upstream reference', () async {
     // Captured from upstream e10afe4 using liveFrame and paintCanvas, at DPR 1.
+    // Fluffy frames use SwiftShader with a microtask between captures so each
+    // state renders into a fresh coat texture.
     // Each frame is straight RGBA in row order after drawing the upstream
     // surface at its reported offset on a transparent 96 px square.
     const size = 96;

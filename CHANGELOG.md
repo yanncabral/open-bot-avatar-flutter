@@ -1,3 +1,8 @@
+## 0.7.10
+
+- Align native fluffy coverage and shading with the reference rasterizer’s subpixel grid.
+
+
 ## 0.7.9
 
 - Sample native ribbon edges separately before compositing, improving coverage in working and done animations.

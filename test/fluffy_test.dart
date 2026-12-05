@@ -498,13 +498,13 @@ void main() {
     expect(raster.triangle.first, -1);
   });
 
-  test('a shared strand edge owns a sample independent of draw order', () {
+  test('a snapped shared edge owns a sample independent of draw order', () {
     final positions = Float32List.fromList([
       -.5,
-      -.125,
+      -.14,
       0,
       .5,
-      -.125,
+      -.14,
       0,
       -.5,
       -.5,
@@ -521,8 +521,8 @@ void main() {
       return raster.triangle[2];
     }
 
-    expect(edgeOwner(reverse: false), 3);
-    expect(edgeOwner(reverse: true), 3);
+    expect(edgeOwner(reverse: false), 2);
+    expect(edgeOwner(reverse: true), 2);
   });
 
   test('fluffy raster resolves projected depth and partial pixel coverage', () {
