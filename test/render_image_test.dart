@@ -458,6 +458,35 @@ void main() {
     expect(actual.buffer.asUint8List(), orderedEquals(pixels));
   });
 
+  test('Web Canvas2D keeps premultiplied material pixels through upload',
+      () async {
+    final pixels = Uint8List.fromList([100, 40, 20, 128]);
+    final source = await decodeRenderPixels(pixels, 1, 1);
+    addTearDown(source.dispose);
+    final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
+    addTearDown(frame.dispose);
+    final capture = FlatCanvasFrame.capture(
+      AvatarPainter(
+        geometry: AvatarGeometry(getAvatarExample('mug')!),
+        frame: frame,
+        color: avatarDefaultColor,
+        eyeColor: avatarDefaultEyeColor,
+        depth: 6,
+        material: AvatarMaterial.fluffy,
+        bodyImage: (image: source, bounds: const Rect.fromLTWH(30, 30, 40, 40)),
+      ),
+      100,
+    );
+    addTearDown(capture.disposeImages);
+    final image =
+        await rasterizeMaterialCanvas(capture, 100, 1, origin: Offset.zero);
+    expect(image, isNotNull);
+    addTearDown(image!.dispose);
+    final rgba = (await image.toByteData())!.buffer.asUint8List();
+    const offset = 4 * (50 * 100 + 50);
+    expect(rgba.sublist(offset, offset + 4), pixels);
+  }, skip: !kIsWeb);
+
   test('exports interrupted animator transitions in each material', () async {
     final definition = getAvatarExample('mug')!;
     final animator = AvatarAnimator()

@@ -104,19 +104,24 @@ Future<Map<Image, _Canvas>?> _materialSources(FlatCanvasFrame frame) async {
       images[image] = cached;
       continue;
     }
-    final bytes =
-        await image.toByteData(format: ImageByteFormat.rawStraightRgba);
+    final bytes = await image.toByteData(format: ImageByteFormat.rawRgba);
     if (bytes == null) return null;
     final source = _canvas(image.width)..height = image.height;
     final context = source.getContext('2d');
     if (context == null) return null;
-    final rgba =
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    final rgba = Uint8ClampedList.fromList(
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+    // ImageData expects straight alpha. Skwasm can return premultiplied
+    // channels even when toByteData requests rawStraightRgba.
+    for (var i = 0; i < rgba.length; i += 4) {
+      final alpha = rgba[i + 3];
+      if (alpha == 0 || alpha == 255) continue;
+      for (var channel = i; channel < i + 3; channel++) {
+        rgba[channel] = (rgba[channel] * 255 + alpha ~/ 2) ~/ alpha;
+      }
+    }
     context.putImageData(
-        _ImageData.fromBytes(
-            Uint8ClampedList.fromList(rgba).toJS, image.width, image.height),
-        0,
-        0);
+        _ImageData.fromBytes(rgba.toJS, image.width, image.height), 0, 0);
     _materialCanvases[bitmap.owner] = source;
     images[image] = source;
   }

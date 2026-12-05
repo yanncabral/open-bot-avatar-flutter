@@ -11,6 +11,7 @@
 - Composite native glass and fluffy textures between ribbon samples on the same grid.
 - Match subpixel coverage along generated native flat slice curves.
 - Match the SVG sample coverage of built-in marks in native flat thumbnails.
+- Preserve glass and fluffy edge colors when uploading textures to Canvas2D on Flutter Web.
 
 
 ## 0.7.12
