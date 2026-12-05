@@ -204,6 +204,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   FlatBodyResolver? _flatResolver;
   final _flatBitmapCache = FlatBodyBitmapCache();
   final _flatCanvasLive = kIsWeb ? FlatCanvasLive() : null;
+  (AvatarBehavior, AvatarMood)? _browserMaterialLook;
   final _ribbonCanvasLive = kIsWeb ? RibbonCanvasLive() : null;
   final _sceneLayerCache = AvatarSceneLayerCache();
   FluffyBodyImage? _coat;
@@ -515,7 +516,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _ticker = createTicker(_tick);
     _frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, true));
     WidgetsBinding.instance.addObserver(this);
-    widget.controller?.addListener(_controllerChanged);
+    widget.controller?.addListener(_refresh);
     if (kIsWeb) webFluffyContextEpoch.addListener(_restoreFluffyContext);
   }
 
@@ -542,13 +543,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void didUpdateWidget(OpenBotAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.removeListener(_controllerChanged);
-      widget.controller?.addListener(_controllerChanged);
-    }
-    if (_material != AvatarMaterial.flat &&
-        (oldWidget.controller != widget.controller ||
-            oldWidget.state != widget.state)) {
-      _flatCanvasLive?.clear();
+      oldWidget.controller?.removeListener(_refresh);
+      widget.controller?.addListener(_refresh);
     }
     if (oldWidget.customMaterial != widget.customMaterial ||
         oldWidget.renderer != widget.renderer) {
@@ -647,12 +643,16 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     if (_reduce != previous) _refresh();
   }
 
-  void _controllerChanged() {
-    if (_material != AvatarMaterial.flat) _flatCanvasLive?.clear();
-    _refresh();
-  }
-
   void _refresh() {
+    if (kIsWeb && _material != AvatarMaterial.flat) {
+      // State and mood changes invalidate older textures. Continuous gaze
+      // updates can keep displaying the last frame while the next uploads.
+      final look = (_targetState, _targetMood);
+      if (_browserMaterialLook != look) {
+        _flatCanvasLive?.clear();
+        _browserMaterialLook = look;
+      }
+    }
     _time = _poseTime;
     _due = null;
     _publish();
@@ -1157,7 +1157,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (kIsWeb) webFluffyContextEpoch.removeListener(_restoreFluffyContext);
-    widget.controller?.removeListener(_controllerChanged);
+    widget.controller?.removeListener(_refresh);
     _pointer?.detach(_pointerChanged);
     _surfaceRequest = null;
     _surfaceGeneration++;

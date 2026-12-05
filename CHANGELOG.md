@@ -1,6 +1,6 @@
 ## 0.7.6
 
-- Use fitted Canvas2D textures for live fluffy and glass widgets on Web, and discard stale textures when the controller changes.
+- Use fitted Canvas2D textures for live fluffy and glass widgets on Web, invalidate stale textures on state or mood changes, and retain them during continuous view updates.
 
 
 ## 0.7.5
