@@ -6,6 +6,7 @@
 - Keep the last compatible native fluffy coat visible while its replacement renders.
 - Match Canvas2D eye coverage in the native flat widget’s retained frames.
 - Resolve finer native flat export samples while preserving the cropped atlas and its size limit.
+- Resolve overlapping ribbon polygons together in each native animation layer.
 
 
 ## 0.7.12

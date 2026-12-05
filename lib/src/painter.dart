@@ -1419,10 +1419,29 @@ class AvatarPainter extends CustomPainter {
     Offset scenePoint(Offset point) =>
         Offset(eyePathCoordinate(point.dx), eyePathCoordinate(point.dy));
     final resolver =
-        !kIsWeb && !_liveScene && samplingDensity > 0 ? flatResolver : null;
+        !kIsWeb && !_liveScene && samplingDensity > 0 && canvas is! _SvgCanvas
+            ? flatResolver
+            : null;
+    final layer = pieces.where((piece) => piece.front == front).toList();
+    if (layer.isEmpty) return;
+    Rect? layerPixels;
+    if (resolver != null) {
+      final bounds =
+          sliceContourBounds([for (final piece in layer) piece.points]);
+      layerPixels =
+          FlatBodyResolver.pixelBounds(bounds, samplingDensity, samplingPhase);
+    }
+    final layerRecorder = layerPixels == null ? null : ui.PictureRecorder();
+    final layerCanvas = layerRecorder == null ? canvas : Canvas(layerRecorder);
+
+    // SwiftShader snaps Canvas2D polygon vertices to sixteenths of a pixel.
+    double snap(double point, double phase) {
+      final pixel = point * samplingDensity + phase;
+      return ((pixel * 16 + .5).floorToDouble() / 16 - phase) / samplingDensity;
+    }
+
     final palette = geometry.colorsForRibbons(color);
-    for (final piece in pieces) {
-      if (piece.front != front) continue;
+    for (final piece in layer) {
       final run = palette[piece.lane];
       Color colorAt(double t) {
         final x = t * (run.length - 1);
@@ -1446,8 +1465,17 @@ class AvatarPainter extends CustomPainter {
         canvas.drawRibbon(piece.points, piece.start, end, colors, front: front);
         continue;
       }
-      final points =
-          _liveScene ? piece.points.map(scenePoint).toList() : piece.points;
+      final List<Offset> points;
+      if (layerRecorder != null) {
+        points = [
+          for (final point in piece.points)
+            Offset(snap(point.dx, samplingPhase.dx),
+                snap(point.dy, samplingPhase.dy)),
+        ];
+      } else {
+        points =
+            _liveScene ? piece.points.map(scenePoint).toList() : piece.points;
+      }
       final path = Path()..addPolygon(points, true);
       if (canvas is _SvgCanvas) {
         canvas.drawGradient(path, piece.start, end, colors,
@@ -1462,6 +1490,10 @@ class AvatarPainter extends CustomPainter {
               _liveScene ? scenePoint(end) : end,
               colors,
               [0, .5, 1]);
+        }
+        if (layerRecorder != null) {
+          layerCanvas.drawPath(path, paint..isAntiAlias = false);
+          continue;
         }
         final pixels = resolver == null
             ? null
@@ -1483,6 +1515,20 @@ class AvatarPainter extends CustomPainter {
             picture.dispose();
           }
         }
+      }
+    }
+    if (layerRecorder != null) {
+      final picture = layerRecorder.endRecording();
+      final pixels = layerPixels!;
+      final precision = FlatBodyResolver.sampleScale(pixels, preferred: 7) == 7
+          ? 7
+          : FlatBodyResolver.sampleScale(pixels, preferred: 5);
+      try {
+        // Overlapping ribbons share opaque samples until the layer resolves.
+        resolver!.paint(canvas, picture, pixels, samplingDensity, samplingPhase,
+            precision: precision, roundCoverageUp: true);
+      } finally {
+        picture.dispose();
       }
     }
   }

@@ -120,6 +120,31 @@ void main() {
     expect(error, lessThan(520));
   });
 
+  test('native ribbon polygons share coverage within each layer', () async {
+    final mug = getAvatarExample('mug')!;
+    // Alpha from the Canvas2D reference at DPR 1, from upstream e10afe4.
+    for (final (state, time, samples) in [
+      (AvatarState.working, 2.6, [(3, 34, 64), (2, 62, 128), (10, 52, 192)]),
+      (AvatarState.done, 1.1, [(38, 0, 128), (76, 20, 64), (79, 36, 128)]),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: mug,
+        material: AvatarMaterial.glass,
+        state: state,
+        time: time,
+        stateAge: time,
+        view: (yaw: .65, pitch: .26),
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      for (final (x, y, expected) in samples) {
+        expect(data.getUint8((y * 96 + x) * 4 + 3), closeTo(expected, 2),
+            reason: '${state.name} alpha at ($x, $y)');
+      }
+    }
+  });
+
   test('glass export matches the reference clipped texture quad', () async {
     // SwiftShader and Canvas2D at DPR 1, from upstream e10afe4.
     for (final (id, x, y, expected) in [
