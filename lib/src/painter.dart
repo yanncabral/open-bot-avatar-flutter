@@ -1125,7 +1125,7 @@ class AvatarPainter extends CustomPainter {
         final c = linear(-sin * scale);
         final x = translation(cos * position.dx - sin * position.dy + pivotX);
         final y = translation(sin * position.dx + cos * position.dy + pivotY);
-        canvas.transform(Float64List.fromList([
+        final matrix = Float64List.fromList([
           a,
           b,
           0,
@@ -1142,7 +1142,14 @@ class AvatarPainter extends CustomPainter {
           y,
           0,
           1,
-        ]));
+        ]);
+        if (canvas is _FlatCanvasCapture &&
+            !canvas.ribbonsOnly &&
+            material != AvatarMaterial.flat) {
+          canvas.applyMaterialMarkTransform(bounds, current.pose, matrix);
+        } else {
+          canvas.transform(matrix);
+        }
       } else {
         canvas.translate(bounds.center.dx, bounds.center.dy);
         canvas.rotate(turn);

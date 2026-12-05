@@ -30,6 +30,50 @@ void main() {
     }
   }, skip: !kIsWeb);
 
+  test('material mark capture keeps the cancelled root transform', () async {
+    final definition = getAvatarExample('mug')!;
+    final geometry = AvatarGeometry(definition);
+    final pose = computeAvatarPose(
+      avatarId: definition.id,
+      state: AvatarState.thinking,
+      view: (yaw: .65, pitch: .26),
+      time: 2,
+      stateAge: 2,
+    );
+    final frame = ValueNotifier(AvatarFrame(pose, 2, false));
+    addTearDown(frame.dispose);
+    final recorder = PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xffffffff), BlendMode.src);
+    final picture = recorder.endRecording();
+    addTearDown(picture.dispose);
+    final sprite = await picture.toImage(4, 4);
+    addTearDown(sprite.dispose);
+    final marks =
+        frame.value.layoutMarks(geometry.volume(6).bounds, geometry.seed);
+    final capture = FlatCanvasFrame.capture(
+      AvatarPainter(
+        geometry: geometry,
+        frame: frame,
+        depth: 6,
+        material: AvatarMaterial.fluffy,
+        color: avatarDefaultColor,
+        eyeColor: avatarDefaultEyeColor,
+        markImages: {
+          for (final mark in marks)
+            mark.part.capsule!: (image: sprite, bounds: mark.part.capsule!),
+        },
+      ),
+      96,
+    );
+    addTearDown(capture.disposeImages);
+    final bitmaps = capture.draws.where((draw) => draw.bitmap != null);
+    expect(bitmaps, hasLength(3));
+    for (final draw in bitmaps) {
+      expect(draw.transform.b, isNot(0));
+      expect(draw.transform.b, closeTo(0, 1e-14));
+    }
+  });
+
   test('a rectangular avatar aligns flat samples to output pixels', () async {
     final resolver = await FlatBodyResolver.load();
     expect(resolver, isNotNull);

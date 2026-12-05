@@ -189,6 +189,38 @@ class _FlatCanvasCapture extends _SvgCanvas {
   @override
   bool _beginFrameTransform(Rect bounds, AvatarPose pose) => false;
 
+  void applyMaterialMarkTransform(
+      Rect bounds, AvatarPose pose, Float64List local) {
+    final previous = _matrix;
+    _matrix = _SvgCanvas._identity;
+    AvatarPainter._applyRoot(this, bounds, pose);
+    final root = _matrix;
+    final (a: a, b: b, c: c, d: d, x: x, y: y) = root;
+    final determinant = a * d - b * c;
+    if (!determinant.isFinite || determinant == 0) {
+      _matrix = previous;
+      transform(local);
+      return;
+    }
+    // Compose root * (inverse(root) * mark), as the source painter does.
+    // Rounding that product to an axis-aligned transform changes sampling.
+    _matrix = (
+      a: d / determinant,
+      b: -b / determinant,
+      c: -c / determinant,
+      d: a / determinant,
+      x: (c * y - d * x) / determinant,
+      y: (b * x - a * y) / determinant,
+    );
+    transform(local);
+    final mark = _matrix;
+    _matrix = root;
+    _apply(mark.a, mark.b, mark.c, mark.d, mark.x, mark.y);
+    final result = _matrix;
+    _matrix = previous;
+    _apply(result.a, result.b, result.c, result.d, result.x, result.y);
+  }
+
   void _capture(Rect localBounds,
       {({ui.Image image, ui.Image owner, Rect source, Rect target})? bitmap,
       String? data,

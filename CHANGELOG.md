@@ -1,3 +1,8 @@
+## 0.7.7
+
+- Match the reference transform composition for Canvas2D material marks, preserving its image sampling near axis-aligned frames.
+
+
 ## 0.7.6
 
 - Use fitted Canvas2D textures for live fluffy and glass widgets on Web, invalidate stale textures on state or mood changes, and retain them during continuous view updates.
