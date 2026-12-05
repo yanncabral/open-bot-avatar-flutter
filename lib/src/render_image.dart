@@ -134,11 +134,13 @@ Future<Image> renderAvatarImage({
         (depth > 0 || marks.isNotEmpty)) {
       final fluffy = material == AvatarMaterial.fluffy;
       final highQuality = density >= 1.4;
-      Future<SurfaceRenderer?> prepare(
-          AvatarVolume volume, bool highQuality) async {
+      Future<SurfaceRenderer?> prepare(AvatarVolume volume, bool highQuality,
+          {bool capsuleOnly = false}) async {
         try {
           return await SurfaceRenderer.load(volume,
-              highQuality: highQuality, fluffy: fluffy);
+              highQuality: highQuality,
+              fluffy: fluffy,
+              capsuleOnly: capsuleOnly);
         } catch (_) {
           return null;
         }
@@ -149,7 +151,7 @@ Future<Image> renderAvatarImage({
         if (surface != null) return;
         // The analytic capsule only needs a texture to bind to its sampler.
         capsuleSurface =
-            await (capsuleLoad ??= prepare(geometry.volume(0), false));
+            await (capsuleLoad ??= prepare(volume, false, capsuleOnly: true));
       }
 
       final showBody =

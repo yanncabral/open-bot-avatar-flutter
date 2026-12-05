@@ -33,6 +33,7 @@
 - Preserve fractional coverage as native glass and fluffy bodies shrink into state marks.
 - Load the glass and fluffy body atlas when the body first becomes visible.
 - Use an empty atlas for analytic capsule marks in image exports, including the fluffy shader fallback.
+- Bind a one-pixel texture for analytic capsule marks in widgets and exports.
 
 
 ## 0.7.12

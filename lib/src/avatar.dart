@@ -652,8 +652,8 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   void _loadSurface({bool capsuleOnly = false}) {
     final request = _surfaceRequest;
     if (request == null) return;
-    final useEmptyAtlas = capsuleOnly && request.depth > 0;
-    if (useEmptyAtlas) {
+    final separateCapsuleSurface = capsuleOnly && request.depth > 0;
+    if (separateCapsuleSurface) {
       if (_surface != null || _capsuleSurfaceRequested) return;
       _capsuleSurfaceRequested = true;
     } else {
@@ -662,17 +662,17 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     }
     final generation = _surfaceGeneration;
     bool obsolete() => !mounted || generation != _surfaceGeneration;
-    SurfaceRenderer.load(
-            request.geometry.volume(useEmptyAtlas ? 0 : request.depth),
-            highQuality: !useEmptyAtlas && request.highQuality,
+    SurfaceRenderer.load(request.geometry.volume(request.depth),
+            highQuality: !capsuleOnly && request.highQuality,
             fluffy: request.fluffy,
+            capsuleOnly: capsuleOnly,
             isObsolete: obsolete)
         .then((renderer) {
       if (obsolete()) {
         renderer.dispose();
         return;
       }
-      if (useEmptyAtlas) {
+      if (separateCapsuleSurface) {
         _capsuleSurface = renderer;
       } else {
         _surface = renderer;

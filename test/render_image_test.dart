@@ -938,7 +938,9 @@ void main() {
               image.width == 96 &&
               image.height == 1;
           if (!dyeRamp &&
-              (part.capsule == null || image.width != image.height)) {
+              (part.capsule == null ||
+                  image.width != image.height ||
+                  image.width == 1)) {
             allocations.add((image.width, image.height));
           }
           previous?.call(image);
@@ -970,6 +972,7 @@ void main() {
       await FlatBodyResolver.load();
       final withoutBody = await capture(0);
       expect(withoutBody, isNotEmpty);
+      if (part.capsule != null) expect(withoutBody, [(1, 1)]);
       expect(await capture(6), withoutBody);
     }, skip: kIsWeb ? 'Image creation hooks are native only' : false);
   }

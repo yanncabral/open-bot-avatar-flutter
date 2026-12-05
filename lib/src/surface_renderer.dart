@@ -13,7 +13,7 @@ import 'fluffy_webgl_stub.dart' if (dart.library.js_interop) 'fluffy_webgl.dart'
 import 'dye_ramp.dart';
 import 'srgb.dart';
 
-typedef _AtlasKey = (AvatarVolume volume, bool highQuality, bool fluffy);
+typedef _AtlasKey = (AvatarVolume? volume, bool highQuality, bool fluffy);
 typedef _GlassView = ({double cy, double sy, double cp, double sp});
 typedef _SurfaceRaster = ({
   Image image,
@@ -41,9 +41,11 @@ class _SurfaceAtlas {
 
   Future<_AtlasData> _upload() async {
     final (volume, highQuality, fluffy) = key;
-    final field = fluffy
-        ? await SurfaceField.bakeFluffyOffThread(volume)
-        : SurfaceField.bake(volume, highQuality: highQuality);
+    final field = volume == null
+        ? SurfaceField.capsuleSampler()
+        : fluffy
+            ? await SurfaceField.bakeFluffyOffThread(volume)
+            : SurfaceField.bake(volume, highQuality: highQuality);
     final image = await decodeRenderPixels(
         field.takeBytes(), field.textureWidth, field.textureHeight);
     _image = image;
@@ -100,6 +102,7 @@ class SurfaceRenderer {
   static Future<SurfaceRenderer> load(AvatarVolume volume,
       {required bool highQuality,
       bool fluffy = false,
+      bool capsuleOnly = false,
       bool Function()? isObsolete}) async {
     if (isObsolete?.call() == true) throw const _SurfaceRequestCancelled();
     final pending = _programs.putIfAbsent(
@@ -111,8 +114,9 @@ class SurfaceRenderer {
     }
     final fibers = fluffy ? await FiberTexture.image : null;
     if (isObsolete?.call() == true) throw const _SurfaceRequestCancelled();
-    final atlas =
-        _SurfaceAtlas.acquire((volume, !fluffy && highQuality, fluffy));
+    final atlas = _SurfaceAtlas.acquire(capsuleOnly
+        ? (null, false, false)
+        : (volume, !fluffy && highQuality, fluffy));
     try {
       final (data, atlasError, atlasStack) = await atlas.data;
       if (data == null) Error.throwWithStackTrace(atlasError!, atlasStack!);

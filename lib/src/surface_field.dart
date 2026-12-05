@@ -24,6 +24,11 @@ typedef _FluffyShape = ({Rect bounds, List<_FluffyPart> parts});
 
 /// A distance volume packed into an opaque RGBA atlas.
 class SurfaceField {
+  /// The analytic capsule shader binds a sampler but never reads the field.
+  SurfaceField.capsuleSampler()
+      : this._(Uint8List.fromList([0, 0, 0, 255]), 1, 1, 1, 1, 1, 1,
+            Offset.zero, 0, 1, 1, 0, 0);
+
   SurfaceField._(
       this._bytes,
       this.textureWidth,
