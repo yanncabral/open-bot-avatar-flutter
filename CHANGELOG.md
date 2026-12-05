@@ -19,6 +19,7 @@
 - Keep native ribbon coverage shared while celebration replaces a state mark.
 - Match live Canvas2D texture coverage to Web exports on older Skwasm versions.
 - Apply fractional native export clips once to the completed frame.
+- Preserve fractional texture coordinates for axis-aligned clipped material images.
 
 
 ## 0.7.12

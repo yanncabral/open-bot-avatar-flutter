@@ -439,6 +439,33 @@ void main() {
     expect(await paint(.5), isNot(orderedEquals(await paint(1))));
   });
 
+  test('axis-aligned clipped textures retain fractional sampling', () async {
+    final bytes = Uint8List(8 * 8 * 4);
+    for (var i = 0; i < 64; i++) {
+      bytes.setRange(
+          i * 4, i * 4 + 4, [(i & 1) * 255, (i >> 3 & 1) * 255, 0, 255]);
+    }
+    final source = await decodeRenderPixels(bytes, 8, 8);
+    addTearDown(source.dispose);
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    const bounds = Rect.fromLTWH(-1.03125, 1.25, 13.5, 13.5);
+    const viewport = Rect.fromLTWH(0, 0, 16, 16);
+    final paint = Paint()..filterQuality = FilterQuality.low;
+    if (!drawMaterialQuad(canvas, source, bounds, viewport, paint)) {
+      canvas.drawImageRect(
+          source, const Rect.fromLTWH(0, 0, 8, 8), bounds, paint);
+    }
+    final picture = recorder.endRecording();
+    addTearDown(picture.dispose);
+    final image = await picture.toImage(16, 16);
+    addTearDown(image.dispose);
+    final rgba = (await image.toByteData())!;
+    // Red channel from the matching clipped Canvas2D rectangle in Chrome.
+    final row = [for (var x = 0; x < 6; x++) rgba.getUint8(4 * (4 * 16 + x))];
+    expect(row, [104, 255, 104, 47, 198, 161]);
+  }, skip: kIsWeb);
+
   test('decodes and paints premultiplied pixels without darkening the edge',
       () async {
     final pixels = Uint8List.fromList([64, 32, 16, 128, 255, 106, 26, 255]);

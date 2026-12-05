@@ -80,6 +80,9 @@ bool drawMaterialQuad(
   final a = matrix[0] * pixelRatio, b = matrix[1] * pixelRatio;
   final c = matrix[4] * pixelRatio, d = matrix[5] * pixelRatio;
   final e = matrix[12] * pixelRatio, f = matrix[13] * pixelRatio;
+  // Canvas2D samples axis-aligned image rectangles without snapping their
+  // texture coordinates, including when the rectangle crosses the viewport.
+  if (b == 0 && c == 0) return false;
   final determinant = a * d - b * c;
   if (determinant.abs() < 1e-12) return false;
   Offset project(Offset point) =>
