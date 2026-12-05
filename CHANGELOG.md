@@ -18,6 +18,7 @@
 - Share coverage between the native flat body and built-in marks during transitions.
 - Keep native ribbon coverage shared while celebration replaces a state mark.
 - Match live Canvas2D texture coverage to Web exports on older Skwasm versions.
+- Apply fractional native export clips once to the completed frame.
 
 
 ## 0.7.12

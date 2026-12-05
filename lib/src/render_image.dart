@@ -284,19 +284,22 @@ Future<Image> renderAvatarImage({
     final flatResolver = scene && !still ? null : await FlatBodyResolver.load();
     var logicalClip = clip;
     Rect? maskBounds;
-    if (kIsWeb && pixelClip != null && pixelClip.isFinite) {
+    var isolateClipCoverage = false;
+    if (pixelClip != null && pixelClip.isFinite) {
       final pixelBounds = Rect.fromLTRB(
           pixelClip.left.floorToDouble(),
           pixelClip.top.floorToDouble(),
           pixelClip.right.ceilToDouble(),
           pixelClip.bottom.ceilToDouble());
-      if (pixelBounds != pixelClip) {
+      if (pixelBounds != pixelClip && kIsWeb) {
         viewportMask = await rasterizeViewportMask(pixelClip, pixelSize);
         if (viewportMask != null) {
           maskBounds = pixelBounds;
           logicalClip = Rect.fromPoints(pixelBounds.topLeft / pixelRatio,
               pixelBounds.bottomRight / pixelRatio);
         }
+      } else if (pixelBounds != pixelClip) {
+        isolateClipCoverage = true;
       }
     }
     final recorder = PictureRecorder();
@@ -313,9 +316,11 @@ Future<Image> renderAvatarImage({
     if (logicalClip != null) {
       // The sample grid stays anchored to the output pixels as the crop moves.
       flatPixelPhase = Offset(pixelOrigin.dx % 1, pixelOrigin.dy % 1);
-      canvas
-        ..clipRect(logicalClip)
-        ..translate(offset.dx, offset.dy);
+      canvas.clipRect(logicalClip);
+      // Blend the completed frame against the clip once. Independent scene
+      // slices otherwise accumulate coverage on the fractional clip edge.
+      if (isolateClipCoverage) canvas.saveLayer(logicalClip, Paint());
+      canvas.translate(offset.dx, offset.dy);
     }
     Rect? materialViewport;
     if (!kIsWeb &&
@@ -367,7 +372,8 @@ Future<Image> renderAvatarImage({
           devicePixelRatio: pixelRatio,
         ),
         logicalSize,
-        viewportMask: viewportMask);
+        viewportMask: viewportMask,
+        isolateClipCoverage: isolateClipCoverage);
     try {
       return await picture.toImage(pixelSize, pixelSize);
     } finally {
@@ -392,7 +398,7 @@ Future<Image> renderAvatarImage({
 
 Picture _paintFrame(
     Canvas canvas, PictureRecorder recorder, AvatarPainter painter, double size,
-    {Image? viewportMask}) {
+    {Image? viewportMask, required bool isolateClipCoverage}) {
   try {
     final bounds = Size.square(size);
     if ((painter.flatResolver == null || painter.color.a < 1) &&
@@ -406,6 +412,7 @@ Picture _paintFrame(
     } else {
       painter.paint(canvas, bounds);
     }
+    if (isolateClipCoverage) canvas.restore();
     if (viewportMask != null) {
       // Apply fractional viewport coverage once to the composed avatar.
       canvas

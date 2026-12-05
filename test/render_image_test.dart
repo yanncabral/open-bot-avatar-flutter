@@ -818,6 +818,43 @@ void main() {
     expect(antialiased, greaterThan(12));
   });
 
+  test('a fractional crop clips the composed avatar once', () async {
+    const definition = AvatarDefinition(
+      id: 'crop-square',
+      name: 'Square',
+      path: 'M5 5H95V95H5Z',
+      eyes: AvatarEyes(x: 50, y: 50, spacing: 12, scale: 1),
+    );
+    for (final renderer in AvatarRenderer.values) {
+      for (final (size, pixelRatio) in [(96, 1.0), (48, 2.0)]) {
+        final image = await renderAvatarImage(
+          definition: definition,
+          renderer: renderer,
+          size: size,
+          pixelRatio: pixelRatio,
+          viewBox: const Rect.fromLTWH(20, 25, 60, 31.875),
+          pose: AvatarPose(yaw: .42, pitch: .15),
+          eyeColor: const Color(0),
+        );
+        addTearDown(image.dispose);
+        final rgba = (await image.toByteData())!;
+        // The 51 px tall clip is centered in the 96 px output, so its
+        // first and last rows cover half a pixel over solid body geometry.
+        for (final (y, alpha) in [
+          (21, 0),
+          (22, 128),
+          (23, 255),
+          (72, 255),
+          (73, 128),
+          (74, 0),
+        ]) {
+          expect(rgba.getUint8(4 * (y * 96 + 48) + 3), closeTo(alpha, 2),
+              reason: '${renderer.name} at ${pixelRatio}x, row $y');
+        }
+      }
+    }
+  });
+
   test('a fractional crop aligns flat samples to output pixels', () async {
     const definition = AvatarDefinition(
       id: 'pixel-grid',
