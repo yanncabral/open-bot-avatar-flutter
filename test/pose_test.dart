@@ -161,7 +161,7 @@ void main() {
         state: AvatarState.values.byName(sample['state']! as String),
         mood: AvatarMood.values.byName(sample['mood']! as String),
         time: (sample['time']! as num).toDouble(),
-        stateAge: (sample['stateAge']! as num).toDouble(),
+        stateAge: (sample['stateAge'] as num?)?.toDouble(),
         reducedMotion: sample['reducedMotion']! as bool,
         lookAt: look ? const Offset(.75, -.33) : null,
         gazeWeight: .61,
@@ -253,5 +253,9 @@ const _reference = r'''[
 {"id":"mug","state":"blocked","mood":"happy","time":0.42,"stateAge":0.42,"reducedMotion":true,"look":true,"expected":[0.9,-0.1,0,0,0.99,1.02,0,0,0,0,0,1,0,0,0,0,0,1]},
 {"id":"mug","state":"done","mood":"neutral","time":2.8,"stateAge":2.8,"reducedMotion":false,"look":false,"expected":[-1.236925967169,0.216719318301,0.116705286342,-2.417319712861,0.994883988704,1.038211181989,0,0,0.826206107875,0,0,0,0,1,1,53.700142892858,0,0]},
 {"id":"mug","state":"done","mood":"happy","time":0.42,"stateAge":0.42,"reducedMotion":true,"look":true,"expected":[0.9,-0.1,0,0,1,1,0,0,0,0,0,1,0,0,0,0,0,0]},
-{"id":"barbell","state":"done","mood":"happy","time":7.5,"stateAge":7.5,"reducedMotion":false,"look":false,"expected":[0.205962098226,0.168632339324,-0.214227181948,-2.635638398807,0.992674272249,1.043235250041,0.129583795834,-0.138552818564,0,0,0,1,0,1,1,-17.223792903627,0,0]}
+{"id":"barbell","state":"done","mood":"happy","time":7.5,"stateAge":7.5,"reducedMotion":false,"look":false,"expected":[0.205962098226,0.168632339324,-0.214227181948,-2.635638398807,0.992674272249,1.043235250041,0.129583795834,-0.138552818564,0,0,0,1,0,1,1,-17.223792903627,0,0]},
+{"id":"shield","state":"idle","mood":"happy","time":-14.8,"reducedMotion":false,"look":false,"expected":[-0.200126924427,0.2,3.837274425613,-2.808238766678,0.986836380781,1.026327238438,0,0,0,0,0,1,0,0,0,0,0,0]},
+{"id":"controller","state":"waiting","mood":"neutral","time":-8,"stateAge":-8,"reducedMotion":false,"look":true,"expected":[1.208276504493,-0.104766,6.671747737315,-0.48658886082,1,1,0.457992057286,-0.10191,0.53339193994,0,0,0,1,0,0,0,0,0]},
+{"id":"rocket","state":"working","mood":"happy","time":2.6,"reducedMotion":false,"look":true,"expected":[1.314208392241,-0.174766,3.989847945533,-0.483580490434,1.008464371543,0.984457005531,0.944435853331,0.364279970347,0,0.25,0.25,1,0,1,0,5.898060724017,0,0]},
+{"id":"barbell","state":"done","mood":"neutral","time":80.2,"reducedMotion":false,"look":false,"expected":[-0.277768897728,0.204496549542,0.050672538785,-0.885813048738,0.992252212467,1.0116216813,-0.180016676802,-0.296789738117,0,0,0,0,0,0,0,0,0,0]}
 ]''';
