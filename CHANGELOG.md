@@ -1,3 +1,8 @@
+## 0.7.9
+
+- Sample native ribbon edges separately before compositing, improving coverage in working and done animations.
+
+
 ## 0.7.8
 
 - Match the reference Canvas2D eye socket coverage in the Web fluffy and glass materials, including intermediate eyelid shapes.

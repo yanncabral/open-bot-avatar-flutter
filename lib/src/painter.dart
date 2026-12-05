@@ -570,7 +570,11 @@ class AvatarPainter extends CustomPainter {
             ribbonImages;
     final svg = canvas is _SvgCanvas && canvas.commands == null ? canvas : null;
     final svgRoot = svg?._beginFrameTransform(bounds, pose) ?? false;
-    _ribbons(canvas, ribbons, front: false, image: layers[false]);
+    _ribbons(canvas, ribbons,
+        front: false,
+        image: layers[false],
+        samplingDensity: density,
+        samplingPhase: pixelPhase);
     if (bodyScale > 0) {
       // The reference falls back to flat slices for an almost replaced body.
       final useMaterial = depth > 0 && bodyScale > .001;
@@ -667,7 +671,11 @@ class AvatarPainter extends CustomPainter {
         }
       }
     }
-    _ribbons(canvas, ribbons, front: true, image: layers[true]);
+    _ribbons(canvas, ribbons,
+        front: true,
+        image: layers[true],
+        samplingDensity: density,
+        samplingPhase: pixelPhase);
     _marks(canvas, current, bounds, density);
     if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
@@ -1271,7 +1279,10 @@ class AvatarPainter extends CustomPainter {
   }
 
   void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
-      {required bool front, ({ui.Image image, Rect bounds})? image}) {
+      {required bool front,
+      ({ui.Image image, Rect bounds})? image,
+      double samplingDensity = 0,
+      Offset samplingPhase = Offset.zero}) {
     if (pieces.isEmpty) return;
     if (image != null) {
       _drawMaterialImage(canvas, image, opacity: 1);
@@ -1281,6 +1292,8 @@ class AvatarPainter extends CustomPainter {
     // decimals. The live canvas uses the original floating-point vertices.
     Offset scenePoint(Offset point) =>
         Offset(eyePathCoordinate(point.dx), eyePathCoordinate(point.dy));
+    final resolver =
+        !kIsWeb && !_liveScene && samplingDensity > 0 ? flatResolver : null;
     final palette = geometry.colorsForRibbons(color);
     for (final piece in pieces) {
       if (piece.front != front) continue;
@@ -1313,17 +1326,37 @@ class AvatarPainter extends CustomPainter {
       if (canvas is _SvgCanvas) {
         canvas.drawGradient(path, piece.start, end, colors,
             pathData: () => _svgRibbonPolygon(piece.points));
-      } else if (short) {
-        canvas.drawPath(path, Paint()..color = middle);
       } else {
-        canvas.drawPath(
-            path,
-            Paint()
-              ..shader = ui.Gradient.linear(
-                  _liveScene ? scenePoint(piece.start) : piece.start,
-                  _liveScene ? scenePoint(end) : end,
-                  colors,
-                  [0, .5, 1]));
+        final paint = Paint();
+        if (short) {
+          paint.color = middle;
+        } else {
+          paint.shader = ui.Gradient.linear(
+              _liveScene ? scenePoint(piece.start) : piece.start,
+              _liveScene ? scenePoint(end) : end,
+              colors,
+              [0, .5, 1]);
+        }
+        final pixels = resolver == null
+            ? null
+            : FlatBodyResolver.pixelBounds(
+                path.getBounds(), samplingDensity, samplingPhase);
+        if (pixels == null) {
+          canvas.drawPath(path, paint);
+        } else {
+          // Resolve before compositing so different ribbons keep independent
+          // edge coverage where their polygons overlap.
+          final recorder = ui.PictureRecorder();
+          Canvas(recorder).drawPath(path, paint);
+          final picture = recorder.endRecording();
+          try {
+            resolver!.paint(
+                canvas, picture, pixels, samplingDensity, samplingPhase,
+                precision: 5);
+          } finally {
+            picture.dispose();
+          }
+        }
       }
     }
   }

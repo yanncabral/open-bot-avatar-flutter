@@ -45,8 +45,10 @@ class FlatBodyResolver {
   }
 
   void paint(Canvas canvas, Picture body, Rect pixels, double density,
-      Offset pixelPhase) {
-    final atlas = _bake(body, pixels, density, pixelPhase);
+      Offset pixelPhase,
+      {int? precision}) {
+    final atlas =
+        _bake(body, pixels, density, pixelPhase, precision: precision);
     try {
       _paintAtlas(canvas, atlas, pixels, density, pixelPhase);
     } finally {
@@ -65,7 +67,8 @@ class FlatBodyResolver {
         : 1;
   }
 
-  Image _bake(Picture body, Rect pixels, double density, Offset pixelPhase) {
+  Image _bake(Picture body, Rect pixels, double density, Offset pixelPhase,
+      {int? precision}) {
     const offsets = [
       Offset(.125, .375),
       Offset(-.375, .125),
@@ -74,7 +77,11 @@ class FlatBodyResolver {
     ];
     final atlas = PictureRecorder();
     final width = pixels.width, height = pixels.height;
-    final scale = sampleScale(pixels);
+    final scale = precision != null &&
+            width * 2 * precision <= 2048 &&
+            height * 2 * precision <= 2048
+        ? precision
+        : sampleScale(pixels);
     final target = Canvas(atlas)..scale(scale.toDouble());
     for (final (index, offset) in offsets.indexed) {
       final x = (index % 2) * width;

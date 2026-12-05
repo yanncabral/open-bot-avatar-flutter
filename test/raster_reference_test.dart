@@ -87,6 +87,37 @@ void main() {
     expect(coverageError, lessThan(128));
   });
 
+  test('native ribbons resolve coverage on the reference sample grid',
+      () async {
+    final mug = getAvatarExample('mug')!;
+    final image = await renderAvatarImage(
+      definition: mug,
+      material: AvatarMaterial.glass,
+      color: avatarGalleryColors[mug.id]!,
+      state: AvatarState.done,
+      mood: AvatarMood.happy,
+      view: (yaw: .65, pitch: .26),
+      time: 2,
+      stateAge: 2,
+      size: 96,
+    );
+    addTearDown(image.dispose);
+    final data = (await image.toByteData())!;
+    const edges = [
+      (82, 63, 255),
+      (51, 84, 128),
+      (20, 85, 128),
+      (50, 83, 128),
+      (80, 64, 255),
+      (58, 84, 128),
+    ];
+    final error = edges.fold(0, (sum, edge) {
+      final (x, y, expected) = edge;
+      return sum + (data.getUint8((y * 96 + x) * 4 + 3) - expected).abs();
+    });
+    expect(error, lessThan(520));
+  });
+
   test('glass matches the barbell refraction at a grazing ray', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('barbell')!,
