@@ -618,10 +618,13 @@ class AvatarPainter extends CustomPainter {
             canvas is! _SvgCanvas &&
             color.a == 1 &&
             (bodyScale > 0 || ribbons.isNotEmpty) &&
-            pose.marks.isNotEmpty &&
-            pose.marks.every((entry) => entry.mark is AvatarMark)
+            pose.marks.isNotEmpty
         ? current.placedMarks ?? current.layoutMarks(bounds, geometry.seed)
         : const <PlacedMarkPart>[];
+    // Canvas2D samples round marks on the same grid as the body. SVG
+    // outlines use path coverage and keep their original compositing order.
+    final shareMarks = markParts.isNotEmpty &&
+        markParts.every((entry) => entry.part.capsule != null);
     // Resolve the body and overlays on one multisample surface. The two
     // ribbon layers can still overlap while a state mark replaces the body.
     final unified = flatResolver != null &&
@@ -630,7 +633,7 @@ class AvatarPainter extends CustomPainter {
         canvas is! _SvgCanvas &&
         customMaterial == null &&
         color.a == 1 &&
-        (ribbons.isNotEmpty || markParts.isNotEmpty) &&
+        (ribbons.isNotEmpty || shareMarks) &&
         layers.isEmpty &&
         (!usesCoat || viewport != null) &&
         (bodyScale <= 0 || _usesNormalEyeBounds(eyePose));
@@ -652,7 +655,7 @@ class AvatarPainter extends CustomPainter {
         }
         extent = extent?.expandToInclude(bodyExtent) ?? bodyExtent;
       }
-      if (markParts.isNotEmpty) {
+      if (shareMarks) {
         final marksExtent = _markExtent(markParts, bounds.center);
         extent = extent?.expandToInclude(marksExtent) ?? marksExtent;
       }
@@ -803,8 +806,7 @@ class AvatarPainter extends CustomPainter {
         image: layers[true],
         samplingDensity: density,
         samplingPhase: pixelPhase);
-    final resolveMarksTogether =
-        unifiedRecorder != null && markParts.isNotEmpty;
+    final resolveMarksTogether = unifiedRecorder != null && shareMarks;
     if (resolveMarksTogether) {
       _marks(unifiedCanvas, current, bounds, density,
           parts: markParts, antialias: false);
@@ -1438,14 +1440,21 @@ class AvatarPainter extends CustomPainter {
     for (final (:part, :growth, builtIn: _) in parts) {
       // Bound the capsule and its offset by their distance from the rotation
       // origin so that an angled exclamation mark still fits the sample atlas.
-      final radius = (part.offset.distance +
-              part.bounds.bottomRight.distance * part.scale.abs()) *
+      final radius = (_markOffset(part).distance +
+              part.bounds.bottomRight.distance * _markScale(part).abs()) *
           growth;
       final partExtent = Rect.fromCircle(center: center, radius: radius);
       extent = extent?.expandToInclude(partExtent) ?? partExtent;
     }
     return extent!;
   }
+
+  static Offset _markOffset(AvatarMarkPart part) => Offset(
+      part.offset.dx.isFinite ? part.offset.dx : 0.0,
+      part.offset.dy.isFinite ? part.offset.dy : 0.0);
+
+  static double _markScale(AvatarMarkPart part) =>
+      part.scale.isFinite ? part.scale : 1.0;
 
   void _paintMarks(Canvas canvas, AvatarFrame current, Rect bounds,
       double density, Offset pixelPhase) {
@@ -1517,10 +1526,10 @@ class AvatarPainter extends CustomPainter {
     for (final (index, entry) in placed.indexed) {
       final (:part, :growth, :builtIn) = entry;
       final turn = part.turn.isFinite ? part.turn : 0.0;
-      final offset = part.offset;
-      final scale = (part.scale.isFinite ? part.scale : 1.0) * growth;
-      final dx = offset.dx.isFinite ? offset.dx * growth : 0.0;
-      final dy = offset.dy.isFinite ? offset.dy * growth : 0.0;
+      final offset = _markOffset(part) * growth;
+      final scale = _markScale(part) * growth;
+      final dx = offset.dx;
+      final dy = offset.dy;
       canvas.save();
       if (_liveScene || canvas is _SvgCanvas && canvas.commands == null) {
         final cos = math.cos(turn), sin = math.sin(turn);

@@ -116,6 +116,45 @@ void main() {
     }
   });
 
+  test('native flat body and custom capsules share transition coverage',
+      () async {
+    // Canvas2D at DPR 1, from upstream e10afe4. The offset circle crosses
+    // the shrinking body's edge as the new state takes over.
+    final mark = AvatarMarkDefinition(
+      id: 'custom',
+      builder: (_) => [
+        AvatarMarkPart.capsule(
+            width: 80, height: 80, offset: const Offset(-60, -60)),
+      ],
+    );
+    final state = AvatarStateDefinition(
+      id: 'custom',
+      builder: (context) => context.base..showMark(mark),
+    );
+    for (final (progress, x, y, alpha) in [
+      (.485, 47, 50, 128),
+      (.49, 47, 49, 64),
+      (.495, 47, 49, 255),
+      (.51, 47, 49, 128),
+      (.52, 47, 48, 128),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: getAvatarExample('mug')!,
+        state: state,
+        time: 2.6,
+        stateAge: 2.6,
+        motionBlend: AvatarMotionBlend(
+            state: AvatarState.idle, stateAge: 2.6, progress: progress),
+        view: (yaw: .65, pitch: .26),
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      expect(data.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 2),
+          reason: 'progress $progress at ($x, $y)');
+    }
+  });
+
   test('native celebration ribbons share coverage without the body', () async {
     // Canvas2D at DPR 1 from upstream e10afe4. The old mark is still
     // visible, but the body is fully replaced at this blend progress.
