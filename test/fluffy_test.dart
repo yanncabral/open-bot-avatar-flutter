@@ -742,6 +742,7 @@ void main() {
     expect(back, orderedEquals(image(math.pi)));
   });
 
+  // Cold software shader compilation on Web can outlast the default timeout.
   test('fluffy strand coverage stays continuous at a density breakpoint',
       () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
@@ -781,7 +782,7 @@ void main() {
       difference += (before[i] - after[i]).abs();
     }
     expect(difference / before.length, lessThan(.02));
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('fluffy shades the turned volume and hides eyes from behind', () async {
     final mug = getAvatarExample('mug')!;
@@ -875,5 +876,5 @@ void main() {
     final withoutEyes = await sample(1, 0, hideEyes: true);
     expect(transparent.face, withoutEyes.face);
     expect(transparent.dark, withoutEyes.dark);
-  }, timeout: const Timeout(Duration(seconds: 60)));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
