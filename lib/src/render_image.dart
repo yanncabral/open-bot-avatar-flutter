@@ -317,6 +317,30 @@ Future<Image> renderAvatarImage({
         ..clipRect(logicalClip)
         ..translate(offset.dx, offset.dy);
     }
+    Rect? materialViewport;
+    if (!kIsWeb &&
+        surface != null &&
+        material == AvatarMaterial.glass &&
+        !still) {
+      if (clip != null) {
+        materialViewport =
+            Rect.fromLTWH(0, 0, pixelSize.toDouble(), pixelSize.toDouble());
+      } else {
+        final silhouette = FlatCanvasFrame.capture(
+            AvatarPainter(
+                geometry: geometry,
+                frame: frame,
+                depth: depth,
+                material: material,
+                color: color,
+                eyeColor: eyeColor),
+            logicalSize,
+            ribbonsOnly: true);
+        final fit = silhouette.layout(density, pixelOrigin, materialMargin: 3);
+        materialViewport = Rect.fromLTWH(fit.left.toDouble(),
+            fit.top.toDouble(), fit.side.toDouble(), fit.side.toDouble());
+      }
+    }
     final picture = _paintFrame(
         canvas,
         recorder,
@@ -337,6 +361,7 @@ Future<Image> renderAvatarImage({
           color: color,
           eyeColor: eyeColor,
           surface: surface,
+          materialViewport: materialViewport,
           bodyImage: bodyImage,
           ribbonImages: ribbonImages,
           markSurfaces: markSurfaces,

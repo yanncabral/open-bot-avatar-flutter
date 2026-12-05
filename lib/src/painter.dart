@@ -432,6 +432,7 @@ class AvatarPainter extends CustomPainter {
       this.flatBitmapCache,
       this.flatCanvasLive,
       this.retainLiveView = false,
+      this.materialViewport,
       this.flatPixelPhase = Offset.zero,
       this.surface,
       this.bodyImage,
@@ -462,6 +463,7 @@ class AvatarPainter extends CustomPainter {
   final FlatBodyBitmapCache? flatBitmapCache;
   final FlatCanvasLive? flatCanvasLive;
   final bool retainLiveView;
+  final Rect? materialViewport;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
   final ({ui.Image image, Rect bounds})? bodyImage;
@@ -627,6 +629,7 @@ class AvatarPainter extends CustomPainter {
         final glass = material == AvatarMaterial.glass;
         final sockets = glass ? geometry.webMaterialSockets(eyePose) : null;
         renderedSurface.body(bodyCanvas,
+            materialViewport: materialViewport,
             eyes: geometry
                 .eyeShapes(eyePose, materialSockets: glass, applyGaze: !glass)
                 .toList(),
@@ -1382,6 +1385,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.flatBitmapCache != flatBitmapCache ||
       oldDelegate.flatCanvasLive != flatCanvasLive ||
       oldDelegate.retainLiveView != retainLiveView ||
+      oldDelegate.materialViewport != materialViewport ||
       oldDelegate.flatPixelPhase != flatPixelPhase ||
       oldDelegate.bodyImage != bodyImage ||
       oldDelegate.ribbonImages != ribbonImages ||

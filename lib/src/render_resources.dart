@@ -42,3 +42,62 @@ Future<Image> decodeRenderPixels(
     buffer.dispose();
   }
 }
+
+// When Canvas2D must clip a transformed bitmap quad against its fitted
+// viewport, the texture coordinates follow the snapped triangle vertices.
+bool drawMaterialQuad(
+    Canvas canvas, Image image, Rect bounds, Rect viewport, Paint paint) {
+  final matrix = canvas.getTransform();
+  final a = matrix[0], b = matrix[1], c = matrix[4], d = matrix[5];
+  final e = matrix[12], f = matrix[13];
+  final determinant = a * d - b * c;
+  if (determinant.abs() < 1e-12) return false;
+  Offset project(Offset point) =>
+      Offset(a * point.dx + c * point.dy + e, b * point.dx + d * point.dy + f);
+  Offset unproject(Offset point) {
+    final x = point.dx - e, y = point.dy - f;
+    return Offset((d * x - c * y) / determinant, (a * y - b * x) / determinant);
+  }
+
+  final clipInside = [
+    viewport.topLeft,
+    viewport.topRight,
+    viewport.bottomLeft,
+    viewport.bottomRight,
+  ].every((point) {
+    final p = unproject(point);
+    return p.dx >= bounds.left &&
+        p.dx <= bounds.right &&
+        p.dy >= bounds.top &&
+        p.dy <= bounds.bottom;
+  });
+  if (clipInside) return false;
+  double snap(double value) => (value * 16).round() / 16;
+  final projected = [
+    bounds.topLeft,
+    bounds.topRight,
+    bounds.bottomLeft,
+    bounds.bottomRight,
+  ].map(project);
+  final corners = [
+    for (final p in projected) unproject(Offset(snap(p.dx), snap(p.dy))),
+  ];
+  final width = image.width.toDouble(), height = image.height.toDouble();
+  final vertices = Vertices(VertexMode.triangleStrip, corners,
+      textureCoordinates: [
+        Offset.zero,
+        Offset(width, 0),
+        Offset(0, height),
+        Offset(width, height)
+      ]);
+  final shader = ImageShader(image, TileMode.clamp, TileMode.clamp,
+      Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+      filterQuality: FilterQuality.low);
+  try {
+    canvas.drawVertices(vertices, BlendMode.src, paint..shader = shader);
+  } finally {
+    vertices.dispose();
+    shader.dispose();
+  }
+  return true;
+}

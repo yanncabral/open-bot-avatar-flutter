@@ -14,7 +14,7 @@ void main() {
 
   test('Mug raster exports stay close to the upstream reference', () async {
     // Captured from upstream e10afe4 using liveFrame and paintCanvas, at DPR 1.
-    // Fluffy frames use SwiftShader with a microtask between captures so each
+    // Fluffy and glass frames use SwiftShader with a microtask between captures so each
     // state renders into a fresh coat texture.
     // Each frame is straight RGBA in row order after drawing the upstream
     // surface at its reported offset on a transparent 96 px square.
@@ -118,6 +118,31 @@ void main() {
       return sum + (data.getUint8((y * 96 + x) * 4 + 3) - expected).abs();
     });
     expect(error, lessThan(520));
+  });
+
+  test('glass export matches the reference clipped texture quad', () async {
+    // SwiftShader and Canvas2D at DPR 1, from upstream e10afe4.
+    for (final (id, x, y, expected) in [
+      ('shield', 22, 13, [145, 153, 156, 156]),
+      ('egg', 35, 79, [41, 42, 42, 52]),
+    ]) {
+      final image = await renderAvatarImage(
+          definition: avatarGallery.firstWhere((avatar) => avatar.id == id),
+          material: AvatarMaterial.glass,
+          color: avatarGalleryColors[id]!,
+          state: AvatarState.working,
+          stateAge: .5,
+          time: .5,
+          view: (yaw: .65, pitch: .26),
+          size: 96);
+      addTearDown(image.dispose);
+      final bytes = (await image.toByteData())!;
+      final pixel = 4 * (96 * y + x);
+      for (var channel = 0; channel < 4; channel++) {
+        expect(bytes.getUint8(pixel + channel), closeTo(expected[channel], 2),
+            reason: '$id channel $channel');
+      }
+    }
   });
 
   test('glass matches the barbell refraction at a grazing ray', () async {

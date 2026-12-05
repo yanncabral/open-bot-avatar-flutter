@@ -134,8 +134,9 @@ class FlatCanvasFrame {
           bounds?.inflate(margin),
           cap.inflate(margin));
 
-  ({int left, int top, int side}) layout(double scale, Offset origin) {
-    final bounds = this.bounds;
+  ({int left, int top, int side}) layout(double scale, Offset origin,
+      {double materialMargin = 0}) {
+    final bounds = this.bounds?.inflate(materialMargin);
     var fit = cap;
     if (bounds != null) {
       final padded = bounds.inflate(8);

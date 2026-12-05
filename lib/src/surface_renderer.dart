@@ -126,6 +126,7 @@ class SurfaceRenderer {
 
   void body(Canvas canvas,
       {required List<Path> eyes,
+      Rect? materialViewport,
       List<Rect>? socketBounds,
       Uint8List? Function(int, Rect)? socketCoverage,
       Offset socketOffset = Offset.zero,
@@ -154,6 +155,7 @@ class SurfaceRenderer {
       color: color,
       ink: ink,
       eyes: eyes,
+      materialViewport: materialViewport,
       socketBounds: socketBounds,
       socketCoverage: socketCoverage,
       socketOffset: socketOffset,
@@ -262,6 +264,7 @@ class SurfaceRenderer {
     Offset socketOffset = Offset.zero,
     bool plainPill = false,
     _CapsuleKey? capsuleKey,
+    Rect? materialViewport,
   }) {
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final sprite =
@@ -385,6 +388,17 @@ class SurfaceRenderer {
         cached?.image.dispose();
         _bodyRaster = (image: image, uniforms: values, glassView: glassView);
       }
+    }
+    if (materialViewport != null &&
+        drawMaterialQuad(
+            canvas,
+            image,
+            bounds,
+            materialViewport,
+            Paint()
+              ..color =
+                  Color.from(alpha: color.a, red: 1, green: 1, blue: 1))) {
+      return;
     }
     _drawRaster(canvas, image, bounds, color.a);
   }
