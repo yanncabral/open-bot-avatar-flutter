@@ -436,6 +436,7 @@ class AvatarPainter extends CustomPainter {
       this.materialViewport,
       this.flatPixelPhase = Offset.zero,
       this.surface,
+      this.capsuleSurface,
       this.bodyImage,
       this.ribbonImages = const {},
       this.ribbonCanvasLive,
@@ -469,6 +470,7 @@ class AvatarPainter extends CustomPainter {
   final Rect? materialViewport;
   final Offset flatPixelPhase;
   final SurfaceRenderer? surface;
+  final SurfaceRenderer? capsuleSurface;
   final ({ui.Image image, Rect bounds})? bodyImage;
   final RibbonBitmaps ribbonImages;
   final RibbonCanvasLive? ribbonCanvasLive;
@@ -1589,7 +1591,7 @@ class AvatarPainter extends CustomPainter {
       } else if (image != null) {
         _drawMaterialImage(canvas, image, opacity: color.a);
       } else if (capsule != null && !capsule.isEmpty && capsule.isFinite) {
-        final renderer = surface;
+        final renderer = surface ?? capsuleSurface;
         final shaded = (canvas is! _SvgCanvas ||
                 canvas is _FlatCanvasCapture) &&
             (renderer?.capsule(canvas, capsule, color, pixelsPerUnit) ?? false);
@@ -1796,6 +1798,7 @@ class AvatarPainter extends CustomPainter {
       oldDelegate.ribbonCanvasLive != ribbonCanvasLive ||
       liveBodyImage != null ||
       oldDelegate.surface != surface ||
+      oldDelegate.capsuleSurface != capsuleSurface ||
       oldDelegate.markSurfaces != markSurfaces ||
       oldDelegate.markImages != markImages ||
       oldDelegate.devicePixelRatio != devicePixelRatio;

@@ -90,6 +90,7 @@ class FlatCanvasFrame {
             ? null
             : painter.liveBodyImage?.call() ?? painter.bodyImage,
         surface: ribbonsOnly ? null : painter.surface,
+        capsuleSurface: ribbonsOnly ? null : painter.capsuleSurface,
         devicePixelRatio: materialDensity ?? painter.devicePixelRatio,
         markImages: ribbonsOnly ? const {} : painter.markImages,
         markSurfaces: ribbonsOnly ? const {} : painter.markSurfaces,

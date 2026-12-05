@@ -1523,6 +1523,43 @@ void main() {
     });
   });
 
+  testWidgets('glass prepares the capsule before the hidden body atlas',
+      (tester) async {
+    final controller = AvatarController(state: AvatarState.blocked);
+    addTearDown(controller.dispose);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(Center(
+        child: OpenBotAvatar(
+          definition: getAvatarExample('mug')!,
+          controller: controller,
+          material: AvatarMaterial.glass,
+          size: 64,
+          still: true,
+        ),
+      ));
+      AvatarPainter painter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter
+              as AvatarPainter;
+      Future<void> waitFor(bool Function() ready) async {
+        final deadline = DateTime.now().add(_coatTimeout);
+        while (!ready() && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+        expect(ready(), isTrue);
+      }
+
+      await waitFor(() => painter().capsuleSurface != null);
+      expect(painter().surface, isNull);
+
+      controller.state = AvatarState.idle;
+      await tester.pump();
+      await waitFor(() => painter().surface != null);
+      expect(painter().capsuleSurface, isNotNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('zero-depth glass marks follow pixel density in both directions',
       (tester) async {
     const outline = 'M-30 -30H30V30H-30Z';

@@ -48,6 +48,7 @@ class FlatCanvasLive extends ChangeNotifier {
         AvatarPainter.scaleForBody(painter.frame.value.pose) > .001;
     final hasMaterial = coat != null ||
         painter.surface != null ||
+        painter.capsuleSurface != null ||
         painter.markImages.isNotEmpty ||
         painter.markSurfaces.isNotEmpty;
     final keepPreviousCoat =
@@ -90,6 +91,7 @@ class FlatCanvasLive extends ChangeNotifier {
             frame,
             coat?.image,
             painter.surface,
+            painter.capsuleSurface,
             Object.hashAll(painter.markImages.values.map((mark) => mark.image)),
             Object.hashAll(painter.markSurfaces.values),
           );

@@ -201,6 +201,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   late AvatarGeometry _geometry;
   final _customMarkCache = AvatarMaterialMarkCache();
   SurfaceRenderer? _surface;
+  SurfaceRenderer? _capsuleSurface;
   FlatBodyResolver? _flatResolver;
   final _flatBitmapCache = FlatBodyBitmapCache();
   final _fittedCoatBitmap = FittedMaterialBitmapCache();
@@ -477,6 +478,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
   })? _surfaceRequest;
   int _surfaceGeneration = 0;
   bool _surfaceRequested = false;
+  bool _capsuleSurfaceRequested = false;
   FlutterView? _view;
   double _devicePixelRatio = 1;
   final _animator = AvatarAnimator();
@@ -611,28 +613,42 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           )
         : null;
     if (request == _surfaceRequest) {
-      if (resized) _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
+      if (resized) {
+        final frame = _frame.value;
+        _prepareMarkSurfaces(frame.placedMarks ?? const [], frame.pose);
+      }
       return;
     }
     _surfaceRequest = request;
     _surfaceGeneration++;
     _surfaceRequested = false;
+    _capsuleSurfaceRequested = false;
     _clearMarkSurfaces();
     _surface?.dispose();
     _surface = null;
+    _capsuleSurface?.dispose();
+    _capsuleSurface = null;
     if (request == null) return;
-    _prepareMarkSurfaces(_frame.value.placedMarks ?? const []);
-    if (request.depth > 0) _loadSurface();
+    final frame = _frame.value;
+    _prepareMarkSurfaces(frame.placedMarks ?? const [], frame.pose);
   }
 
-  void _loadSurface() {
+  void _loadSurface({bool capsuleOnly = false}) {
     final request = _surfaceRequest;
-    if (request == null || _surfaceRequested) return;
-    _surfaceRequested = true;
+    if (request == null) return;
+    final useEmptyAtlas = capsuleOnly && request.depth > 0;
+    if (useEmptyAtlas) {
+      if (_surface != null || _capsuleSurfaceRequested) return;
+      _capsuleSurfaceRequested = true;
+    } else {
+      if (_surfaceRequested) return;
+      _surfaceRequested = true;
+    }
     final generation = _surfaceGeneration;
     bool obsolete() => !mounted || generation != _surfaceGeneration;
-    SurfaceRenderer.load(request.geometry.volume(request.depth),
-            highQuality: request.highQuality,
+    SurfaceRenderer.load(
+            request.geometry.volume(useEmptyAtlas ? 0 : request.depth),
+            highQuality: !useEmptyAtlas && request.highQuality,
             fluffy: request.fluffy,
             isObsolete: obsolete)
         .then((renderer) {
@@ -640,7 +656,13 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         renderer.dispose();
         return;
       }
-      setState(() => _surface = renderer);
+      setState(() {
+        if (useEmptyAtlas) {
+          _capsuleSurface = renderer;
+        } else {
+          _surface = renderer;
+        }
+      });
     }, onError: (Object error, StackTrace stack) {
       // Backends without runtime effects keep the flat rendering.
     });
@@ -768,7 +790,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
         AvatarFrame(current.pose, widget.still ? 0 : _poseTime, _still);
     final bounds = _geometry.volume(_depth).bounds;
     final marks = frame.layoutMarks(bounds, _geometry.seed);
-    _prepareMarkSurfaces(marks);
+    _prepareMarkSurfaces(marks, frame.pose);
     _frame.value =
         AvatarFrame(frame.pose, frame.time, frame.still, placedMarks: marks);
     _prepareCoat();
@@ -788,12 +810,23 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     return calm && _lastEyes == previousEyes;
   }
 
-  void _prepareMarkSurfaces(List<PlacedMarkPart> marks) {
+  void _prepareMarkSurfaces(List<PlacedMarkPart> marks, AvatarPose pose) {
     final request = _surfaceRequest;
     final generation = _surfaceGeneration;
-    if (request == null) return;
-    // At zero depth, only capsules using the shader need this renderer.
-    if (request.depth == 0 &&
+    if (request == null ||
+        _customMaterial != null ||
+        _material == AvatarMaterial.flat ||
+        request.geometry != _geometry ||
+        request.depth != _depth ||
+        request.fluffy != (_material == AvatarMaterial.fluffy)) {
+      return;
+    }
+    final showBody =
+        request.depth > 0 && AvatarPainter.scaleForBody(pose) > .001;
+    if (showBody) _loadSurface();
+    // Hidden bodies do not need a distance atlas. The capsule shader uses
+    // an analytic shape and can bind the empty atlas until the body returns.
+    if (!showBody &&
         marks.any((entry) {
           final capsule = entry.part.capsule;
           return capsule != null &&
@@ -801,7 +834,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
               !capsule.isEmpty &&
               (!request.fluffy || capsule.height / capsule.width > 32);
         })) {
-      _loadSurface();
+      _loadSurface(capsuleOnly: true);
     }
     if (request.fluffy) {
       _prepareFluffyMarks(marks);
@@ -954,7 +987,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
           _markSurfaces[key] = fallback;
         } else {
           fallback?.dispose();
-          if (key is Rect) _loadSurface();
+          if (key is Rect) _loadSurface(capsuleOnly: true);
           return;
         }
         final value = _frame.value;
@@ -1146,6 +1179,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                 ribbonCanvasLive: browserRibbons ? _ribbonCanvasLive : null,
                 retainLiveView: widget.renderer == AvatarRenderer.canvas,
                 surface: _surface,
+                capsuleSurface: _capsuleSurface,
                 liveBodyImage: _customMaterial == null &&
                         _material == AvatarMaterial.fluffy
                     ? () => _displayedCoat?.coat
@@ -1196,6 +1230,7 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
     _ribbonCanvasLive?.dispose();
     _sceneLayerCache.clear();
     _surface?.dispose();
+    _capsuleSurface?.dispose();
     _coat?.image.dispose();
     _previousCoat?.coat.image.dispose();
     _ticker.dispose();

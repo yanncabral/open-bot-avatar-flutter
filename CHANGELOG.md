@@ -21,6 +21,7 @@
 - Apply fractional native export clips once to the completed frame.
 - Preserve fractional texture coordinates for axis-aligned clipped material images.
 - Preserve fractional coverage as native glass and fluffy bodies shrink into state marks.
+- Load the glass and fluffy body atlas when the body first becomes visible.
 
 
 ## 0.7.12
