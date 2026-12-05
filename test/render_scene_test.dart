@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 import 'package:open_bot_avatar/src/painter.dart'
@@ -117,6 +117,47 @@ void main() {
     // Alpha on the left rim in a capture of the upstream CSS scene.
     expect(data.getUint8(4 * (43 * 96 + 14) + 3), closeTo(216, 45));
   });
+
+  test('native scene export preserves fractional coverage on thin slices',
+      () async {
+    // CSS scene from upstream e10afe4, captured in Chrome at DPR 1.
+    const cases = [
+      (
+        'watering-can',
+        AvatarMood.neutral,
+        .65,
+        0.0,
+        1.25,
+        [(18, 66, 44), (9, 48, 152), (14, 29, 36)]
+      ),
+      (
+        'paint-brush',
+        AvatarMood.happy,
+        .4,
+        -.28,
+        .19,
+        [(67, 2, 74), (71, 17, 79), (54, 21, 44)]
+      ),
+    ];
+    for (final (id, mood, yaw, pitch, time, edges) in cases) {
+      final image = await renderAvatarImage(
+        definition: [...avatarExamples, ...avatarGallery]
+            .firstWhere((avatar) => avatar.id == id),
+        renderer: AvatarRenderer.scene,
+        mood: mood,
+        view: (yaw: yaw, pitch: pitch),
+        time: time,
+        stateAge: time,
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      for (final (x, y, alpha) in edges) {
+        expect(data.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 6),
+            reason: '$id alpha at ($x, $y)');
+      }
+    }
+  }, skip: kIsWeb);
 
   test('Flutter scene layers use the same rounded positions as CSS', () {
     final definition = getAvatarExample('mug')!;
