@@ -599,6 +599,73 @@ void main() {
     }
   });
 
+  test('retina exports keep reference coverage at fractional material edges',
+      () async {
+    // SwiftShader Canvas2D at DPR 2 from upstream e10afe4.
+    for (final (id, material, state, time, size, view, samples) in [
+      (
+        'watering-can',
+        AvatarMaterial.flat,
+        AvatarState.idle,
+        .37,
+        72,
+        (yaw: .2, pitch: .1),
+        [
+          (23, 46, [255, 108, 28, 64]),
+          (108, 109, [255, 106, 26, 128])
+        ],
+      ),
+      (
+        'watering-can',
+        AvatarMaterial.glass,
+        AvatarState.working,
+        2.6,
+        96,
+        (yaw: .2, pitch: .1),
+        [
+          (38, 60, [110, 84, 61, 79]),
+          (65, 114, [173, 132, 105, 112])
+        ],
+      ),
+      (
+        'rocket',
+        AvatarMaterial.fluffy,
+        AvatarState.idle,
+        .37,
+        72,
+        (yaw: -.8, pitch: .1),
+        [
+          (67, 12, [255, 160, 122, 67]),
+          (37, 116, [219, 89, 20, 63])
+        ],
+      ),
+    ]) {
+      final definition = getAvatarExample(id) ??
+          avatarGallery.firstWhere((avatar) => avatar.id == id);
+      final image = await renderAvatarImage(
+        definition: definition,
+        material: material,
+        state: state,
+        time: time,
+        stateAge: time,
+        view: view,
+        size: size,
+        pixelRatio: 2,
+      );
+      addTearDown(image.dispose);
+      expect(image.width, size * 2);
+      final data =
+          (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+      for (final (x, y, rgba) in samples) {
+        final start = 4 * (y * image.width + x);
+        for (final (channel, value) in rgba.indexed) {
+          expect(data.getUint8(start + channel), closeTo(value, 3),
+              reason: '$id / ${material.name} at ($x, $y), channel $channel');
+        }
+      }
+    }
+  });
+
   test('glass switches atlas resolution at 1.4 physical pixels per unit',
       () async {
     // Straight RGBA samples from the upstream Barbell, using SwiftShader.
