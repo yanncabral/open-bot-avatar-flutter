@@ -191,4 +191,9 @@ Use the assets from the web build. The shaders in `build/unit_test_assets`
 are compiled for the native test runner. If the shader files are missing
 after switching Flutter versions, run `flutter clean` in `example/` and rebuild.
 
+With Flutter 3.27, the headless test runner can launch Chrome with
+`--disable-gpu`. For a SwiftShader reference run, point `CHROME_EXECUTABLE`
+to a Chrome wrapper that strips that flag and adds `--use-angle=swiftshader`
+and `--enable-unsafe-swiftshader`.
+
 The upstream starter silhouettes, gallery and animation model originate in Open Bot Avatar by Dominik Scholz, licensed under MIT.

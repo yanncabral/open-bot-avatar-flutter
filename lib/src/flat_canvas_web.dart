@@ -221,8 +221,9 @@ Future<({Image image, Offset pixelOffset})?> textureFlatCanvas(
 
 Future<({Image image, Offset pixelOffset})> _texture(
     _Canvas canvas, int left, int top, int side, Offset phase) async {
-  final image = await ui_web.createImageFromTextureSource(canvas,
-      width: side, height: side, transferOwnership: true);
+  // Use the same premultiplied bytes as the export path. Direct texture
+  // interop in older Skwasm engines rounds Canvas2D edge coverage differently.
+  final image = await _readBitmap(canvas.getContext('2d')!, side);
   return (image: image, pixelOffset: Offset(left - phase.dx, top - phase.dy));
 }
 

@@ -17,6 +17,7 @@
 - Match Canvas2D edge coverage for animated flat state marks on native Flutter.
 - Share coverage between the native flat body and built-in marks during transitions.
 - Keep native ribbon coverage shared while celebration replaces a state mark.
+- Match live Canvas2D texture coverage to Web exports on older Skwasm versions.
 
 
 ## 0.7.12
