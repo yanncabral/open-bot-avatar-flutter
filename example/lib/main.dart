@@ -1,3 +1,5 @@
+// Keep the demo runnable on Flutter 3.27, where Material is part of the SDK.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
 
