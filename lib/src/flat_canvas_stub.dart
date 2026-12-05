@@ -1,6 +1,11 @@
 import 'dart:ui';
+import 'dart:typed_data';
 
 import 'painter.dart';
+
+Uint8List? rasterizeEyeSocket(int pixels, Rect bounds, double exposure,
+        {String? outline, double strokeWidth = 0, required double padding}) =>
+    null;
 
 Future<Image>? rasterizeFlatCanvas(
         FlatCanvasFrame frame, int pixels, double scale,

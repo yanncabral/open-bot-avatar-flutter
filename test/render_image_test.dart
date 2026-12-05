@@ -3,12 +3,29 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_bot_avatar/open_bot_avatar.dart';
+import 'package:open_bot_avatar/src/flat_canvas_stub.dart'
+    if (dart.library.js_interop) 'package:open_bot_avatar/src/flat_canvas_web.dart';
 import 'package:open_bot_avatar/src/flat_resolve.dart';
 import 'package:open_bot_avatar/src/painter.dart';
 import 'package:open_bot_avatar/src/render_resources.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Web sockets retain the sampled stroke coverage', () {
+    final alpha = rasterizeEyeSocket(
+      96,
+      const Rect.fromLTWH(22.1, 26.8, 13.4, 11.7),
+      .8,
+      outline: 'M24.63 35.97Q28.8 29.33 32.97 35.97',
+      strokeWidth: 2.53,
+      padding: 3.8,
+    );
+    expect(alpha, isNotNull);
+    // The reference reads these edge pixels from a software Canvas2D tile.
+    expect(alpha![48 * 96 + 33], closeTo(177, 2));
+    expect(alpha[47 * 96 + 61], closeTo(112, 2));
+  }, skip: !kIsWeb);
 
   test('Web fluffy export samples the coat in its fitted frame', () async {
     final shield = avatarGallery.firstWhere((avatar) => avatar.id == 'shield');

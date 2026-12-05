@@ -7,8 +7,9 @@ import 'fluffy_strands.dart';
 /// Samples a front-facing eye opening in the material's model coordinates.
 class FluffySocket {
   FluffySocket(Path path, double hostDepth,
-      {Rect? bounds, bool plainPill = false})
-      : this._(path, hostDepth, bounds ?? path.getBounds(), plainPill);
+      {Rect? bounds, bool plainPill = false, Uint8List? canvasAlpha})
+      : this._(path, hostDepth, bounds ?? path.getBounds(), plainPill,
+            canvasAlpha);
 
   FluffySocket._shifted(FluffySocket source, Offset offset)
       : center = source.center + offset,
@@ -22,10 +23,11 @@ class FluffySocket {
   FluffySocket shift(Offset offset) =>
       offset == Offset.zero ? this : FluffySocket._shifted(this, offset);
 
-  FluffySocket._(Path path, this.hostDepth, Rect bounds, bool plainPill)
+  FluffySocket._(Path path, this.hostDepth, Rect bounds, bool plainPill,
+      Uint8List? canvasAlpha)
       : center = bounds.center,
         width = bounds.width,
-        span = bounds.longestSide + 2 * _pad {
+        span = bounds.longestSide + 2 * padding {
     final metric = path.computeMetrics().firstOrNull;
     if (metric == null || width <= 0) return;
     final ratio = bounds.height / width;
@@ -33,16 +35,22 @@ class FluffySocket {
     height = bounds.height * exposure;
     final t = ((height / math.max(.01, width) - .35) / 1.15).clamp(0.0, 1.0);
     openness = t * t * (3 - 2 * t);
-    final outline = List.generate(96, (i) {
-      final p =
-          metric.getTangentForOffset(metric.length * i / 96)!.position - center;
-      return Offset(p.dx, p.dy * exposure);
-    });
     final unit = span / tileSide;
-    // The reference canvas quantizes coverage in quarter pixels along
-    // the horizontal edges of short, unmorphed eyelids.
-    final subrows = plainPill && ratio < 1 ? 4 : 16;
-    final coverage = _coverage(outline, unit, height, ratio, subrows);
+    final Uint8List alpha;
+    if (canvasAlpha != null) {
+      alpha = canvasAlpha;
+    } else {
+      final outline = List.generate(96, (i) {
+        final point =
+            metric.getTangentForOffset(metric.length * i / 96)!.position -
+                center;
+        return Offset(point.dx, point.dy * exposure);
+      });
+      // The browser quantizes coverage of short horizontal eyelids.
+      final subrows = plainPill && ratio < 1 ? 4 : 16;
+      alpha = _coverage(outline, unit, subrows);
+    }
+    final coverage = _warpCoverage(alpha, unit, height, ratio);
     final distance = Float32List(coverage.length)
       ..fillRange(0, coverage.length, tileSide.toDouble());
     for (var y = 1; y < tileSide - 1; y++) {
@@ -76,14 +84,11 @@ class FluffySocket {
     _tile = Uint8List(distance.length);
     for (var i = 0; i < distance.length; i++) {
       final signed = (coverage[i] >= 128 ? -1 : 1) * distance[i] * unit;
-      _tile![i] = (255 * (.5 + signed / (2 * _pad)).clamp(0.0, 1.0)).round();
+      _tile![i] = (255 * (.5 + signed / (2 * padding)).clamp(0.0, 1.0)).round();
     }
   }
 
-  static Uint8List _coverage(List<Offset> outline, double unit, double height,
-      double ratio, int subrows) {
-    // Rasterize the seated outline first, then resample each row through
-    // the bead transform. This keeps the antialiasing in the source contour.
+  static Uint8List _coverage(List<Offset> outline, double unit, int subrows) {
     const halfTile = tileSide / 2;
     final raster = Float64List(tileSide);
     final coverage = Uint8List(tileSide * tileSide);
@@ -96,7 +101,6 @@ class FluffySocket {
       previous = point;
     }
     final active = <(Offset, Offset)>[];
-    final cap = math.min(1.0, 1 / ratio);
     for (var row = 0; row < tileSide; row++) {
       final py = (row + .5 - halfTile) * unit;
       active.clear();
@@ -127,8 +131,19 @@ class FluffySocket {
         }
       }
       for (var x = 0; x < tileSide; x++) {
-        raster[x] = (raster[x] * (255 / subrows)).roundToDouble();
+        coverage[row * tileSide + x] = (raster[x] * (255 / subrows)).round();
       }
+    }
+    return coverage;
+  }
+
+  static Uint8List _warpCoverage(
+      Uint8List alpha, double unit, double height, double ratio) {
+    const halfTile = tileSide / 2;
+    final coverage = Uint8List(alpha.length);
+    final cap = math.min(1.0, 1 / ratio);
+    for (var row = 0; row < tileSide; row++) {
+      final py = (row + .5 - halfTile) * unit;
       final v = math.min(.9999, (2 * py / height).abs());
       final capY = math.max(0.0, (v - 1 + cap) / cap);
       final stadium = math.sqrt(1 - capY * capY);
@@ -139,9 +154,10 @@ class FluffySocket {
         final source = (x + .5 - halfTile - cant) / taper + halfTile - .5;
         final left = source.floor();
         if (left < 0 || left + 1 >= tileSide) continue;
+        final index = row * tileSide + left;
+        final start = alpha[index];
         coverage[row * tileSide + x] =
-            (raster[left] + (raster[left + 1] - raster[left]) * (source - left))
-                .round();
+            (start + (alpha[index + 1] - start) * (source - left)).round();
       }
     }
     return coverage;
@@ -150,7 +166,7 @@ class FluffySocket {
   static const tileSide = 96;
   static double exposure(Size size) =>
       .8 - .175 * (size.height / size.width - 1).clamp(0.0, 1.0);
-  static const _pad = 3.8;
+  static const padding = 3.8;
   final Offset center;
   final double hostDepth, width, span;
   double height = 0;
@@ -188,7 +204,7 @@ class FluffySocket {
           (tile[bottom + left] * (1 - tx) + tile[bottom + right] * tx) * ty;
     }
 
-    final distance = (read(x, y) / 255 - .5) * 2 * _pad;
+    final distance = (read(x, y) / 255 - .5) * 2 * padding;
     if (distance >= 3.77) return null;
     var outward = Offset.zero;
     if (withGradient) {

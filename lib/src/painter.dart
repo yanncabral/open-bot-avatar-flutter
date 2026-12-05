@@ -9,6 +9,9 @@ import 'custom_material.dart';
 import 'definition.dart';
 import 'eyes.dart';
 import 'flat_canvas_live.dart';
+import 'flat_canvas_stub.dart'
+    if (dart.library.js_interop) 'flat_canvas_web.dart' show rasterizeEyeSocket;
+import 'fluffy_socket.dart';
 import 'flat_resolve.dart';
 import 'surface_renderer.dart';
 import 'motion.dart';
@@ -259,6 +262,60 @@ class AvatarGeometry {
             .shift(gaze),
     ];
   }
+
+  List<({Rect bounds, String? outline, double strokeWidth})>?
+      webMaterialSockets(AvatarPose pose) {
+    if (!kIsWeb) return null;
+    final inputs = eyeShapeInputs(pose);
+    final width = 4 * eyeScale, height = 11 * eyeScale;
+    if (inputs.arc == 1) {
+      final bounds = happySocketBounds(pose, applyGaze: false)!;
+      return [
+        for (final (i, side) in [-1, 1].indexed)
+          (
+            bounds: bounds[i],
+            outline: _happyArcPath(
+                Offset(eyes.x + side * eyes.spacing / 2, eyes.y),
+                width,
+                height),
+            strokeWidth: width * .6,
+          ),
+      ];
+    }
+    if (inputs.arc == 0 && inputs.slit == 0) {
+      return [
+        for (final (side, opening) in [(-1, inputs.left), (1, inputs.right)])
+          (
+            bounds: Rect.fromCenter(
+              center: Offset(eyes.x + side * eyes.spacing / 2,
+                  eyes.y + (height - opening) * .18),
+              width: width,
+              height: opening,
+            ),
+            outline: null,
+            strokeWidth: 0.0,
+          ),
+      ];
+    }
+    final paths = <String>[];
+    eyeShapes(pose, svgPaths: paths, applyGaze: false).toList();
+    return [
+      for (final path in paths)
+        (
+          bounds: _FlatCanvasCapture._svgPointBounds(path),
+          outline: path,
+          strokeWidth: 0.0,
+        ),
+    ];
+  }
+
+  static Uint8List? materialSocketAlpha(
+          ({Rect bounds, String? outline, double strokeWidth}) socket) =>
+      rasterizeEyeSocket(FluffySocket.tileSide, socket.bounds,
+          FluffySocket.exposure(socket.bounds.size),
+          outline: socket.outline,
+          strokeWidth: socket.strokeWidth,
+          padding: FluffySocket.padding);
 
   Iterable<Path> eyeShapes(AvatarPose pose,
       {List<String>? svgPaths,
@@ -559,15 +616,21 @@ class AvatarPainter extends CustomPainter {
       } else if (renderedSurface != null) {
         flatBitmapCache?.clear();
         final glass = material == AvatarMaterial.glass;
+        final sockets = glass ? geometry.webMaterialSockets(eyePose) : null;
         renderedSurface.body(bodyCanvas,
             eyes: geometry
                 .eyeShapes(eyePose, materialSockets: glass, applyGaze: !glass)
                 .toList(),
-            socketBounds: glass
-                ? geometry.happySocketBounds(eyePose, applyGaze: false)
-                : null,
+            socketBounds: sockets?.map((socket) => socket.bounds).toList() ??
+                (glass
+                    ? geometry.happySocketBounds(eyePose, applyGaze: false)
+                    : null),
             socketOffset:
                 glass ? geometry.eyeOffset(eyePose.gaze) : Offset.zero,
+            socketCoverage: sockets == null
+                ? null
+                : (index, _) =>
+                    AvatarGeometry.materialSocketAlpha(sockets[index]),
             plainPill: glass && eyePose.arc <= 0 && eyePose.slit <= 0,
             eyeScale: geometry.eyeScale,
             color: color,

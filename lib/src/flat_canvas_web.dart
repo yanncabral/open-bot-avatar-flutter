@@ -7,6 +7,57 @@ import 'painter.dart';
 import 'render_resources.dart';
 import 'srgb.dart';
 
+({int pixels, _Context context})? _socketRaster;
+
+Uint8List? rasterizeEyeSocket(int pixels, Rect bounds, double exposure,
+    {String? outline, double strokeWidth = 0, required double padding}) {
+  try {
+    var raster = _socketRaster;
+    if (raster?.pixels != pixels) {
+      final context = _canvas(pixels)
+          .getContext('2d', _ContextOptions(willReadFrequently: true));
+      if (context == null) return null;
+      raster = _socketRaster = (pixels: pixels, context: context);
+    }
+    final context = raster!.context;
+
+    final scale = pixels / (bounds.longestSide + 2 * padding);
+    final center = bounds.center;
+    context
+      ..setTransform(1, 0, 0, 1, 0, 0)
+      ..clearRect(0, 0, pixels.toDouble(), pixels.toDouble())
+      ..setTransform(scale, 0, 0, scale, pixels / 2 - center.dx * scale,
+          pixels / 2 - center.dy * scale)
+      ..translate(center.dx, center.dy)
+      ..scale(1, exposure)
+      ..translate(-center.dx, -center.dy)
+      ..fillStyle = '#fff'.toJS;
+    if (outline == null) {
+      context
+        ..beginPath()
+        ..roundRect(bounds.left, bounds.top, bounds.width, bounds.height,
+            bounds.shortestSide / 2)
+        ..fill();
+    } else if (strokeWidth == 0) {
+      context.fill(_path(outline));
+    } else {
+      context
+        ..lineCap = 'round'
+        ..strokeStyle = '#fff'.toJS
+        ..lineWidth = strokeWidth
+        ..stroke(_path(outline));
+    }
+    final rgba = context.getImageData(0, 0, pixels, pixels).data.toDart;
+    final alpha = Uint8List(pixels * pixels);
+    for (var i = 0; i < alpha.length; i++) {
+      alpha[i] = rgba[i * 4 + 3];
+    }
+    return alpha;
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<Image>? rasterizeFlatCanvas(
     FlatCanvasFrame frame, int pixels, double scale,
     {Offset origin = Offset.zero, Rect? clip}) {
@@ -299,7 +350,11 @@ extension type _Document(JSObject _) implements JSObject {
 extension type _Canvas(JSObject _) implements JSObject {
   external set width(int value);
   external set height(int value);
-  external _Context? getContext(String name);
+  external _Context? getContext(String name, [_ContextOptions? options]);
+}
+
+extension type _ContextOptions._(JSObject _) implements JSObject {
+  external _ContextOptions({bool willReadFrequently});
 }
 
 @JS('Path2D')
@@ -325,6 +380,8 @@ extension type _Context(JSObject _) implements JSObject {
       double x, double y, double width, double height, double radius);
   external void fill([_Path path, String rule]);
   external void stroke(_Path path);
+  external void translate(double x, double y);
+  external void scale(double x, double y);
   external void setTransform(
       double a, double b, double c, double d, double x, double y);
   external _Gradient createLinearGradient(

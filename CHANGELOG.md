@@ -1,3 +1,8 @@
+## 0.7.8
+
+- Match the reference Canvas2D eye socket coverage in the Web fluffy and glass materials, including intermediate eyelid shapes.
+
+
 ## 0.7.7
 
 - Match the reference transform composition for Canvas2D material marks, preserving its image sampling near axis-aligned frames.

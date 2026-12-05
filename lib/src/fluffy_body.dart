@@ -62,6 +62,7 @@ List<FluffySocket> _socketsFor(
   final eyes = geometry
       .eyeShapes(pose, materialSockets: true, applyGaze: false)
       .toList();
+  final webSockets = geometry.webMaterialSockets(pose);
   final bounds = geometry.happySocketBounds(pose, applyGaze: false);
   final sockets = [
     for (var i = 0; i < math.min(eyes.length, volume.eyePlanes.length); i++)
@@ -69,8 +70,11 @@ List<FluffySocket> _socketsFor(
           eyes[i],
           volume.socketDepth(volume.eyePlanes[i].center, geometry.eyeScale) +
               .8,
-          bounds: bounds?[i],
-          plainPill: inputs.arc == 0 && inputs.slit == 0),
+          bounds: webSockets?[i].bounds ?? bounds?[i],
+          plainPill: inputs.arc == 0 && inputs.slit == 0,
+          canvasAlpha: webSockets == null
+              ? null
+              : AvatarGeometry.materialSocketAlpha(webSockets[i])),
   ];
   _eyeSockets[volume] = (key, sockets);
   return [for (final socket in sockets) socket.shift(inputs.gaze)];
