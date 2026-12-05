@@ -1,3 +1,8 @@
+## 0.7.11
+
+- Match reference mipmap generation and filter each native fluffy brush sample at its own texture footprint.
+
+
 ## 0.7.10
 
 - Align native fluffy coverage and shading with the reference rasterizer’s subpixel grid.

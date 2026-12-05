@@ -59,34 +59,30 @@ class FiberTexture {
       seed = (seed * 1664525 + 1013904223).toUnsigned(32);
       volume[i] = seed >>> 24;
     }
-    // Keep the source sum so upper mips average the original texels.
-    var sums = Int32List.fromList(volume);
-    var samples = 1;
+    // WebGL filters each mip from the previous level's quantized texels.
     for (var n = 64; n >= 1; n ~/= 2) {
       levels.add(volume.asUnmodifiableView());
       if (n == 1) break;
       final half = n ~/ 2;
       final next = Uint8List(half * half * half);
-      final nextSums = Int32List(next.length);
-      samples *= 8;
       for (var z = 0; z < half; z++) {
         for (var y = 0; y < half; y++) {
           for (var x = 0; x < half; x++) {
             var sum = 0;
             for (var i = 0; i < 8; i++) {
-              sum += sums[
+              sum += volume[
                   ((2 * z + (i >> 2)) * n + 2 * y + ((i >> 1) & 1)) * n +
                       2 * x +
                       (i & 1)];
             }
-            final index = (z * half + y) * half + x;
-            nextSums[index] = sum;
-            next[index] = _roundedMipByte(sum, samples);
+            final mean = sum >> 3;
+            final remainder = sum & 7;
+            final roundUp = remainder > 4 || (remainder == 4 && mean.isOdd);
+            next[(z * half + y) * half + x] = mean + (roundUp ? 1 : 0);
           }
         }
       }
       volume = next;
-      sums = nextSums;
     }
     return levels;
   }

@@ -18,7 +18,7 @@ class FluffyFrame {
 
   final FluffyStrands geometry;
   final List<Uint8List> _mips;
-  static final _tuftLodOffset = math.log(.42) / math.ln2;
+  static const _tuftScale = .42;
 
   Uint8List render(AvatarView view, Color color,
       {required int pixels,
@@ -60,7 +60,9 @@ class FluffyFrame {
     final detail = fluffyDetail(scale);
     final shells = detail.shells;
     final drawn = detail.drawnShells;
-    final mip = math.log(128 * radius / (15 * pixels)) / math.ln2;
+    final offsets = detail.fewerReads
+        ? const [0.0, 1.4, -1.4, 3.0, -3.0]
+        : const [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0];
 
     CoatVertex capture(Float64List into) {
       return (i, nx, ny, nz, x, y, z, lx, ly, lz) {
@@ -175,8 +177,8 @@ class FluffyFrame {
     final faces = mesh.indices.length ~/ 3;
     final bodyIndices = fineSockets ? mesh.bodyIndices : mesh.indices;
     final bodyFaces = bodyIndices.length ~/ 3;
-    final surfaceLods = Float64List(bodyFaces + drawn * faces)
-      ..fillRange(0, bodyFaces + drawn * faces, double.nan);
+    final lodsByTriangle = <int, Float64List>{};
+    final lodBits = ByteData(4);
     final bodyVertices =
         fineSockets ? mesh.vertices.length ~/ 6 : mesh.coarseVertices;
     final bodyAttributes = Float64List(bodyVertices * 9);
@@ -208,14 +210,12 @@ class FluffyFrame {
             wa * shellAttributes[ia + k] +
             wb * shellAttributes[ib + k] +
             wc * shellAttributes[ic + k];
-        final index = -2 - id;
-        var lod = surfaceLods[index];
-        if (lod.isNaN) {
-          lod = mip + _brushLod(layer, shellAttributes, a, b, c, ia, ib, ic);
-          surfaceLods[index] = lod;
-        }
-        final height = _height(
-            at(3), at(4), at(5), at(6), at(7), at(8), lod, detail.fewerReads);
+        final lods = lodsByTriangle.putIfAbsent(
+            id,
+            () => _brushLod(raster, layer, shellAttributes, a, b, c, ia, ib, ic,
+                offsets, lodBits));
+        final height =
+            _height(at(3), at(4), at(5), at(6), at(7), at(8), lods, offsets);
         if (height < cutoff) return false;
         final pixel = sample ~/ 4;
         shellWinner[pixel] = id;
@@ -265,8 +265,6 @@ class FluffyFrame {
           endStrand: end);
     }
     yield null;
-    final strandLods = Float64List(hairMesh.length ~/ 3)
-      ..fillRange(0, hairMesh.length ~/ 3, double.nan);
     final pixelsRgba = Uint8List(pixels * raster.rows * 4);
     final band = pixels * 4 * 8;
     for (var pixel = 0; pixel < pixelsRgba.length; pixel += 4) {
@@ -370,17 +368,14 @@ class FluffyFrame {
         final outward = eye?.outward ?? Offset.zero;
         final upper = (.96 * outward.dx - .28 * outward.dy);
         final buried = _smooth(-.12, .82, pocket);
-        final lods = id >= 0 ? strandLods : surfaceLods;
-        final lodIndex = id >= 0 ? id : -2 - id;
-        var lod = lods[lodIndex];
-        if (lod.isNaN) {
-          lod = mip + _brushLod(positions, attributes, a, b, c, ia, ib, ic);
-          lods[lodIndex] = lod;
-        }
+        final lods = lodsByTriangle.putIfAbsent(
+            id,
+            () => _brushLod(raster, positions, attributes, a, b, c, ia, ib, ic,
+                offsets, lodBits));
         final height = shellWinner[pixel ~/ 4] == id && id < -1
             ? shellHeight[pixel ~/ 4]
             : _height(attribute(3), attribute(4), attribute(5), attribute(6),
-                attribute(7), attribute(8), lod, detail.fewerReads);
+                attribute(7), attribute(8), lods, offsets);
         final fibers = socketSample?.fibers ?? height;
         final crease =
             (1 - _smooth(-.12, 1.65 + 1.30 * upper + .6 * (fibers - .5), d)) *
@@ -475,23 +470,66 @@ class FluffyFrame {
 
   // The shader's texture footprint follows gradients in model-space pile
   // coordinates. A steep face compresses more texels into a screen pixel.
-  static double _brushLod(Float32List positions, Float64List attributes, int a,
-      int b, int c, int ia, int ib, int ic) {
-    final ax = positions[a * 3], ay = positions[a * 3 + 1];
-    final bx = positions[b * 3] - ax, by = positions[b * 3 + 1] - ay;
-    final cx = positions[c * 3] - ax, cy = positions[c * 3 + 1] - ay;
+  static Float64List _brushLod(
+      FluffyRaster raster,
+      Float32List positions,
+      Float64List attributes,
+      int a,
+      int b,
+      int c,
+      int ia,
+      int ib,
+      int ic,
+      List<double> offsets,
+      ByteData lodBits) {
+    final ax = raster.projectVertex(positions[a * 3]);
+    final ay = raster.projectVertex(positions[a * 3 + 1]);
+    final bx = raster.projectVertex(positions[b * 3]) - ax;
+    final by = raster.projectVertex(positions[b * 3 + 1]) - ay;
+    final cx = raster.projectVertex(positions[c * 3]) - ax;
+    final cy = raster.projectVertex(positions[c * 3 + 1]) - ay;
     final det = bx * cy - by * cx;
-    if (det.abs() < 1e-12) return 0;
-    var dx2 = 0.0, dy2 = 0.0;
+    const pileScale = 64 / 15;
+    const leanScale = 64 * .019;
+    final inverse = 1 / det;
+    final px = <double>[], py = <double>[];
+    final lx = <double>[], ly = <double>[];
     for (var k = 3; k < 6; k++) {
-      final db = attributes[ib + k] - attributes[ia + k];
-      final dc = attributes[ic + k] - attributes[ia + k];
-      final dx = (db * cy - dc * by) / det;
-      final dy = (dc * bx - db * cx) / det;
-      dx2 += dx * dx;
-      dy2 += dy * dy;
+      final pileB = (attributes[ib + k] - attributes[ia + k]) * pileScale;
+      final pileC = (attributes[ic + k] - attributes[ia + k]) * pileScale;
+      final leanB =
+          (attributes[ib + k + 3] - attributes[ia + k + 3]) * leanScale;
+      final leanC =
+          (attributes[ic + k + 3] - attributes[ia + k + 3]) * leanScale;
+      px.add((pileB * cy - pileC * by) * inverse);
+      py.add((pileC * bx - pileB * cx) * inverse);
+      lx.add((leanB * cy - leanC * by) * inverse);
+      ly.add((leanC * bx - leanB * cx) * inverse);
     }
-    return math.log(math.max(1e-12, math.max(dx2, dy2))) / (2 * math.ln2);
+    // SwiftShader estimates log2 of the texture footprint from its IEEE 754
+    // exponent and mantissa. Use the same approximation at each brush tap.
+    double mipLevel(double squaredDensity) {
+      lodBits.setFloat32(0, squaredDensity * squaredDensity);
+      final log = (lodBits.getInt32(0) - 0x3f800000) / (4 * (1 << 23));
+      return log.clamp(0.0, 6.0);
+    }
+
+    final levels = Float64List(offsets.length + 1);
+    for (final (index, offset) in offsets.indexed) {
+      var dx2 = 0.0, dy2 = 0.0;
+      for (var axis = 0; axis < 3; axis++) {
+        final dx = px[axis] + offset * lx[axis];
+        final dy = py[axis] + offset * ly[axis];
+        dx2 += dx * dx;
+        dy2 += dy * dy;
+      }
+      final squaredDensity = math.max(dx2, dy2);
+      levels[index] = mipLevel(squaredDensity);
+      if (index == 0) {
+        levels.last = mipLevel(squaredDensity * _tuftScale * _tuftScale);
+      }
+    }
+    return levels;
   }
 
   static double _smooth(double low, double high, double value) {
@@ -500,29 +538,32 @@ class FluffyFrame {
   }
 
   double _height(double x, double y, double z, double lx, double ly, double lz,
-      double lod, bool fewerReads) {
+      Float64List lods, List<double> offsets) {
     final px = x / 15, py = y / 15, pz = z / 15;
     final dx = lx * .019, dy = ly * .019, dz = lz * .019;
-    final pile = lod.clamp(0.0, 6.0);
-    final low = pile.floor(), ratio = pile - low;
-    final tuft = (lod + _tuftLodOffset).clamp(0.0, 6.0);
+    final tuft = lods.last;
     final tuftLow = tuft.floor();
-    double roots(double offset) => _blendMips(
-        px + dx * offset, py + dy * offset, pz + dz * offset, low, ratio);
+    double roots(int index) {
+      final lod = lods[index];
+      final low = lod.floor(), ratio = lod - low;
+      final offset = offsets[index];
+      return _blendMips(
+          px + dx * offset, py + dy * offset, pz + dz * offset, low, ratio);
+    }
 
     var locks = 4 * roots(0);
-    if (fewerReads) {
-      locks += 5 * (roots(1.4) + roots(-1.4)) + roots(3) + roots(-3);
+    if (offsets.length == 5) {
+      locks += 5 * (roots(1) + roots(2)) + roots(3) + roots(4);
     } else {
-      for (var i = 1; i <= 3; i++) {
-        locks += (4 - i) * (roots(i.toDouble()) + roots(-i.toDouble()));
+      for (var i = 0; i < 3; i++) {
+        locks += (3 - i) * (roots(1 + 2 * i) + roots(2 + 2 * i));
       }
     }
     return (.5 +
             1.65 * (locks / 16 - .5) +
             .16 *
-                (_blendMips(
-                        px * .42, py * .42, pz * .42, tuftLow, tuft - tuftLow) -
+                (_blendMips(px * _tuftScale, py * _tuftScale, pz * _tuftScale,
+                        tuftLow, tuft - tuftLow) -
                     .5))
         .clamp(0.0, 1.0);
   }
