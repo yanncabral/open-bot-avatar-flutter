@@ -91,6 +91,32 @@ void main() {
     }
   });
 
+  test('native celebration ribbons share coverage without the body', () async {
+    // Canvas2D at DPR 1 from upstream e10afe4. The old mark is still
+    // visible, but the body is fully replaced at this blend progress.
+    for (final material in AvatarMaterial.values) {
+      for (final previous in [AvatarState.thinking, AvatarState.blocked]) {
+        final image = await renderAvatarImage(
+          definition: getAvatarExample('mug')!,
+          state: AvatarState.done,
+          material: material,
+          time: 1.1,
+          stateAge: 1.1,
+          motionBlend:
+              AvatarMotionBlend(state: previous, stateAge: .6, progress: .35),
+          view: (yaw: .65, pitch: .26),
+          size: 96,
+        );
+        addTearDown(image.dispose);
+        final data = (await image.toByteData())!;
+        for (final (x, y, alpha) in [(17, 89, 255), (45, 73, 192)]) {
+          expect(data.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 2),
+              reason: '${material.name} ${previous.name} alpha at ($x, $y)');
+        }
+      }
+    }
+  });
+
   test('native animated flat marks use Canvas2D edge coverage', () async {
     final mug = getAvatarExample('mug')!;
     // SwiftShader Canvas2D at DPR 1 from upstream e10afe4.

@@ -615,12 +615,13 @@ class AvatarPainter extends CustomPainter {
             flatResolver != null &&
             canvas is! _SvgCanvas &&
             color.a == 1 &&
-            bodyScale > 0 &&
+            (bodyScale > 0 || ribbons.isNotEmpty) &&
             pose.marks.isNotEmpty &&
             pose.marks.every((entry) => entry.mark is AvatarMark)
         ? current.placedMarks ?? current.layoutMarks(bounds, geometry.seed)
         : const <PlacedMarkPart>[];
-    // Resolve the body and overlays on one multisample surface.
+    // Resolve the body and overlays on one multisample surface. The two
+    // ribbon layers can still overlap while a state mark replaces the body.
     final unified = flatResolver != null &&
         !kIsWeb &&
         !_liveScene &&
@@ -630,28 +631,31 @@ class AvatarPainter extends CustomPainter {
         (ribbons.isNotEmpty || markParts.isNotEmpty) &&
         layers.isEmpty &&
         (!usesCoat || viewport != null) &&
-        _usesNormalEyeBounds(eyePose) &&
-        bodyScale > 0;
+        (bodyScale <= 0 || _usesNormalEyeBounds(eyePose));
     Rect? unifiedBounds;
     if (unified) {
-      final Rect bodyExtent;
-      if (usesCoat) {
-        final localViewport = viewport!.shift(-origin);
-        bodyExtent = Rect.fromPoints(localViewport.topLeft / density,
-            localViewport.bottomRight / density);
-      } else {
-        bodyExtent = _flatBodyExtent(volume, project, pose, bodyScale);
-      }
-      var extent = bodyExtent;
+      Rect? extent;
       if (ribbons.isNotEmpty) {
-        extent = extent.expandToInclude(
-            sliceContourBounds([for (final ribbon in ribbons) ribbon.points]));
+        extent =
+            sliceContourBounds([for (final ribbon in ribbons) ribbon.points]);
+      }
+      if (bodyScale > 0) {
+        final Rect bodyExtent;
+        if (usesCoat) {
+          final localViewport = viewport!.shift(-origin);
+          bodyExtent = Rect.fromPoints(localViewport.topLeft / density,
+              localViewport.bottomRight / density);
+        } else {
+          bodyExtent = _flatBodyExtent(volume, project, pose, bodyScale);
+        }
+        extent = extent?.expandToInclude(bodyExtent) ?? bodyExtent;
       }
       if (markParts.isNotEmpty) {
-        extent = extent.expandToInclude(_markExtent(markParts, bounds.center));
+        final marksExtent = _markExtent(markParts, bounds.center);
+        extent = extent?.expandToInclude(marksExtent) ?? marksExtent;
       }
       unifiedBounds = FlatBodyResolver.pixelBounds(
-          extent.intersect(canvas.getLocalClipBounds()), density, pixelPhase);
+          extent!.intersect(canvas.getLocalClipBounds()), density, pixelPhase);
     }
     final unifiedRecorder = unifiedBounds == null ? null : ui.PictureRecorder();
     final unifiedCanvas =

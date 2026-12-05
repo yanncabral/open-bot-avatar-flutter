@@ -16,6 +16,7 @@
 - Draw the current pose while a Web texture with a different ribbon position uploads.
 - Match Canvas2D edge coverage for animated flat state marks on native Flutter.
 - Share coverage between the native flat body and built-in marks during transitions.
+- Keep native ribbon coverage shared while celebration replaces a state mark.
 
 
 ## 0.7.12
