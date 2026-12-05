@@ -1004,6 +1004,26 @@ void main() {
     }
   }, skip: kIsWeb ? 'Image creation hooks are native only' : false);
 
+  test('a close crop of a capsule keeps its fill at extreme zoom', () async {
+    final definition = getAvatarExample('mug')!;
+    final center = AvatarGeometry(definition).volume(6).bounds.center;
+    final mark = AvatarMarkDefinition(
+      id: 'close-up',
+      builder: (_) => [AvatarMarkPart.capsule(width: 16, height: 24)],
+    );
+    final image = await renderAvatarImage(
+      definition: definition,
+      pose: AvatarPose()..showMark(mark),
+      viewBox: Rect.fromCenter(
+          center: center + const Offset(8, 0), width: .0001, height: .0001),
+      size: 64,
+    );
+    addTearDown(image.dispose);
+    final data = (await image.toByteData())!;
+    expect(data.getUint8(4 * (32 * image.width + 16) + 3), 255);
+    expect(data.getUint8(4 * (32 * image.width + 48) + 3), 0);
+  }, skip: kIsWeb ? 'The native capsule sampler is under test' : false);
+
   for (final still in [false, true]) {
     test('a rectangular view box clips the square padding (still: $still)',
         () async {

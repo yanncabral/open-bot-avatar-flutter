@@ -9,6 +9,7 @@
 - Match Canvas2D edge sampling for native animated custom capsule marks after they replace the body.
 - Match native custom capsule thumbnails to the reference SVG's edge samples.
 - Match the reference conic subdivision for small custom capsules.
+- Keep cropped capsule exports responsive at extreme zoom by rasterizing the original curve.
 - Preserve authored capsule dimensions in SVG exports at fractional sizes.
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
 - Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.

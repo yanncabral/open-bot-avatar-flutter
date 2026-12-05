@@ -1843,6 +1843,11 @@ Path _sampledCapsule(RRect capsule, double density, {required bool builtIn}) {
   final radiusInPixels = radius * density;
   var segments = !builtIn && radiusInPixels <= 2 ? 2 : 4;
   while (radiusInPixels * (1 - math.cos(math.pi / (4 * segments))) > .25) {
+    if (segments == 128) {
+      // Let Flutter rasterize the exact curve when a tiny viewport would
+      // otherwise require tessellating thousands of offscreen vertices.
+      return Path()..addRRect(capsule);
+    }
     segments *= 2;
   }
   final vertices = <Offset>[];
