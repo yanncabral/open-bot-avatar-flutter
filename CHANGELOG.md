@@ -1,3 +1,8 @@
+## 0.7.4
+
+- Composite Web glass exports with the same fitted Canvas2D bounds as the source renderer when the body is visible and no state marks are present.
+
+
 ## 0.7.3
 
 - Composite fluffy Web image exports in Canvas2D using the reference bitmap bounds and material margin.

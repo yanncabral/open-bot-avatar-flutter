@@ -85,6 +85,8 @@ class FlatCanvasFrame {
         depth: painter.depth,
         material: painter.material,
         bodyImage: ribbonsOnly ? null : painter.bodyImage,
+        surface: ribbonsOnly ? null : painter.surface,
+        devicePixelRatio: painter.devicePixelRatio,
         markImages: ribbonsOnly ? const {} : painter.markImages,
         color: painter.color,
         eyeColor: painter.eyeColor,
@@ -96,7 +98,8 @@ class FlatCanvasFrame {
     // The reference fits the flat silhouettes, then adds the coat's margin.
     // Including the texture's transparent square changes the sampling grid
     // after Canvas2D rounds the fitted bitmap origin.
-    final bounds = !ribbonsOnly && painter.bodyImage != null
+    final hasMaterial = painter.bodyImage != null || painter.surface != null;
+    final bounds = !ribbonsOnly && hasMaterial
         ? capture(painter, sliceSize, ribbonsOnly: true).bounds?.inflate(3)
         : sink.bounds;
     return FlatCanvasFrame._(

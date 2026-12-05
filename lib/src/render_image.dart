@@ -231,12 +231,15 @@ Future<Image> renderAvatarImage({
         if (image != null) return await image;
       }
     }
-    // Compose the WebGL coat and its ribbons with the browser's image sampling.
+    // Compose the material and its ribbons with the browser's image sampling.
+    final hasFluffyCoat = material == AvatarMaterial.fluffy &&
+        bodyImage != null &&
+        surface == null;
+    final hasGlassBody =
+        material == AvatarMaterial.glass && surface != null && marks.isEmpty;
     if (kIsWeb &&
         !still &&
-        material == AvatarMaterial.fluffy &&
-        bodyImage != null &&
-        surface == null &&
+        (hasFluffyCoat || hasGlassBody) &&
         markSurfaces.isEmpty &&
         customMaterial == null) {
       final capture = FlatCanvasFrame.capture(
@@ -248,6 +251,8 @@ Future<Image> renderAvatarImage({
             color: color,
             eyeColor: eyeColor,
             bodyImage: bodyImage,
+            surface: surface,
+            devicePixelRatio: density,
             markImages: markImages,
           ),
           logicalSize);
