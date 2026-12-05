@@ -1167,6 +1167,7 @@ List<Offset> _simplifySliceLoop(List<Offset> loop) {
 }
 
 class _SliceContourCache {
+  List<List<Offset>>? winding;
   String? svg;
   Rect? bounds;
 }
@@ -1219,7 +1220,31 @@ final _sliceDecimalTail = RegExp(r'\.?0+$');
 
 final _sliceLeadingZero = RegExp(r'^(-?)0(?=\.)');
 
-void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
+/// Adds the rounded curves of a generated slice with its holes preserved.
+void addProjectedSliceContours(
+    Path path, List<List<Offset>> contours, Offset Function(Offset) project) {
+  final cache = _sliceContourCache[contours];
+  final winding = cache?.winding ??
+      [
+        for (final contour in contours)
+          _orientedLoop(
+              contour,
+              contours
+                  .where((other) =>
+                      !identical(contour, other) &&
+                      _insideLoop(other, contour.first))
+                  .length
+                  .isEven),
+      ];
+  cache?.winding = winding;
+  for (final contour in winding) {
+    _drawSliceLoop(contour, path: path, project: project);
+  }
+}
+
+void _drawSliceLoop(List<Offset> loop,
+    {Path? path, StringBuffer? svg, Offset Function(Offset)? project}) {
+  Offset at(Offset p) => project?.call(p / 100) ?? p / 100;
   var command = '';
   var last = '';
   void emit(String next, Offset pair) {
@@ -1257,7 +1282,10 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
     return math.atan2(cross, dot) > .6 || cross > .4 * (b - a).distance;
   });
   var current = (points.first + points[1]) / 2;
-  path?.moveTo(current.dx / 100, current.dy / 100);
+  if (path != null) {
+    final p = at(current);
+    path.moveTo(p.dx, p.dy);
+  }
   emit('M', current);
   var previousCurve = false;
   for (var k = 1; k <= n; k++) {
@@ -1266,18 +1294,26 @@ void _drawSliceLoop(List<Offset> loop, {Path? path, StringBuffer? svg}) {
     final end = (control + points[next]) / 2;
     final corner = corners[i];
     if (corner) {
-      path?.lineTo(control.dx / 100, control.dy / 100);
+      if (path != null) {
+        final p = at(control);
+        path.lineTo(p.dx, p.dy);
+      }
       emit('l', control - current);
       current = control;
       // The midpoint only needs an explicit line when starting a curve.
       if (k < n && !corners[next]) {
-        path?.lineTo(end.dx / 100, end.dy / 100);
+        if (path != null) {
+          final p = at(end);
+          path.lineTo(p.dx, p.dy);
+        }
         emit('l', end - current);
         current = end;
       }
     } else {
-      path?.quadraticBezierTo(
-          control.dx / 100, control.dy / 100, end.dx / 100, end.dy / 100);
+      if (path != null) {
+        final c = at(control), e = at(end);
+        path.quadraticBezierTo(c.dx, c.dy, e.dx, e.dy);
+      }
       // The next control reflects this one about their shared midpoint.
       if (previousCurve) {
         emit('t', end - current);

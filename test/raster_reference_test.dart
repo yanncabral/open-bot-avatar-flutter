@@ -72,21 +72,21 @@ void main() {
     );
     addTearDown(image.dispose);
     final actual = (await image.toByteData())!;
-    // Alpha from upstream e10afe4, 96 px at DPR 1. The positions cover
-    // both sides of the rim as well as the inside and outside of the handle.
+    // SwiftShader Canvas2D at DPR 1 from upstream e10afe4. Check both sides
+    // of the rim as well as the inside and outside edges of the handle.
     const edge = [
-      (39, 14, 0),
-      (59, 17, 191),
-      (14, 38, 64),
-      (73, 49, 0),
+      (32, 15, 192),
+      (59, 17, 255),
+      (74, 38, 128),
+      (78, 40, 0),
+      (73, 49, 64),
       (82, 57, 64),
       (79, 63, 255),
     ];
-    var coverageError = 0;
     for (final (x, y, alpha) in edge) {
-      coverageError += (actual.getUint8(4 * (y * 96 + x) + 3) - alpha).abs();
+      expect(actual.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 2),
+          reason: 'alpha at ($x, $y)');
     }
-    expect(coverageError, lessThan(128));
   });
 
   test('native ribbons resolve coverage on the reference sample grid',
@@ -168,6 +168,25 @@ void main() {
         expect(data.getUint8((y * 96 + x) * 4 + 3), closeTo(expected, 2),
             reason: '${state.name} alpha at ($x, $y)');
       }
+    }
+  });
+
+  test('native flat slices match subpixel coverage away from ribbons',
+      () async {
+    // These pixels touch the mug silhouette in the 96 px Canvas2D reference.
+    final image = await renderAvatarImage(
+      definition: getAvatarExample('mug')!,
+      state: AvatarState.done,
+      time: 1.1,
+      stateAge: 1.1,
+      view: (yaw: .65, pitch: .26),
+      size: 96,
+    );
+    addTearDown(image.dispose);
+    final data = (await image.toByteData())!;
+    for (final (x, y, expected) in [(24, 13, 64), (28, 84, 192)]) {
+      expect(data.getUint8((y * 96 + x) * 4 + 3), closeTo(expected, 2),
+          reason: 'silhouette alpha at ($x, $y)');
     }
   });
 

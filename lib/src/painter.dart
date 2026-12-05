@@ -741,6 +741,8 @@ class AvatarPainter extends CustomPainter {
                 : flatThumbnail
                     ? null
                     : side,
+            sampleDensity: density,
+            samplePhase: pixelPhase,
             antialias: recorder == null && unifiedRecorder == null,
             eyeAntialias: unifiedRecorder == null &&
                 !sampleAtFive &&
@@ -967,6 +969,8 @@ class AvatarPainter extends CustomPainter {
     if (bitmap == null) {
       final recorder = ui.PictureRecorder();
       _flatVolume(Canvas(recorder), project, volume, eyePose, side,
+          sampleDensity: density,
+          samplePhase: pixelPhase,
           antialias: false,
           eyeAntialias: kIsWeb && FlatBodyResolver.sampleScale(pixels) > 1);
       final picture = recorder.endRecording();
@@ -1038,6 +1042,8 @@ class AvatarPainter extends CustomPainter {
   void _flatVolume(Canvas canvas, _Projection project, AvatarVolume volume,
       AvatarPose pose, double? logicalSize,
       {bool antialias = true,
+      double sampleDensity = 0,
+      Offset samplePhase = Offset.zero,
       bool eyeAntialias = false,
       _Projection? visibility}) {
     final view = visibility ?? project;
@@ -1212,6 +1218,14 @@ class AvatarPainter extends CustomPainter {
       final flatPaint = Paint()
         ..color = fill
         ..isAntiAlias = antialias;
+      // Generated quadratic slice edges use the same physical subpixel grid
+      // as the reference paths. Keep the authored center slice as a path.
+      final root = sampleDensity > 0 && !antialias && !kIsWeb
+          ? canvas.getTransform()
+          : null;
+      final det = root == null ? 0.0 : root[0] * root[5] - root[4] * root[1];
+      double snap(double point, double phase) =>
+          _snapSampleCoordinate(point, sampleDensity, phase);
       Path? outline;
       for (final object in objects) {
         if (object.eye) {
@@ -1222,8 +1236,25 @@ class AvatarPainter extends CustomPainter {
           canvas.drawPath(object.path, eyePaint);
           canvas.restore();
         } else {
-          (outline ??= Path())
-              .addPath(object.winding!, Offset.zero, matrix4: object.matrix);
+          final path = outline ??= Path();
+          final contour = object.contours;
+          final m = object.matrix;
+          if (root != null && det.abs() > 1e-10 && contour != null) {
+            addProjectedSliceContours(path, contour, (p) {
+              final x = m[0] * p.dx + m[4] * p.dy + m[12];
+              final y = m[1] * p.dx + m[5] * p.dy + m[13];
+              final px =
+                  snap(root[0] * x + root[4] * y + root[12], samplePhase.dx) -
+                      root[12];
+              final py =
+                  snap(root[1] * x + root[5] * y + root[13], samplePhase.dy) -
+                      root[13];
+              return Offset((root[5] * px - root[4] * py) / det,
+                  (root[0] * py - root[1] * px) / det);
+            });
+          } else {
+            path.addPath(object.winding!, Offset.zero, matrix4: m);
+          }
         }
       }
       if (outline case final body?) canvas.drawPath(body, flatPaint);
@@ -1487,6 +1518,12 @@ class AvatarPainter extends CustomPainter {
     }
   }
 
+  static double _snapSampleCoordinate(
+      double point, double density, double phase) {
+    final pixel = point * density + phase;
+    return ((pixel * 16 + .5).floorToDouble() / 16 - phase) / density;
+  }
+
   void _ribbons(Canvas canvas, List<RibbonPiece> pieces,
       {required bool front,
       bool sampleTogether = false,
@@ -1522,10 +1559,8 @@ class AvatarPainter extends CustomPainter {
     final layerCanvas = layerRecorder == null ? canvas : Canvas(layerRecorder);
 
     // SwiftShader snaps Canvas2D polygon vertices to sixteenths of a pixel.
-    double snap(double point, double phase) {
-      final pixel = point * samplingDensity + phase;
-      return ((pixel * 16 + .5).floorToDouble() / 16 - phase) / samplingDensity;
-    }
+    double snap(double point, double phase) =>
+        _snapSampleCoordinate(point, samplingDensity, phase);
 
     final palette = geometry.colorsForRibbons(color);
     for (final piece in layer) {
