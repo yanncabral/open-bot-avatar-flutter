@@ -1,7 +1,6 @@
 import 'dart:js_interop';
 import 'dart:ui';
 import 'dart:typed_data';
-import 'dart:ui_web' as ui_web;
 
 import 'painter.dart';
 import 'render_resources.dart';
@@ -153,8 +152,9 @@ Future<Image?> rasterizeViewportMask(Rect clip, int pixels) async {
     ctx
       ..fillStyle = '#ffffff'.toJS
       ..fillRect(0, 0, pixels.toDouble(), pixels.toDouble());
-    return await ui_web.createImageFromTextureSource(canvas,
-        width: pixels, height: pixels, transferOwnership: true);
+    // On older Skwasm, importing the Canvas2D texture directly can drop
+    // fractional clip coverage. Read back the same bytes used for exports.
+    return await _readBitmap(ctx, pixels);
   } catch (_) {
     return null;
   }
