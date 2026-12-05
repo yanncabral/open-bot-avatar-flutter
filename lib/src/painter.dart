@@ -607,14 +607,27 @@ class AvatarPainter extends CustomPainter {
       origin *= viewportPixelRatio;
       viewport = FlatCanvasFrame.materialViewport(this, side, density, origin);
     }
-    // Resolve the body and both ribbon layers on one multisample surface.
+    final markParts = !kIsWeb &&
+            !_liveScene &&
+            !flatThumbnail &&
+            material == AvatarMaterial.flat &&
+            customMaterial == null &&
+            flatResolver != null &&
+            canvas is! _SvgCanvas &&
+            color.a == 1 &&
+            bodyScale > 0 &&
+            pose.marks.isNotEmpty &&
+            pose.marks.every((entry) => entry.mark is AvatarMark)
+        ? current.placedMarks ?? current.layoutMarks(bounds, geometry.seed)
+        : const <PlacedMarkPart>[];
+    // Resolve the body and overlays on one multisample surface.
     final unified = flatResolver != null &&
         !kIsWeb &&
         !_liveScene &&
         canvas is! _SvgCanvas &&
         customMaterial == null &&
         color.a == 1 &&
-        ribbons.isNotEmpty &&
+        (ribbons.isNotEmpty || markParts.isNotEmpty) &&
         layers.isEmpty &&
         (!usesCoat || viewport != null) &&
         _usesNormalEyeBounds(eyePose) &&
@@ -629,14 +642,16 @@ class AvatarPainter extends CustomPainter {
       } else {
         bodyExtent = _flatBodyExtent(volume, project, pose, bodyScale);
       }
-      final ribbonExtent =
-          sliceContourBounds([for (final ribbon in ribbons) ribbon.points]);
+      var extent = bodyExtent;
+      if (ribbons.isNotEmpty) {
+        extent = extent.expandToInclude(
+            sliceContourBounds([for (final ribbon in ribbons) ribbon.points]));
+      }
+      if (markParts.isNotEmpty) {
+        extent = extent.expandToInclude(_markExtent(markParts, bounds.center));
+      }
       unifiedBounds = FlatBodyResolver.pixelBounds(
-          bodyExtent
-              .expandToInclude(ribbonExtent)
-              .intersect(canvas.getLocalClipBounds()),
-          density,
-          pixelPhase);
+          extent.intersect(canvas.getLocalClipBounds()), density, pixelPhase);
     }
     final unifiedRecorder = unifiedBounds == null ? null : ui.PictureRecorder();
     final unifiedCanvas =
@@ -782,6 +797,12 @@ class AvatarPainter extends CustomPainter {
         image: layers[true],
         samplingDensity: density,
         samplingPhase: pixelPhase);
+    final resolveMarksTogether =
+        unifiedRecorder != null && markParts.isNotEmpty;
+    if (resolveMarksTogether) {
+      _marks(unifiedCanvas, current, bounds, density,
+          parts: markParts, antialias: false);
+    }
     if (unifiedRecorder != null) {
       final picture = unifiedRecorder.endRecording();
       try {
@@ -795,7 +816,9 @@ class AvatarPainter extends CustomPainter {
         coatStamp?.dispose();
       }
     }
-    _paintMarks(canvas, current, bounds, density, pixelPhase);
+    if (!resolveMarksTogether) {
+      _paintMarks(canvas, current, bounds, density, pixelPhase);
+    }
     if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
   }
@@ -1404,6 +1427,20 @@ class AvatarPainter extends CustomPainter {
         paint);
   }
 
+  Rect _markExtent(List<PlacedMarkPart> parts, Offset center) {
+    Rect? extent;
+    for (final (:part, :growth, builtIn: _) in parts) {
+      // Bound the capsule and its offset by their distance from the rotation
+      // origin so that an angled exclamation mark still fits the sample atlas.
+      final radius = (part.offset.distance +
+              part.bounds.bottomRight.distance * part.scale.abs()) *
+          growth;
+      final partExtent = Rect.fromCircle(center: center, radius: radius);
+      extent = extent?.expandToInclude(partExtent) ?? partExtent;
+    }
+    return extent!;
+  }
+
   void _paintMarks(Canvas canvas, AvatarFrame current, Rect bounds,
       double density, Offset pixelPhase) {
     final resolver = flatResolver;
@@ -1423,18 +1460,11 @@ class AvatarPainter extends CustomPainter {
       _marks(canvas, current, bounds, density, parts: placed);
       return;
     }
-    Rect? extent;
-    for (final (:part, :growth, builtIn: _) in placed) {
-      // Bound the capsule and its offset by their distance from the rotation
-      // origin so that an angled exclamation mark still fits the sample atlas.
-      final radius = (part.offset.distance +
-              part.bounds.bottomRight.distance * part.scale.abs()) *
-          growth;
-      final partExtent = Rect.fromCircle(center: bounds.center, radius: radius);
-      extent = extent?.expandToInclude(partExtent) ?? partExtent;
-    }
     final pixels = FlatBodyResolver.pixelBounds(
-        extent!.intersect(canvas.getLocalClipBounds()), density, pixelPhase);
+        _markExtent(placed, bounds.center)
+            .intersect(canvas.getLocalClipBounds()),
+        density,
+        pixelPhase);
     if (pixels == null) {
       _marks(canvas, current, bounds, density, parts: placed);
       return;

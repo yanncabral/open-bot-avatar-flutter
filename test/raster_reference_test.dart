@@ -62,6 +62,34 @@ void main() {
       }
     }
   });
+  test('native flat body and marks share coverage during a transition',
+      () async {
+    // Alpha from the Canvas2D reference at DPR 1, from upstream e10afe4.
+    for (final (id, state, progress, x, y, alpha) in [
+      ('shield', AvatarState.thinking, .52, 46, 48, 64),
+      ('cat', AvatarState.blocked, .49, 50, 46, 64),
+      ('book', AvatarState.blocked, .52, 48, 51, 192),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: avatarGallery.firstWhere((avatar) => avatar.id == id),
+        state: state,
+        time: 2.6,
+        stateAge: 2.6,
+        motionBlend: AvatarMotionBlend(
+          state: AvatarState.working,
+          stateAge: 2.6,
+          progress: progress,
+        ),
+        view: (yaw: .65, pitch: .26),
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      expect(data.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 2),
+          reason: '$id ${state.name} alpha at ($x, $y)');
+    }
+  });
+
   test('native animated flat marks use Canvas2D edge coverage', () async {
     final mug = getAvatarExample('mug')!;
     // SwiftShader Canvas2D at DPR 1 from upstream e10afe4.

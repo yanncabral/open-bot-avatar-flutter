@@ -15,6 +15,7 @@
 - Replace cached Web frames when ribbon visibility changes so old ribbons clear immediately.
 - Draw the current pose while a Web texture with a different ribbon position uploads.
 - Match Canvas2D edge coverage for animated flat state marks on native Flutter.
+- Share coverage between the native flat body and built-in marks during transitions.
 
 
 ## 0.7.12
