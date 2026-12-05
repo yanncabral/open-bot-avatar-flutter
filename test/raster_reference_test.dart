@@ -116,9 +116,17 @@ void main() {
     }
   });
 
-  // Canvas2D at DPR 1, from upstream e10afe4. The first circle crosses
-  // the shrinking body's edge. The second grows after the body disappears.
-  for (final (phase, width, offset, samples) in [
+  // Canvas2D and the standalone SVG at DPR 1, from upstream e10afe4.
+  // The first circle crosses the shrinking body's edge. The second grows
+  // after the body disappears.
+  const markOnlySamples = [
+    (.63, 47, 48, 64),
+    (.7, 47, 47, 128),
+    (.8, 43, 45, 128),
+    (.9, 43, 43, 192),
+    (1.0, 47, 45, 64),
+  ];
+  for (final (phase, width, offset, samples, still) in [
     (
       'overlapping the body',
       80.0,
@@ -129,20 +137,17 @@ void main() {
         (.495, 47, 49, 255),
         (.51, 47, 49, 128),
         (.52, 47, 48, 128),
-      ]
+      ],
+      false,
     ),
     (
       'after the body disappears',
       8.0,
       const Offset(-5, -5),
-      [
-        (.63, 47, 48, 64),
-        (.7, 47, 47, 128),
-        (.8, 43, 45, 128),
-        (.9, 43, 43, 192),
-        (1.0, 47, 45, 64),
-      ]
+      markOnlySamples,
+      false
     ),
+    ('in a thumbnail', 8.0, const Offset(-5, -5), markOnlySamples, true),
   ]) {
     test('native custom capsules match coverage $phase', () async {
       final mark = AvatarMarkDefinition(
@@ -165,6 +170,7 @@ void main() {
               state: AvatarState.idle, stateAge: 2.6, progress: progress),
           view: (yaw: .65, pitch: .26),
           size: 96,
+          still: still,
         );
         addTearDown(image.dispose);
         final data = (await image.toByteData())!;

@@ -1471,8 +1471,7 @@ class AvatarPainter extends CustomPainter {
     final placed =
         current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
     if (placed.isEmpty) return;
-    if (placed.any((entry) =>
-        entry.part.capsule == null || (flatThumbnail && !entry.builtIn))) {
+    if (placed.any((entry) => entry.part.capsule == null)) {
       _marks(canvas, current, bounds, density, parts: placed);
       return;
     }
@@ -1506,10 +1505,12 @@ class AvatarPainter extends CustomPainter {
         parts: placed, customImages: images, antialias: false);
     final picture = recorder.endRecording();
     try {
-      // The standalone SVG resolves three covered samples to alpha 191.
+      // Built-in marks in standalone SVG resolve three covered samples to
+      // alpha 191. Custom round marks retain the canvas coverage convention.
       resolver.paint(canvas, picture, pixels, density, pixelPhase,
           precision: FlatBodyResolver.sampleScale(pixels, preferred: 7),
-          roundCoverageUp: !flatThumbnail);
+          roundCoverageUp:
+              !flatThumbnail || placed.every((entry) => !entry.builtIn));
     } finally {
       picture.dispose();
     }
@@ -1613,7 +1614,7 @@ class AvatarPainter extends CustomPainter {
             final paint = Paint()
               ..color = fill
               ..isAntiAlias = antialias;
-            if (antialias || flatThumbnail) {
+            if (antialias || (flatThumbnail && builtIn)) {
               canvas.drawRRect(shape, paint);
             } else {
               canvas.drawPath(
