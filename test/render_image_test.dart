@@ -906,11 +906,25 @@ void main() {
     expect(rgba.getUint8(4 * (48 * image.width + 1) + 3), 255);
   });
 
-  for (final (shape, part) in [
-    ('SVG', AvatarMarkPart.svg('M0 -16L16 0L0 16L-16 0Z')),
-    ('capsule', AvatarMarkPart.capsule(width: 12, height: 32)),
+  for (final (material, shape, part) in [
+    (
+      AvatarMaterial.glass,
+      'SVG',
+      AvatarMarkPart.svg('M0 -16L16 0L0 16L-16 0Z')
+    ),
+    (
+      AvatarMaterial.glass,
+      'capsule',
+      AvatarMarkPart.capsule(width: 12, height: 32)
+    ),
+    (
+      AvatarMaterial.fluffy,
+      'slender capsule',
+      AvatarMarkPart.capsule(width: 4, height: 132)
+    ),
   ]) {
-    test('glass $shape marks export without a texture for the hidden body',
+    test(
+        '${material.name} $shape marks export without a texture for the hidden body',
         () async {
       final mark =
           AvatarMarkDefinition(id: 'replacement', builder: (_) => [part]);
@@ -919,8 +933,12 @@ void main() {
         final allocations = <(int, int)>[];
         final previous = Image.onCreate;
         Image.onCreate = (image) {
-          // The capsule sprite can already be cached. Compare only its atlas.
-          if (part.capsule == null || image.width != image.height) {
+          // The capsule sprite and the fluffy dye ramp can already be cached.
+          final dyeRamp = material == AvatarMaterial.fluffy &&
+              image.width == 96 &&
+              image.height == 1;
+          if (!dyeRamp &&
+              (part.capsule == null || image.width != image.height)) {
             allocations.add((image.width, image.height));
           }
           previous?.call(image);
@@ -930,13 +948,16 @@ void main() {
             definition: getAvatarExample('mug')!,
             depth: depth,
             pose: pose,
-            material: AvatarMaterial.glass,
+            material: material,
             pixelRatio: 2,
           );
           try {
             final data = (await image.toByteData())!;
-            expect(data.getUint8(4 * (106 * image.width + 100) + 3),
-                inInclusiveRange(30, 245));
+            final alpha = data.getUint8(4 * (106 * image.width + 100) + 3);
+            expect(
+                alpha,
+                inInclusiveRange(
+                    30, material == AvatarMaterial.glass ? 245 : 255));
           } finally {
             image.dispose();
           }

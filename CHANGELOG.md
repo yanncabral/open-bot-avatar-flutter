@@ -32,6 +32,7 @@
 - Preserve fractional texture coordinates for axis-aligned clipped material images.
 - Preserve fractional coverage as native glass and fluffy bodies shrink into state marks.
 - Load the glass and fluffy body atlas when the body first becomes visible.
+- Use an empty atlas for analytic capsule marks in image exports, including the fluffy shader fallback.
 
 
 ## 0.7.12

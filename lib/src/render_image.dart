@@ -119,6 +119,7 @@ Future<Image> renderAvatarImage({
   final frame = ValueNotifier(
       AvatarFrame(current.pose, clock, reducedMotion, placedMarks: marks));
   SurfaceRenderer? surface;
+  SurfaceRenderer? capsuleSurface;
   FluffyBodyImage? bodyImage;
   Image? viewportMask;
   RibbonBitmaps ribbonImages = const {};
@@ -143,15 +144,22 @@ Future<Image> renderAvatarImage({
         }
       }
 
+      Future<SurfaceRenderer?>? capsuleLoad;
+      Future<void> prepareCapsules() async {
+        if (surface != null) return;
+        // The analytic capsule only needs a texture to bind to its sampler.
+        capsuleSurface =
+            await (capsuleLoad ??= prepare(geometry.volume(0), false));
+      }
+
       final showBody =
           depth > 0 && AvatarPainter.scaleForBody(current.pose) > .001;
       if (!fluffy) {
         if (showBody) {
           surface = await prepare(volume, highQuality);
-        } else if (marks.any((entry) => entry.part.capsule != null)) {
-          // Capsules use an analytic distance field. The required sampler can
-          // bind an empty atlas when the body is hidden.
-          surface = await prepare(geometry.volume(0), false);
+        }
+        if (marks.any((entry) => entry.part.capsule != null)) {
+          await prepareCapsules();
         }
       } else if (showBody) {
         try {
@@ -169,7 +177,7 @@ Future<Image> renderAvatarImage({
         final capsule = part.capsule;
         if (fluffy && capsule != null && !capsule.isEmpty && capsule.isFinite) {
           if (capsule.height / capsule.width > 32) {
-            surface ??= await prepare(volume, depth > 0 && highQuality);
+            await prepareCapsules();
             continue;
           }
           capsules.add(capsule);
@@ -185,7 +193,7 @@ Future<Image> renderAvatarImage({
           markImages[capsule] =
               await renderFluffyCapsule(capsule, color, density);
         } on Exception {
-          surface ??= await prepare(volume, depth > 0 && highQuality);
+          await prepareCapsules();
         }
       }
       for (final MapEntry(key: key, value: path) in outlines.entries) {
@@ -237,6 +245,7 @@ Future<Image> renderAvatarImage({
         customMaterial == null &&
         (bodyImage != null ||
             surface != null ||
+            capsuleSurface != null ||
             markImages.isNotEmpty ||
             markSurfaces.isNotEmpty)) {
       final capture = FlatCanvasFrame.capture(
@@ -249,6 +258,7 @@ Future<Image> renderAvatarImage({
             eyeColor: eyeColor,
             bodyImage: bodyImage,
             surface: surface,
+            capsuleSurface: capsuleSurface,
             devicePixelRatio: density,
             markImages: markImages,
             markSurfaces: markSurfaces,
@@ -364,6 +374,7 @@ Future<Image> renderAvatarImage({
           color: color,
           eyeColor: eyeColor,
           surface: surface,
+          capsuleSurface: capsuleSurface,
           materialViewport: materialViewport,
           bodyImage: bodyImage,
           ribbonImages: ribbonImages,
@@ -383,6 +394,7 @@ Future<Image> renderAvatarImage({
     sceneLayerCache?.clear();
     customMarkCache?.clear();
     surface?.dispose();
+    capsuleSurface?.dispose();
     bodyImage?.image.dispose();
     viewportMask?.dispose();
     disposeRibbonLayers(ribbonImages);
