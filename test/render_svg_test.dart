@@ -904,6 +904,28 @@ void main() {
         contains('transform="matrix(1.2844 0.0601 -0.0645 1.1971 30 53.53)"'));
   });
 
+  test('custom capsule SVG arcs retain fractional radii', () {
+    for (final height in [.008, .026]) {
+      final mark = AvatarMarkDefinition(
+        id: 'tiny-capsule',
+        builder: (_) => [
+          AvatarMarkPart.capsule(
+            width: .008,
+            height: height,
+            scale: 1024,
+            turn: .37,
+          ),
+        ],
+      );
+      final pose = AvatarPose()..showMark(mark);
+      final frame = buildAvatarFrame(definition: definition, pose: pose);
+      final path = frame.commands.whereType<AvatarPathCommand>().single;
+      expect(path.svgPath, contains('A0.004 0.004'));
+      expect(renderAvatarSvg(definition: definition, pose: pose),
+          contains('A0.004 0.004'));
+    }
+  });
+
   test('SVG matches the reference dimensions and keeps full slice detail', () {
     // Standalone renderAvatarSvg at upstream e10afe4 draws 52 body slices.
     for (final (size, dimensions) in <(double?, String?)>[

@@ -415,15 +415,18 @@ class _SvgCanvas implements Canvas {
       drawPath(path, Paint()..color = color);
       return;
     }
-    final r = _sceneRounded(radius);
-    final left = _sceneRounded(rect.left);
-    final right = _sceneRounded(rect.right);
-    final top = _sceneRounded(rect.top + radius);
-    final bottom = _sceneRounded(rect.bottom - radius);
+    // Match the authored dimensions in the Canvas path. Built-in marks
+    // use the upstream formatter, including its two-decimal arc radii.
+    String coordinate(double value) =>
+        builtIn ? _sceneRounded(value) : value.toString();
+    final r = coordinate(radius);
+    final left = coordinate(rect.left);
+    final right = coordinate(rect.right);
+    final top = coordinate(rect.top + radius);
+    final bottom = coordinate(rect.bottom - radius);
+    final center = coordinate(rect.center.dy);
     final source = rect.width == rect.height
-        ? 'M$right ${_sceneRounded(rect.center.dy)}'
-            'A$r $r 0 1 1 $left ${_sceneRounded(rect.center.dy)}'
-            'A$r $r 0 1 1 $right ${_sceneRounded(rect.center.dy)}Z'
+        ? 'M$right ${center}A$r $r 0 1 1 $left ${center}A$r $r 0 1 1 $right ${center}Z'
         : 'M$left ${top}A$r $r 0 0 1 $right ${top}L$right $bottom'
             'A$r $r 0 0 1 $left ${bottom}Z';
     if (commands != null) {
