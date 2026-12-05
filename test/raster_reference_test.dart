@@ -65,30 +65,117 @@ void main() {
 
   // Straight RGBA from liveFrame and paintCanvas at upstream e10afe4.
   // Rasterized with Chromium SwiftShader at DPR 1 on a transparent canvas.
-  for (final (fixture, minOverlap, frames) in [
+  const orange = avatarDefaultColor;
+  for (final (fixture, minOverlap, maxColorError, frames) in [
     (
       'flat',
       .997,
+      .3,
       [
-        ('palette', AvatarMaterial.flat, AvatarState.idle, .37, .2, .1),
-        ('watering-can', AvatarMaterial.flat, AvatarState.idle, .37, .2, .1),
-        ('camera', AvatarMaterial.flat, AvatarState.done, 1.1, 1.4, .35),
+        ('palette', AvatarMaterial.flat, AvatarState.idle, .37, .2, .1, orange),
+        (
+          'watering-can',
+          AvatarMaterial.flat,
+          AvatarState.idle,
+          .37,
+          .2,
+          .1,
+          orange
+        ),
+        (
+          'camera',
+          AvatarMaterial.flat,
+          AvatarState.done,
+          1.1,
+          1.4,
+          .35,
+          orange
+        ),
       ],
     ),
     (
       'material',
       .999,
+      .3,
       [
-        ('egg', AvatarMaterial.glass, AvatarState.working, 2.6, .65, .26),
-        ('cloud', AvatarMaterial.glass, AvatarState.working, 2.6, .65, .26),
-        ('egg', AvatarMaterial.fluffy, AvatarState.working, 2.6, .65, .26),
+        (
+          'egg',
+          AvatarMaterial.glass,
+          AvatarState.working,
+          2.6,
+          .65,
+          .26,
+          orange
+        ),
+        (
+          'cloud',
+          AvatarMaterial.glass,
+          AvatarState.working,
+          2.6,
+          .65,
+          .26,
+          orange
+        ),
+        (
+          'egg',
+          AvatarMaterial.fluffy,
+          AvatarState.working,
+          2.6,
+          .65,
+          .26,
+          orange
+        ),
         (
           'paint-brush',
           AvatarMaterial.fluffy,
           AvatarState.working,
           2.6,
           .65,
-          .26
+          .26,
+          orange,
+        ),
+      ],
+    ),
+    (
+      'pigment',
+      .9995,
+      .15,
+      [
+        (
+          'palette',
+          AvatarMaterial.glass,
+          AvatarState.idle,
+          1.25,
+          .7,
+          .21,
+          const Color(0xff823bf4)
+        ),
+        (
+          'cat',
+          AvatarMaterial.glass,
+          AvatarState.idle,
+          1.25,
+          .4,
+          .21,
+          const Color(0xff000000)
+        ),
+        (
+          'egg',
+          AvatarMaterial.fluffy,
+          AvatarState.idle,
+          1.25,
+          1.1,
+          .21,
+          const Color(0xffffffff)
+        ),
+        (
+          'cat',
+          AvatarMaterial.fluffy,
+          AvatarState.idle,
+          1.25,
+          .4,
+          .21,
+          const Color(0xff19cc63)
         ),
       ],
     ),
@@ -106,11 +193,12 @@ void main() {
             .readAsBytesSync(),
       ));
       expect(expected, hasLength(stride * frames.length));
-      for (final (index, (id, material, state, time, yaw, pitch))
+      for (final (index, (id, material, state, time, yaw, pitch, color))
           in frames.indexed) {
         final image = await renderAvatarImage(
           definition: definitions[id]!,
           material: material,
+          color: color,
           state: state,
           time: time,
           stateAge: time,
@@ -124,7 +212,7 @@ void main() {
           data,
           Uint8List.sublistView(expected, index * stride, (index + 1) * stride),
           minAlphaOverlap: minOverlap,
-          maxColorError: .3,
+          maxColorError: maxColorError,
           label: '$id / ${state.name} / ${material.name}',
         );
       }
