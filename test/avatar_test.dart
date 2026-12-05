@@ -409,37 +409,34 @@ void main() {
       addTearDown(controller.dispose);
       final host = GlobalKey();
       await tester.pumpWidget(Center(
-        child: TickerMode(
-          enabled: false,
-          child: RepaintBoundary(
-            key: host,
-            child: OpenBotAvatar(
-              definition: definition,
-              controller: controller,
-              size: 96,
-              material: material,
-              color: avatarGalleryColors[definition.id]!,
-              reducedMotion: false,
-            ),
+        child: RepaintBoundary(
+          key: host,
+          child: OpenBotAvatar(
+            definition: definition,
+            controller: controller,
+            size: 96,
+            material: material,
+            color: avatarGalleryColors[definition.id]!,
+            reducedMotion: false,
           ),
         ),
       ));
 
-      final painter = tester
-          .widget<CustomPaint>(find.byType(CustomPaint))
-          .painter! as AvatarPainter;
-      final live = painter.ribbonCanvasLive!;
+      AvatarPainter currentPainter() =>
+          tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+              as AvatarPainter;
       final boundary =
           host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final matched = await tester.runAsync(() async {
         final deadline = DateTime.now().add(_coatTimeout);
-        while (live.resolve(painter, 96, .96, Offset.zero).isEmpty &&
+        while (!currentPainter().flatCanvasLive!.hasTexture &&
             DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
         }
-        final layers = live.resolve(painter, 96, .96, Offset.zero);
-        expect(layers, isNotEmpty);
+        final painter = currentPainter();
+        final browser = painter.flatCanvasLive!;
+        expect(browser.hasTexture, isTrue);
         final old = painter.frame.value;
         final expected = await renderAvatarImage(
           definition: definition,
@@ -458,7 +455,7 @@ void main() {
           for (var y = 0; y < 96; y++) {
             for (final x in [0, 1, 2, 3, 92, 93, 94, 95]) {
               final offset = 4 * (y * 96 + x) + 3;
-              expect(a[offset], b[offset]);
+              expect(a[offset], b[offset], reason: 'alpha at ($x, $y)');
               if (a[offset] > 0 && a[offset] < 255) partialEdges++;
             }
           }
@@ -469,10 +466,23 @@ void main() {
         }
 
         final current = painter.frame as ValueNotifier<AvatarFrame>;
-        current.value = AvatarFrame(AvatarPose(), old.time, true);
-        await tester.pump();
-        for (final layer in layers.values) {
-          expect(layer.image.debugDisposed, isTrue);
+        current.value = AvatarFrame(AvatarPose(), old.time, false);
+        final recorder = ui.PictureRecorder();
+        painter.paint(Canvas(recorder), const Size.square(96));
+        final withoutRibbons = recorder.endRecording();
+        try {
+          expect(browser.hasTexture, isFalse);
+          final image = await withoutRibbons.toImage(96, 96);
+          try {
+            final data = (await image.toByteData())!;
+            for (var y = 0; y < 96; y++) {
+              expect(data.getUint8(4 * (y * 96) + 3), 0);
+            }
+          } finally {
+            image.dispose();
+          }
+        } finally {
+          withoutRibbons.dispose();
         }
         return true;
       });

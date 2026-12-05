@@ -20,6 +20,7 @@ typedef _FlatLayout = (
   double,
   bool,
   bool,
+  bool,
 );
 
 /// Keeps one fitted browser texture and at most one texture upload in flight.
@@ -56,6 +57,11 @@ class FlatCanvasLive extends ChangeNotifier {
     }
     final ratio = painter.devicePixelRatio;
     final side = size.shortestSide;
+    final frame = painter.frame.value;
+    // A fitted material bitmap contains the ribbons. Discard it as soon as
+    // their visibility changes so the direct painter shows the current pose
+    // while the browser uploads a replacement.
+    final hasRibbons = !frame.still && frame.pose.ribbons > .01;
     final layout = (
       painter.geometry,
       material,
@@ -66,6 +72,7 @@ class FlatCanvasLive extends ChangeNotifier {
       ratio,
       painter.flatThumbnail,
       retainedView != null,
+      hasRibbons,
     );
     if (layout != _layout) {
       clear();
