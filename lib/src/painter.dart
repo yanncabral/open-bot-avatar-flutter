@@ -1471,7 +1471,8 @@ class AvatarPainter extends CustomPainter {
     final placed =
         current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
     if (placed.isEmpty) return;
-    if (placed.any((entry) => !entry.builtIn || entry.part.capsule == null)) {
+    if (placed.any((entry) =>
+        entry.part.capsule == null || (flatThumbnail && !entry.builtIn))) {
       _marks(canvas, current, bounds, density, parts: placed);
       return;
     }

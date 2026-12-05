@@ -4,6 +4,7 @@
 - Validate typed definitions before exporting SVG, vector frames, or CSS scenes.
 - Validate typed definitions when mounting or updating the avatar widget.
 - Share native subpixel coverage between the flat body and custom capsule marks during transitions.
+- Match Canvas2D edge sampling for native animated custom capsule marks after they replace the body.
 - Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
 - Preserve full distance-field interpolation weights for native glass, matching the SwiftShader reference.
 - Match Canvas2D sampling for clipped glass and fluffy textures in native exports and live widgets.
