@@ -8,6 +8,7 @@
 - Resolve finer native flat export samples while preserving the cropped atlas and its size limit.
 - Resolve overlapping ribbon polygons together in each native animation layer.
 - Share coverage between the native flat body and ribbons where they overlap.
+- Composite native glass and fluffy textures between ribbon samples on the same grid.
 
 
 ## 0.7.12

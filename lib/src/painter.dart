@@ -584,31 +584,60 @@ class AvatarPainter extends CustomPainter {
             ribbonImages;
     final svg = canvas is _SvgCanvas && canvas.commands == null ? canvas : null;
     final svgRoot = svg?._beginFrameTransform(bounds, pose) ?? false;
-    // The reference resolves coverage after the back ribbons, flat body
-    // and front ribbons have all drawn to the same multisample surface.
+    final useMaterial = depth > 0 && bodyScale > .001;
+    final renderedSurface = useMaterial ? surface : null;
+    final image = useMaterial ? liveBodyImage?.call() ?? bodyImage : null;
+    final usesCoat = image != null || renderedSurface != null;
+    final transform = !kIsWeb && usesCoat && canvas is! _SvgCanvas
+        ? canvas.getTransform()
+        : null;
+    var origin =
+        transform == null ? Offset.zero : Offset(transform[12], transform[13]);
+    var viewport = materialViewport;
+    var viewportPixelRatio = 1.0;
+    if (!kIsWeb &&
+        retainLiveView &&
+        !current.still &&
+        !compositeRoot &&
+        customMaterial == null &&
+        (image != null ||
+            material == AvatarMaterial.glass && renderedSurface != null) &&
+        canvas is! _SvgCanvas) {
+      viewportPixelRatio = devicePixelRatio;
+      origin *= viewportPixelRatio;
+      viewport = FlatCanvasFrame.materialViewport(this, side, density, origin);
+    }
+    // Resolve the body and both ribbon layers on one multisample surface.
     final unified = flatResolver != null &&
         !kIsWeb &&
         !_liveScene &&
         canvas is! _SvgCanvas &&
-        material == AvatarMaterial.flat &&
         customMaterial == null &&
         color.a == 1 &&
         ribbons.isNotEmpty &&
         layers.isEmpty &&
-        surface == null &&
-        bodyImage == null &&
-        liveBodyImage == null &&
+        (!usesCoat || viewport != null) &&
         _usesNormalEyeBounds(eyePose) &&
         bodyScale > 0;
-    final unifiedBounds = unified
-        ? FlatBodyResolver.pixelBounds(
-            _flatBodyExtent(volume, project, pose, bodyScale)
-                .expandToInclude(sliceContourBounds(
-                    [for (final ribbon in ribbons) ribbon.points]))
-                .intersect(canvas.getLocalClipBounds()),
-            density,
-            pixelPhase)
-        : null;
+    Rect? unifiedBounds;
+    if (unified) {
+      final Rect bodyExtent;
+      if (usesCoat) {
+        final localViewport = viewport!.shift(-origin);
+        bodyExtent = Rect.fromPoints(localViewport.topLeft / density,
+            localViewport.bottomRight / density);
+      } else {
+        bodyExtent = _flatBodyExtent(volume, project, pose, bodyScale);
+      }
+      final ribbonExtent =
+          sliceContourBounds([for (final ribbon in ribbons) ribbon.points]);
+      unifiedBounds = FlatBodyResolver.pixelBounds(
+          bodyExtent
+              .expandToInclude(ribbonExtent)
+              .intersect(canvas.getLocalClipBounds()),
+          density,
+          pixelPhase);
+    }
     final unifiedRecorder = unifiedBounds == null ? null : ui.PictureRecorder();
     final unifiedCanvas =
         unifiedRecorder == null ? canvas : Canvas(unifiedRecorder);
@@ -618,11 +647,8 @@ class AvatarPainter extends CustomPainter {
         image: layers[false],
         samplingDensity: density,
         samplingPhase: pixelPhase);
+    ui.Image? coatStamp;
     if (bodyScale > 0) {
-      // The reference falls back to flat slices for an almost replaced body.
-      final useMaterial = depth > 0 && bodyScale > .001;
-      final renderedSurface = useMaterial ? surface : null;
-      final image = useMaterial ? liveBodyImage?.call() ?? bodyImage : null;
       final finish = customMaterial;
       final customImage = finish != null && useMaterial && canvas is! _SvgCanvas
           ? _customBody(finish, volume, pose, project, density)
@@ -658,28 +684,28 @@ class AvatarPainter extends CustomPainter {
         canvas.restore();
         return;
       }
-      var viewport = materialViewport;
-      var viewportPixelRatio = 1.0;
-      if (!kIsWeb &&
-          retainLiveView &&
-          !current.still &&
-          !compositeRoot &&
-          customMaterial == null &&
-          (image != null ||
-              material == AvatarMaterial.glass && renderedSurface != null) &&
-          canvas is! _SvgCanvas) {
-        final transform = canvas.getTransform();
-        final pixelOrigin =
-            Offset(transform[12], transform[13]) * devicePixelRatio;
-        viewport =
-            FlatCanvasFrame.materialViewport(this, side, density, pixelOrigin);
-        viewportPixelRatio = devicePixelRatio;
-      }
       final sampleAtFive = !kIsWeb &&
           modelBounds != null &&
           FlatBodyResolver.sampleScale(modelBounds, preferred: 5) == 5;
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
-      final bodyCanvas = recorder == null ? unifiedCanvas : Canvas(recorder);
+      // Bake the transformed material at output resolution. Each ribbon
+      // sample then sees the same material color within that output pixel.
+      final stampBounds =
+          unifiedBounds != null && (image != null || renderedSurface != null)
+              ? FlatBodyResolver.boundsOf(unifiedBounds, density, pixelPhase)
+              : null;
+      final stampRecorder = stampBounds == null ? null : ui.PictureRecorder();
+      if (stampBounds != null && viewport != null) {
+        viewport = viewport.shift(-stampBounds.topLeft * density - origin);
+        viewportPixelRatio = 1;
+      }
+      final bodyCanvas = stampRecorder != null
+          ? (Canvas(stampRecorder)
+            ..scale(density)
+            ..translate(-stampBounds!.left, -stampBounds.top))
+          : recorder == null
+              ? unifiedCanvas
+              : Canvas(recorder);
       bodyCanvas.save();
       if (svgRoot) {
         svg!._matrix = _SvgCanvas._identity;
@@ -725,6 +751,18 @@ class AvatarPainter extends CustomPainter {
       }
       bodyCanvas.restore();
       bodyCanvas.restore();
+      if (stampRecorder != null) {
+        final picture = stampRecorder.endRecording();
+        try {
+          final stamp = picture.toImageSync(
+              unifiedBounds!.width.toInt(), unifiedBounds.height.toInt());
+          coatStamp = stamp;
+          unifiedCanvas.drawImageRect(stamp, Offset.zero & unifiedBounds.size,
+              stampBounds!, Paint()..isAntiAlias = false);
+        } finally {
+          picture.dispose();
+        }
+      }
       if (recorder != null) {
         final picture = recorder.endRecording();
         try {
@@ -752,6 +790,7 @@ class AvatarPainter extends CustomPainter {
             roundCoverageUp: true);
       } finally {
         picture.dispose();
+        coatStamp?.dispose();
       }
     }
     _marks(canvas, current, bounds, density);

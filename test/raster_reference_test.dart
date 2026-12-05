@@ -171,6 +171,37 @@ void main() {
     }
   });
 
+  test('glass and fluffy share ribbon coverage in cropped exports', () async {
+    final mug = getAvatarExample('mug')!;
+    // The viewport starts at pixel (45, 54) in the 96 px Canvas2D reference.
+    const scale = .96;
+    for (final (material, pixelRatio, coatAlpha) in [
+      (AvatarMaterial.glass, 1.0, 128),
+      (AvatarMaterial.glass, 2.0, 128),
+      (AvatarMaterial.fluffy, 1.0, 138),
+      (AvatarMaterial.fluffy, 2.0, 138),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: mug,
+        material: material,
+        state: AvatarState.done,
+        time: 1.1,
+        stateAge: 1.1,
+        view: (yaw: .65, pitch: .26),
+        size: 44 ~/ pixelRatio,
+        pixelRatio: pixelRatio,
+        viewBox:
+            const Rect.fromLTWH(45 / scale, 54 / scale, 44 / scale, 44 / scale),
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      for (final (x, y, expected) in [(20, 33, 192), (24, 17, coatAlpha)]) {
+        expect(data.getUint8((y * 44 + x) * 4 + 3), closeTo(expected, 3),
+            reason: '${material.name} at ${pixelRatio}x, alpha at ($x, $y)');
+      }
+    }
+  });
+
   test('glass export matches the reference clipped texture quad', () async {
     // SwiftShader and Canvas2D at DPR 1, from upstream e10afe4.
     for (final (id, x, y, expected) in [
