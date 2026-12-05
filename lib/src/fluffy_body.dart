@@ -47,36 +47,90 @@ typedef _CoatJob = ({
 
 final _meshes = Expando<Map<double, Future<RenderLoadResult<FluffyStrands>>>>();
 final _capsuleMeshes = <(double aspect, double cell), FluffyStrands>{};
-final _eyeSockets =
-    Expando<((double, double, double, double), List<FluffySocket>)>();
+final _eyeSockets = Expando<
+    ({
+      (double, double, double, double) key,
+      Future<RenderLoadResult<List<FluffySocket>>> pending,
+    })>();
 
-List<FluffySocket> _socketsFor(
-    AvatarGeometry geometry, AvatarVolume volume, AvatarPose pose) {
+Future<Uint8List?> _happySocketAlpha(
+    AvatarGeometry geometry, int side, Rect bounds) async {
+  const size = FluffySocket.tileSide;
+  final scale = size / (bounds.longestSide + 2 * FluffySocket.padding);
+  final recorder = PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..translate(size / 2, size / 2)
+    ..scale(scale, scale * FluffySocket.exposure(bounds.size))
+    ..translate(-bounds.center.dx, -bounds.center.dy);
+  canvas.drawPath(
+      geometry.happySocketArc(side),
+      Paint()
+        ..color = const Color(0xffffffff)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4 * geometry.eyeScale * .6
+        ..strokeCap = StrokeCap.round);
+  final picture = recorder.endRecording();
+  try {
+    final image = picture.toImageSync(size, size);
+    try {
+      final pixels = await image.toByteData();
+      if (pixels == null) return null;
+      final alpha = Uint8List(size * size);
+      for (var i = 0; i < alpha.length; i++) {
+        alpha[i] = pixels.getUint8(i * 4 + 3);
+      }
+      return alpha;
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+Future<List<FluffySocket>> _socketsFor(
+    AvatarGeometry geometry, AvatarVolume volume, AvatarPose pose) async {
   final inputs = geometry.eyeShapeInputs(pose);
   // Gaze moves the socket region. Only its expression changes the distance tile.
   final key = (inputs.left, inputs.right, inputs.arc, inputs.slit);
   final previous = _eyeSockets[volume];
-  if (previous != null && previous.$1 == key) {
-    return [for (final socket in previous.$2) socket.shift(inputs.gaze)];
+  final pending = previous?.key == key
+      ? previous!.pending
+      : loadInRenderZone(() async {
+          final eyes = geometry
+              .eyeShapes(pose, materialSockets: true, applyGaze: false)
+              .toList();
+          final webSockets = geometry.webMaterialSockets(pose);
+          final bounds = geometry.happySocketBounds(pose, applyGaze: false);
+          final sockets = <FluffySocket>[];
+          final count = math.min(eyes.length, volume.eyePlanes.length);
+          for (var i = 0; i < count; i++) {
+            final Rect? box = webSockets?[i].bounds ?? bounds?[i];
+            Uint8List? alpha;
+            if (webSockets != null) {
+              alpha = AvatarGeometry.materialSocketAlpha(webSockets[i]);
+            } else if (box != null) {
+              alpha = await _happySocketAlpha(geometry, i * 2 - 1, box);
+            }
+            sockets.add(FluffySocket(
+                eyes[i],
+                volume.socketDepth(
+                        volume.eyePlanes[i].center, geometry.eyeScale) +
+                    .8,
+                bounds: box,
+                plainPill: inputs.arc == 0 && inputs.slit == 0,
+                canvasAlpha: alpha));
+          }
+          return sockets;
+        });
+  _eyeSockets[volume] = (key: key, pending: pending);
+  final (sockets, error, stack) = await pending;
+  if (sockets == null) {
+    if (identical(_eyeSockets[volume]?.pending, pending)) {
+      _eyeSockets[volume] = null;
+    }
+    Error.throwWithStackTrace(error!, stack!);
   }
-  final eyes = geometry
-      .eyeShapes(pose, materialSockets: true, applyGaze: false)
-      .toList();
-  final webSockets = geometry.webMaterialSockets(pose);
-  final bounds = geometry.happySocketBounds(pose, applyGaze: false);
-  final sockets = [
-    for (var i = 0; i < math.min(eyes.length, volume.eyePlanes.length); i++)
-      FluffySocket(
-          eyes[i],
-          volume.socketDepth(volume.eyePlanes[i].center, geometry.eyeScale) +
-              .8,
-          bounds: webSockets?[i].bounds ?? bounds?[i],
-          plainPill: inputs.arc == 0 && inputs.slit == 0,
-          canvasAlpha: webSockets == null
-              ? null
-              : AvatarGeometry.materialSocketAlpha(webSockets[i])),
-  ];
-  _eyeSockets[volume] = (key, sockets);
   return [for (final socket in sockets) socket.shift(inputs.gaze)];
 }
 
@@ -105,8 +159,6 @@ Future<FluffyBodyImage?> renderFluffyBody(
   // The coat is rasterized before the body-to-mark transform is applied.
   final density = pixelsPerUnit;
   final pixels = (2 * radius * density).ceil().clamp(32, 1024);
-  final sockets =
-      ink.a == 0 ? const <FluffySocket>[] : _socketsFor(geometry, volume, pose);
   final cell = fluffyDetail(density).cell;
   final variants = _meshes[volume] ??= {};
   // The same cell width can be drawn with either set of body triangles
@@ -122,8 +174,12 @@ Future<FluffyBodyImage?> renderFluffyBody(
           }));
   // Texture decoding and mesh preparation are independent. Keep both alive
   // for other avatars even when this frame is superseded.
-  final fiberTexture =
-      sockets.isEmpty ? null : loadInRenderZone(() => FiberTexture.socket);
+  final fiberTexture = ink.a == 0 || volume.eyePlanes.isEmpty
+      ? null
+      : loadInRenderZone(() => FiberTexture.socket);
+  final sockets = ink.a == 0
+      ? const <FluffySocket>[]
+      : await _socketsFor(geometry, volume, pose);
   final (mesh, error, stack) = await pending;
   if (mesh == null) {
     if (identical(variants[cell], pending)) variants.remove(cell);

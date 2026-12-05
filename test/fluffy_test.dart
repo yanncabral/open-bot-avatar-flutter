@@ -82,6 +82,27 @@ void main() {
     expect(geometry.happySocketBounds(AvatarPose(arc: .99)), isNull);
   });
 
+  test('fluffy happy eye keeps the reference highlight on the rounded arc',
+      () async {
+    final mug = getAvatarExample('mug')!;
+    final geometry = AvatarGeometry(mug);
+    final pose = computeAvatarPose(
+        avatarId: mug.id,
+        mood: AvatarMood.happy,
+        time: .5,
+        stateAge: .5,
+        view: (yaw: .65, pitch: .26));
+    final coat = (await renderFluffyBody(geometry, geometry.volume(6), pose,
+        avatarGalleryColors[mug.id]!, avatarDefaultEyeColor, .96))!;
+    addTearDown(coat.image.dispose);
+    expect(coat.image.width, 118);
+    final rgba = (await coat.image.toByteData())!;
+    const pixel = 4 * (44 * 118 + 67);
+    // Upstream e10afe4 with SwiftShader, before compositing the coat.
+    expect(rgba.getUint8(pixel), closeTo(149, 12));
+    expect(rgba.getUint8(pixel + 3), 255);
+  });
+
   test('morph socket hulls match the reference before gaze translation', () {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final pose = AvatarPose(

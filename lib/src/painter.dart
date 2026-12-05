@@ -263,6 +263,11 @@ class AvatarGeometry {
     ];
   }
 
+  Path happySocketArc(int side) => _happyArc(
+      Offset(eyes.x + side * eyes.spacing / 2, eyes.y),
+      4 * eyeScale,
+      11 * eyeScale);
+
   List<({Rect bounds, String? outline, double strokeWidth})>?
       webMaterialSockets(AvatarPose pose) {
     if (!kIsWeb) return null;

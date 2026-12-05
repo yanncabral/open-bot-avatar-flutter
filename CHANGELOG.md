@@ -1,3 +1,8 @@
+## 0.7.13
+
+- Rasterize native fluffy happy eyes with the reference open curve and rounded stroke caps.
+
+
 ## 0.7.12
 
 - Align native fluffy multisample depth testing with the software WebGL reference so the correct coat layers remain visible.
