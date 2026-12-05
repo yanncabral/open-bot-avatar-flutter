@@ -1,6 +1,7 @@
 ## 0.7.6
 
 - Use fitted Canvas2D textures for live fluffy and glass widgets on Web, invalidate stale textures on state or mood changes, and retain them during continuous view updates.
+- Keep the last fluffy frame visible while its replacement coat is rendering.
 
 
 ## 0.7.5

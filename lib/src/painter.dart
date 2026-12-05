@@ -376,6 +376,7 @@ class AvatarPainter extends CustomPainter {
       this.ribbonImages = const {},
       this.ribbonCanvasLive,
       this.liveBodyImage,
+      this.liveCoatPending,
       this.markSurfaces = const {},
       this.markImages = const {},
       this.devicePixelRatio = 1})
@@ -405,6 +406,7 @@ class AvatarPainter extends CustomPainter {
   final RibbonBitmaps ribbonImages;
   final RibbonCanvasLive? ribbonCanvasLive;
   final ({ui.Image image, Rect bounds})? Function()? liveBodyImage;
+  final bool Function()? liveCoatPending;
   final Map<AvatarMarkOutlineKey, SurfaceRenderer?> markSurfaces;
   final Map<Object, ({ui.Image image, Rect bounds})> markImages;
   final double devicePixelRatio;

@@ -1133,6 +1133,10 @@ class _OpenBotAvatarState extends State<OpenBotAvatar>
                         _material == AvatarMaterial.fluffy
                     ? () => _coat
                     : null,
+                liveCoatPending:
+                    browserCanvas && _material == AvatarMaterial.fluffy
+                        ? () => _coatPending
+                        : null,
                 markSurfaces: _markSurfaces,
                 markImages: _markImages,
                 devicePixelRatio: _devicePixelRatio,

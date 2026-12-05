@@ -145,7 +145,8 @@ void main() {
     expect(uploads, 1);
   }, skip: !kIsWeb);
 
-  test('live Web canvas composites a material texture', () async {
+  test('live Web canvas holds a fluffy texture until its replacement is ready',
+      () async {
     final geometry = AvatarGeometry(getAvatarExample('mug')!);
     final frame = ValueNotifier(AvatarFrame(AvatarPose(), 0, false));
     final browser = FlatCanvasLive();
@@ -158,6 +159,8 @@ void main() {
     final coat = await coatPicture.toImage(16, 16);
     coatPicture.dispose();
     addTearDown(coat.dispose);
+    var preparing = false;
+    var hasCoat = true;
     final painter = AvatarPainter(
       geometry: geometry,
       frame: frame,
@@ -165,7 +168,10 @@ void main() {
       material: AvatarMaterial.fluffy,
       color: avatarDefaultColor,
       eyeColor: avatarDefaultEyeColor,
-      bodyImage: (image: coat, bounds: const Rect.fromLTWH(40, 40, 20, 20)),
+      liveBodyImage: () => hasCoat
+          ? (image: coat, bounds: const Rect.fromLTWH(40, 40, 20, 20))
+          : null,
+      liveCoatPending: () => preparing,
       flatCanvasLive: browser,
     );
     final recorder = ui.PictureRecorder();
@@ -177,6 +183,8 @@ void main() {
     }
     expect(browser.hasTexture, isTrue);
 
+    hasCoat = false;
+    preparing = true;
     final composedRecorder = ui.PictureRecorder();
     painter.paint(Canvas(composedRecorder), const Size.square(96));
     final composed = composedRecorder.endRecording();
@@ -187,6 +195,12 @@ void main() {
     final center = 4 * (48 * 96 + 48);
     expect(List.generate(4, (i) => rgba.getUint8(center + i)),
         [0x77, 0x33, 0x99, 0xff]);
+
+    preparing = false;
+    final fallback = ui.PictureRecorder();
+    painter.paint(Canvas(fallback), const Size.square(96));
+    fallback.endRecording().dispose();
+    expect(browser.hasTexture, isFalse);
   }, skip: !kIsWeb);
 
   for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {

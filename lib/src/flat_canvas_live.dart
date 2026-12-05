@@ -47,7 +47,10 @@ class FlatCanvasLive extends ChangeNotifier {
         painter.surface != null ||
         painter.markImages.isNotEmpty ||
         painter.markSurfaces.isNotEmpty;
-    if (waitingForCoat || (material != AvatarMaterial.flat && !hasMaterial)) {
+    final keepPreviousCoat =
+        waitingForCoat && (painter.liveCoatPending?.call() ?? false);
+    if (!keepPreviousCoat &&
+        (waitingForCoat || (material != AvatarMaterial.flat && !hasMaterial))) {
       clear();
       return false;
     }
@@ -81,7 +84,7 @@ class FlatCanvasLive extends ChangeNotifier {
             Object.hashAll(painter.markImages.values.map((mark) => mark.image)),
             Object.hashAll(painter.markSurfaces.values),
           );
-    if (!_pending && _requested != key) {
+    if (!waitingForCoat && !_pending && _requested != key) {
       final phase = Offset((inset.dx * ratio) % 1, (inset.dy * ratio) % 1);
       final scale = side * ratio / 100;
       final Future<_FlatTexture?> Function() upload;
