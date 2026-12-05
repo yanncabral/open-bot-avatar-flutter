@@ -551,12 +551,14 @@ void main() {
     ]);
     raster.addTriangle(projected, 0, 1, 2, 0);
     raster.addTriangle(projected, 3, 4, 5, 1);
-    expect(raster.triangle.take(4), orderedEquals([1, 1, 0, 0]));
+    expect(raster.triangle.take(4), orderedEquals([1, 0, 1, 0]));
     expect(raster.triangle.skip(4).take(4), containsAll([-1, 1]));
     expect(raster.triangle.skip(12), everyElement(-1));
     final covered = raster.triangle.indexOf(1);
     final point = raster.samplePoint(covered);
-    expect(raster.depth[covered], closeTo(1 + point.dx + point.dy, .00001));
+    // The first covered sample is at x=.375, but its depth uses x=.625.
+    expect(point.dx, -.625);
+    expect(raster.depth[covered], closeTo(.625 + point.dy, .00001));
   });
 
   test('depth tiles only reject fibers fully behind the body', () {

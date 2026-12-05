@@ -1,3 +1,8 @@
+## 0.7.12
+
+- Align native fluffy multisample depth testing with the software WebGL reference so the correct coat layers remain visible.
+
+
 ## 0.7.11
 
 - Match reference mipmap generation and filter each native fluffy brush sample at its own texture footprint.

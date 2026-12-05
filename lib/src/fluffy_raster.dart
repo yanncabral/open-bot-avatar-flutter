@@ -181,8 +181,11 @@ class FluffyRaster {
               (cNumerator == 0 && !edgeAB)) {
             continue;
           }
-          final wb = bNumerator / det;
-          final wc = cNumerator / det;
+          // SwiftShader's depth test reflects the sample's horizontal
+          // offset around the pixel center. The coverage test above uses sx.
+          final depthX = x + (1 - sx) - ax;
+          final wb = (depthX * acy - bTerm) / det;
+          final wc = (cTerm - aby * depthX) / det;
           final pixel = row + x;
           final index = pixel * 4 + sample;
           final z = az + wb * abz + wc * acz;
