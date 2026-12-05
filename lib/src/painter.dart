@@ -808,8 +808,8 @@ class AvatarPainter extends CustomPainter {
       try {
         flatResolver!.paint(
             canvas, picture, unifiedBounds!, density, pixelPhase,
-            precision:
-                FlatBodyResolver.sampleScale(unifiedBounds, preferred: 7),
+            precision: FlatBodyResolver.sampleScale(unifiedBounds,
+                preferred: ribbons.isEmpty ? 5 : 7),
             roundCoverageUp: true);
       } finally {
         picture.dispose();

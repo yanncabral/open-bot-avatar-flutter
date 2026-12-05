@@ -65,10 +65,11 @@ void main() {
   test('native flat body and marks share coverage during a transition',
       () async {
     // Alpha from the Canvas2D reference at DPR 1, from upstream e10afe4.
-    for (final (id, state, progress, x, y, alpha) in [
-      ('shield', AvatarState.thinking, .52, 46, 48, 64),
-      ('cat', AvatarState.blocked, .49, 50, 46, 64),
-      ('book', AvatarState.blocked, .52, 48, 51, 192),
+    for (final (id, previous, state, progress, x, y, alpha) in [
+      ('shield', AvatarState.working, AvatarState.thinking, .52, 46, 48, 64),
+      ('cat', AvatarState.working, AvatarState.blocked, .49, 50, 46, 64),
+      ('book', AvatarState.working, AvatarState.blocked, .52, 48, 51, 192),
+      ('rocket', AvatarState.idle, AvatarState.blocked, .52, 48, 47, 64),
     ]) {
       final image = await renderAvatarImage(
         definition: avatarGallery.firstWhere((avatar) => avatar.id == id),
@@ -76,7 +77,7 @@ void main() {
         time: 2.6,
         stateAge: 2.6,
         motionBlend: AvatarMotionBlend(
-          state: AvatarState.working,
+          state: previous,
           stateAge: 2.6,
           progress: progress,
         ),
