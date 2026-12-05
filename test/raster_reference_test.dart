@@ -599,6 +599,36 @@ void main() {
     }
   });
 
+  test('glass switches atlas resolution at 1.4 physical pixels per unit',
+      () async {
+    // Straight RGBA samples from the upstream Barbell, using SwiftShader.
+    // Each ray misses or changes color substantially with the other atlas.
+    for (final (size, pixelRatio, x, y, expected) in [
+      (139, 1.0, 38, 38, [242, 206, 186, 240]),
+      (140, 1.0, 85, 35, [227, 188, 162, 242]),
+      (70, 2.0, 85, 35, [227, 188, 162, 242]),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: getAvatarExample('barbell')!,
+        material: AvatarMaterial.glass,
+        state: AvatarState.idle,
+        time: 1.25,
+        stateAge: 1.25,
+        view: (yaw: 1.2, pitch: .21),
+        size: size,
+        pixelRatio: pixelRatio,
+      );
+      addTearDown(image.dispose);
+      final data =
+          (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!;
+      final offset = 4 * (y * image.width + x);
+      for (final (channel, value) in expected.indexed) {
+        expect(data.getUint8(offset + channel), closeTo(value, 2),
+            reason: '$size at ${pixelRatio}x, channel $channel');
+      }
+    }
+  });
+
   test('glass matches the barbell refraction at a grazing ray', () async {
     final image = await renderAvatarImage(
       definition: getAvatarExample('barbell')!,
