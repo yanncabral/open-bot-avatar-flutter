@@ -198,7 +198,7 @@ void _validateOutline(
   ];
   if (outside.isNotEmpty) {
     errors.add('body.path leaves the safe area (${outside.join(', ')}); '
-        'keep geometry within 6..94');
+        'keep geometry within 8..92');
   }
   if (math.max(bounds.width, bounds.height) < 40 ||
       math.min(bounds.width, bounds.height) < 14) {
@@ -225,7 +225,14 @@ void _validateOutline(
 }
 
 String _validationCoordinate(double value) =>
-    _validationNumber((value * 10 + .5).floorToDouble() / 10);
+    _validationNumber(_roundSvgNumber(value * 10) / 10);
+
+double _roundSvgNumber(double value) {
+  final lower = value.floorToDouble();
+  // Compare the fraction before rounding. Adding 0.5 can itself round the
+  // double to an integer when the input sits one step below a half.
+  return value - lower >= .5 ? lower + 1 : lower;
+}
 
 String _validationNumber(double value) =>
     value == 0 ? '0' : value.toString().replaceFirst(RegExp(r'\.0$'), '');

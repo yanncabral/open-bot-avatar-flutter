@@ -65,6 +65,27 @@ void main() {
     expect(validateAvatar(input).value?.path, (input['body'] as Map)['path']);
   });
 
+  test('JSON path normalization rounds from the original fraction', () {
+    final input = {
+      'version': 1,
+      'id': 'rounding-midpoint',
+      'name': 'Rounding midpoint',
+      'body': {
+        'path': 'M16.005 15 Q0.004999999999999999 40 16.005 85H94V15Z',
+      },
+      'eyes': {'x': 50, 'y': 50, 'spacing': 14, 'scale': 1},
+    };
+    expect(validateAvatar(input, normalizePath: true).value?.path,
+        'M16.01 15Q0 40 16.01 85L94 85L94 15Z');
+    expect(
+      validateAvatar({
+        ...input,
+        'body': {'path': ' ' * 6001}
+      }).errors,
+      ['body.path: path is empty'],
+    );
+  });
+
   test('JSON name normalization preserves upstream whitespace semantics', () {
     final input = {
       'version': 1,

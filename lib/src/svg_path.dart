@@ -15,6 +15,7 @@ final _pathToken = RegExp(
   r'([MmLlHhVvCcSsQqTtAaZz])|([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|[\s,]+',
 );
 final _unsupportedPathChar = RegExp(r'[^MmLlHhVvCcSsQqTtAaZz0-9.,eE+\-\s]');
+final _emptyPath = RegExp(r'^\s*$');
 
 /// Reads the v1 SVG subset into a nonzero-fill Flutter path. Open contours are
 /// closed implicitly, as they are in the upstream definition renderer.
@@ -30,6 +31,9 @@ Path parseAvatarPath(String data,
     bool generated = false,
     ({Offset center, double scale})? canonicalModel,
     List<Path>? reversedContours}) {
+  if (_emptyPath.hasMatch(data)) {
+    throw const FormatException('path is empty');
+  }
   if (!generated && data.length > 6000) {
     throw const FormatException('path longer than 6000 characters');
   }
@@ -306,7 +310,7 @@ String _pathNumber(double value) {
   if (!scaled.isFinite) {
     throw const FormatException('Path number cannot be normalized.');
   }
-  final rounded = (scaled + .5).floorToDouble() / 100;
+  final rounded = _roundSvgNumber(scaled) / 100;
   if (rounded == 0) return '0';
   if (rounded.abs() >= 1e21) return rounded.toString();
   return rounded.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
