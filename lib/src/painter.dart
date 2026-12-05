@@ -645,6 +645,9 @@ class AvatarPainter extends CustomPainter {
             FlatCanvasFrame.materialViewport(this, side, density, pixelOrigin);
         viewportPixelRatio = devicePixelRatio;
       }
+      final sampleAtFive = !kIsWeb &&
+          modelBounds != null &&
+          FlatBodyResolver.sampleScale(modelBounds, preferred: 5) == 5;
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
@@ -683,9 +686,10 @@ class AvatarPainter extends CustomPainter {
                     ? null
                     : side,
             antialias: recorder == null,
-            eyeAntialias: !kIsWeb ||
-                modelBounds != null &&
-                    FlatBodyResolver.sampleScale(modelBounds) > 1,
+            eyeAntialias: !sampleAtFive &&
+                (!kIsWeb ||
+                    modelBounds != null &&
+                        FlatBodyResolver.sampleScale(modelBounds) > 1),
             visibility: _liveScene ? visibility : null);
       }
       bodyCanvas.restore();
@@ -693,7 +697,9 @@ class AvatarPainter extends CustomPainter {
       if (recorder != null) {
         final picture = recorder.endRecording();
         try {
-          resolver!.paint(canvas, picture, modelBounds!, density, pixelPhase);
+          resolver!.paint(canvas, picture, modelBounds!, density, pixelPhase,
+              precision: sampleAtFive ? 5 : null,
+              roundCoverageUp: sampleAtFive);
         } finally {
           picture.dispose();
         }

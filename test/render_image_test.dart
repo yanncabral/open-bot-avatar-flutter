@@ -146,11 +146,14 @@ void main() {
     addTearDown(image.dispose);
     final rgba = (await image.toByteData())!;
     const pixel = 4 * (35 * 96 + 54);
-    // The reference Canvas2D renderer uses different coverage for this
-    // pixel across Chromium versions. Both results preserve partial ink.
+    // SwiftShader covers three of four eye samples at this grazing corner.
+    // Canvas2D also uses other partial-coverage values on different drivers.
     for (var channel = 0; channel < 3; channel++) {
-      expect(rgba.getUint8(pixel + channel),
-          kIsWeb ? anyOf(closeTo(99, 8), closeTo(133, 5)) : closeTo(99, 8));
+      expect(
+          rgba.getUint8(pixel + channel),
+          kIsWeb
+              ? anyOf(closeTo(77, 3), closeTo(99, 8), closeTo(133, 5))
+              : closeTo(77, 3));
     }
     expect(rgba.getUint8(pixel + 3), 255);
   });
@@ -873,8 +876,9 @@ void main() {
         pose: AvatarPose(yaw: 0, pitch: 0),
       );
       addTearDown(image.dispose);
-      expect(allocations, contains((780, 1164)));
-      expect(allocations.every((size) => size.$1 <= 792 && size.$2 <= 1176),
+      // The crop occupies 130 by 194 pixels in a 2×2 atlas at 5× precision.
+      expect(allocations, contains((1300, 1940)));
+      expect(allocations.every((size) => size.$1 <= 1320 && size.$2 <= 1960),
           isTrue);
       final data = (await image.toByteData())!;
       expect(data.getUint8(4 * (96 * image.width + 96) + 3), 255);

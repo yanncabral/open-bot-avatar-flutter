@@ -46,25 +46,25 @@ class FlatBodyResolver {
 
   void paint(Canvas canvas, Picture body, Rect pixels, double density,
       Offset pixelPhase,
-      {int? precision}) {
+      {int? precision, bool roundCoverageUp = false}) {
     final atlas =
         _bake(body, pixels, density, pixelPhase, precision: precision);
     try {
-      _paintAtlas(canvas, atlas, pixels, density, pixelPhase);
+      _paintAtlas(canvas, atlas, pixels, density, pixelPhase,
+          roundCoverageUp: roundCoverageUp);
     } finally {
       atlas.dispose();
     }
   }
 
-  static int sampleScale(Rect pixels) {
-    // An odd scale keeps each sample at the center of a texel. At 3× it
-    // improves raster precision without moving the sample.
-    const precisionScale = 3;
-    const precisionAtlasLimit = 2048;
-    return pixels.width * 2 * precisionScale <= precisionAtlasLimit &&
-            pixels.height * 2 * precisionScale <= precisionAtlasLimit
-        ? precisionScale
-        : 1;
+  static int sampleScale(Rect pixels, {int preferred = 3}) {
+    // Odd scales keep each sample at the center of a texel without moving it.
+    const atlasLimit = 2048;
+    bool fits(int scale) =>
+        pixels.width * 2 * scale <= atlasLimit &&
+        pixels.height * 2 * scale <= atlasLimit;
+    if (fits(preferred)) return preferred;
+    return fits(3) ? 3 : 1;
   }
 
   Image _bake(Picture body, Rect pixels, double density, Offset pixelPhase,
@@ -137,8 +137,10 @@ class FlatBodyResolver {
   }
 
   void _paintAtlas(Canvas canvas, Image atlas, Rect pixels, double density,
-      Offset pixelPhase) {
-    final shader = _shader(atlas, pixels, density, pixelPhase);
+      Offset pixelPhase,
+      {required bool roundCoverageUp}) {
+    final shader = _shader(atlas, pixels, density, pixelPhase,
+        roundCoverageUp: roundCoverageUp);
     final bounds = boundsOf(pixels, density, pixelPhase);
     try {
       if (kIsWeb) {
