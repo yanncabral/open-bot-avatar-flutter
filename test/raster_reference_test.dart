@@ -61,6 +61,30 @@ void main() {
       }
     }
   });
+  test('native thumbnails sample the edges of built-in state marks', () async {
+    // SVG from upstream e10afe4, rasterized in Chrome at DPR 1.
+    final mug = getAvatarExample('mug')!;
+    for (final (state, size, edges) in [
+      (AvatarState.thinking, 48, [(26, 27, 128), (31, 27, 64), (12, 27, 191)]),
+      (AvatarState.blocked, 96, [(54, 73, 128), (51, 63, 128), (54, 29, 191)]),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: mug,
+        color: avatarGalleryColors[mug.id]!,
+        still: true,
+        state: state,
+        view: (yaw: .65, pitch: .26),
+        size: size,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      for (final (x, y, alpha) in edges) {
+        expect(data.getUint8(4 * (y * size + x) + 3), closeTo(alpha, 2),
+            reason: '${state.name} alpha at ($x, $y)');
+      }
+    }
+  });
+
   test('flat sample centers cover the rim and handle like the reference',
       () async {
     final image = await renderAvatarImage(

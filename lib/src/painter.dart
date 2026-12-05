@@ -795,7 +795,7 @@ class AvatarPainter extends CustomPainter {
         coatStamp?.dispose();
       }
     }
-    _marks(canvas, current, bounds, density);
+    _paintMarks(canvas, current, bounds, density, pixelPhase);
     if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
   }
@@ -1404,10 +1404,59 @@ class AvatarPainter extends CustomPainter {
         paint);
   }
 
-  void _marks(
-      Canvas canvas, AvatarFrame current, Rect bounds, double pixelsPerUnit) {
+  void _paintMarks(Canvas canvas, AvatarFrame current, Rect bounds,
+      double density, Offset pixelPhase) {
+    final resolver = flatResolver;
+    if (kIsWeb ||
+        !flatThumbnail ||
+        resolver == null ||
+        canvas is _SvgCanvas ||
+        color.a != 1) {
+      _marks(canvas, current, bounds, density);
+      return;
+    }
     final placed =
         current.placedMarks ?? current.layoutMarks(bounds, geometry.seed);
+    if (placed.isEmpty) return;
+    if (placed.any((entry) => !entry.builtIn || entry.part.capsule == null)) {
+      _marks(canvas, current, bounds, density, parts: placed);
+      return;
+    }
+    Rect? extent;
+    for (final (:part, :growth, builtIn: _) in placed) {
+      // Bound the capsule and its offset by their distance from the rotation
+      // origin so that an angled exclamation mark still fits the sample atlas.
+      final radius = (part.offset.distance +
+              part.bounds.bottomRight.distance * part.scale.abs()) *
+          growth;
+      final partExtent = Rect.fromCircle(center: bounds.center, radius: radius);
+      extent = extent?.expandToInclude(partExtent) ?? partExtent;
+    }
+    final pixels = FlatBodyResolver.pixelBounds(
+        extent!.intersect(canvas.getLocalClipBounds()), density, pixelPhase);
+    if (pixels == null) {
+      _marks(canvas, current, bounds, density, parts: placed);
+      return;
+    }
+    final recorder = ui.PictureRecorder();
+    _marks(Canvas(recorder), current, bounds, density,
+        parts: placed, antialias: false);
+    final picture = recorder.endRecording();
+    try {
+      // The standalone SVG resolves three covered samples to alpha 191.
+      resolver.paint(canvas, picture, pixels, density, pixelPhase,
+          precision: FlatBodyResolver.sampleScale(pixels, preferred: 7));
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  void _marks(
+      Canvas canvas, AvatarFrame current, Rect bounds, double pixelsPerUnit,
+      {List<PlacedMarkPart>? parts, bool antialias = true}) {
+    final placed = parts ??
+        current.placedMarks ??
+        current.layoutMarks(bounds, geometry.seed);
     final fill = srgbColor(color);
     for (final entry in placed) {
       final (:part, :growth, :builtIn) = entry;
@@ -1497,8 +1546,11 @@ class AvatarPainter extends CustomPainter {
           if (canvas is _SvgCanvas) {
             canvas.drawMarkCapsule(capsule, fill, builtIn: builtIn);
           } else {
-            canvas.drawRRect(_markCapsuleOutline(capsule, builtIn: builtIn),
-                Paint()..color = fill);
+            canvas.drawRRect(
+                _markCapsuleOutline(capsule, builtIn: builtIn),
+                Paint()
+                  ..color = fill
+                  ..isAntiAlias = antialias);
           }
         }
       } else if (outline != null) {

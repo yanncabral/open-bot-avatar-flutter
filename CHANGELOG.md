@@ -10,6 +10,7 @@
 - Share coverage between the native flat body and ribbons where they overlap.
 - Composite native glass and fluffy textures between ribbon samples on the same grid.
 - Match subpixel coverage along generated native flat slice curves.
+- Match the SVG sample coverage of built-in marks in native flat thumbnails.
 
 
 ## 0.7.12
