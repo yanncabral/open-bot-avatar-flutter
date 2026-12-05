@@ -1408,7 +1408,8 @@ class AvatarPainter extends CustomPainter {
       double density, Offset pixelPhase) {
     final resolver = flatResolver;
     if (kIsWeb ||
-        !flatThumbnail ||
+        _liveScene ||
+        (material != AvatarMaterial.flat && customMaterial == null) ||
         resolver == null ||
         canvas is _SvgCanvas ||
         color.a != 1) {
@@ -1438,14 +1439,31 @@ class AvatarPainter extends CustomPainter {
       _marks(canvas, current, bounds, density, parts: placed);
       return;
     }
+    final finish = customMaterial;
+    // Sample a custom finish's flat fallback only if every part falls back.
+    // Forward resolved results so the renderer calls each custom part once.
+    final images = finish == null ? null : <AvatarMaterialImage?>[];
+    if (finish != null) {
+      for (final entry in placed) {
+        final image =
+            _customMarkImage(finish, entry.part, entry.part.capsule!, density);
+        images!.add(image);
+        if (image != null) {
+          _marks(canvas, current, bounds, density,
+              parts: placed, customImages: images);
+          return;
+        }
+      }
+    }
     final recorder = ui.PictureRecorder();
     _marks(Canvas(recorder), current, bounds, density,
-        parts: placed, antialias: false);
+        parts: placed, customImages: images, antialias: false);
     final picture = recorder.endRecording();
     try {
       // The standalone SVG resolves three covered samples to alpha 191.
       resolver.paint(canvas, picture, pixels, density, pixelPhase,
-          precision: FlatBodyResolver.sampleScale(pixels, preferred: 7));
+          precision: FlatBodyResolver.sampleScale(pixels, preferred: 7),
+          roundCoverageUp: !flatThumbnail);
     } finally {
       picture.dispose();
     }
@@ -1453,12 +1471,14 @@ class AvatarPainter extends CustomPainter {
 
   void _marks(
       Canvas canvas, AvatarFrame current, Rect bounds, double pixelsPerUnit,
-      {List<PlacedMarkPart>? parts, bool antialias = true}) {
+      {List<PlacedMarkPart>? parts,
+      List<AvatarMaterialImage?>? customImages,
+      bool antialias = true}) {
     final placed = parts ??
         current.placedMarks ??
         current.layoutMarks(bounds, geometry.seed);
     final fill = srgbColor(color);
-    for (final entry in placed) {
+    for (final (index, entry) in placed.indexed) {
       final (:part, :growth, :builtIn) = entry;
       final turn = part.turn.isFinite ? part.turn : 0.0;
       final offset = part.offset;
@@ -1522,14 +1542,11 @@ class AvatarPainter extends CustomPainter {
       final shapeKey = capsule ?? outlineKey;
       final image = markImages[shapeKey];
       final finish = customMaterial;
-      AvatarMaterialImage? customImage;
-      if (finish != null && shapeKey != null && canvas is! _SvgCanvas) {
-        final cache = customMarkCache;
-        customImage = cache == null
-            ? _customMark(finish, part, pixelsPerUnit)
-            : cache.render((finish, shapeKey, color, pixelsPerUnit),
-                () => _customMark(finish, part, pixelsPerUnit));
-      }
+      final customImage = customImages != null && index < customImages.length
+          ? customImages[index]
+          : finish != null && shapeKey != null && canvas is! _SvgCanvas
+              ? _customMarkImage(finish, part, shapeKey, pixelsPerUnit)
+              : null;
       if (canvas is _FlatCanvasCapture) {
         canvas.localBoundsOverride = part.bounds;
       }
@@ -1546,11 +1563,16 @@ class AvatarPainter extends CustomPainter {
           if (canvas is _SvgCanvas) {
             canvas.drawMarkCapsule(capsule, fill, builtIn: builtIn);
           } else {
-            canvas.drawRRect(
-                _markCapsuleOutline(capsule, builtIn: builtIn),
-                Paint()
-                  ..color = fill
-                  ..isAntiAlias = antialias);
+            final shape = _markCapsuleOutline(capsule, builtIn: builtIn);
+            final paint = Paint()
+              ..color = fill
+              ..isAntiAlias = antialias;
+            if (antialias || flatThumbnail) {
+              canvas.drawRRect(shape, paint);
+            } else {
+              canvas.drawPath(
+                  _sampledCapsule(shape, pixelsPerUnit * scale.abs()), paint);
+            }
           }
         }
       } else if (outline != null) {
@@ -1568,6 +1590,15 @@ class AvatarPainter extends CustomPainter {
       if (canvas is _FlatCanvasCapture) canvas.localBoundsOverride = null;
       canvas.restore();
     }
+  }
+
+  AvatarMaterialImage? _customMarkImage(AvatarCustomMaterial finish,
+      AvatarMarkPart part, Object shapeKey, double density) {
+    final cache = customMarkCache;
+    return cache == null
+        ? _customMark(finish, part, density)
+        : cache.render((finish, shapeKey, color, density),
+            () => _customMark(finish, part, density));
   }
 
   static double _snapSampleCoordinate(
@@ -1747,6 +1778,35 @@ RRect _markCapsuleOutline(Rect box, {required bool builtIn}) {
   final top = eyePathCoordinate(box.top + radius);
   final bottom = eyePathCoordinate(box.bottom - radius);
   return RRect.fromLTRBR(-r, top - r, r, bottom + r, Radius.circular(r));
+}
+
+Path _sampledCapsule(RRect capsule, double density) {
+  final radius = capsule.tlRadiusX;
+  final top = Offset(capsule.center.dx, capsule.top + radius);
+  final bottom = Offset(capsule.center.dx, capsule.bottom - radius);
+  // Divide each rational quarter arc into four segments at ordinary avatar
+  // sizes. Refine the arcs as the output grows to limit the chord error.
+  var segments = 4;
+  while (radius * density * (1 - math.cos(math.pi / (4 * segments))) > .25) {
+    segments *= 2;
+  }
+  final vertices = <Offset>[];
+  for (final (center, start, end) in [
+    (top, const Offset(-1, 0), const Offset(0, -1)),
+    (top, const Offset(0, -1), const Offset(1, 0)),
+    (bottom, const Offset(1, 0), const Offset(0, 1)),
+    (bottom, const Offset(0, 1), const Offset(-1, 0)),
+  ]) {
+    for (var i = 0; i <= segments; i++) {
+      final t = i / segments;
+      final u = 1 - t;
+      final weight = math.sqrt2 * u * t;
+      final point = (start * (u * u) + (start + end) * weight + end * (t * t)) /
+          (u * u + weight + t * t);
+      vertices.add(center + point * radius);
+    }
+  }
+  return Path()..addPolygon(vertices, true);
 }
 
 void _about(Canvas canvas, Offset center, void Function() transform) {

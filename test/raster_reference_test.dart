@@ -14,8 +14,9 @@ void main() {
 
   test('Mug raster exports stay close to the upstream reference', () async {
     // Captured from upstream e10afe4 using liveFrame and paintCanvas, at DPR 1.
-    // Fluffy and glass frames use SwiftShader with a microtask between captures so each
-    // state renders into a fresh coat texture.
+    // Fluffy and glass frames use SwiftShader with a microtask between captures
+    // so each state has a fresh coat texture. The flat thinking and blocked
+    // frames also use SwiftShader to capture the mark edges on its sample grid.
     // Each frame is straight RGBA in row order after drawing the upstream
     // surface at its reported offset on a transparent 96 px square.
     const size = 96;
@@ -61,6 +62,30 @@ void main() {
       }
     }
   });
+  test('native animated flat marks use Canvas2D edge coverage', () async {
+    final mug = getAvatarExample('mug')!;
+    // SwiftShader Canvas2D at DPR 1 from upstream e10afe4.
+    for (final (state, time, edges) in [
+      (AvatarState.thinking, .6, [(24, 46, 128), (44, 53, 128), (26, 34, 64)]),
+      (AvatarState.blocked, 1.2, [(54, 73, 128), (42, 29, 192), (48, 62, 64)]),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: mug,
+        state: state,
+        time: time,
+        stateAge: time,
+        view: (yaw: .65, pitch: .26),
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      for (final (x, y, alpha) in edges) {
+        expect(data.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 2),
+            reason: '${state.name} alpha at ($x, $y)');
+      }
+    }
+  });
+
   test('native thumbnails sample the edges of built-in state marks', () async {
     // SVG from upstream e10afe4, rasterized in Chrome at DPR 1.
     final mug = getAvatarExample('mug')!;
