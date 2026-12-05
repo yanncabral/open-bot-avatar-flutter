@@ -46,10 +46,12 @@ Future<Image> decodeRenderPixels(
 // When Canvas2D must clip a transformed bitmap quad against its fitted
 // viewport, the texture coordinates follow the snapped triangle vertices.
 bool drawMaterialQuad(
-    Canvas canvas, Image image, Rect bounds, Rect viewport, Paint paint) {
+    Canvas canvas, Image image, Rect bounds, Rect viewport, Paint paint,
+    {double pixelRatio = 1}) {
   final matrix = canvas.getTransform();
-  final a = matrix[0], b = matrix[1], c = matrix[4], d = matrix[5];
-  final e = matrix[12], f = matrix[13];
+  final a = matrix[0] * pixelRatio, b = matrix[1] * pixelRatio;
+  final c = matrix[4] * pixelRatio, d = matrix[5] * pixelRatio;
+  final e = matrix[12] * pixelRatio, f = matrix[13] * pixelRatio;
   final determinant = a * d - b * c;
   if (determinant.abs() < 1e-12) return false;
   Offset project(Offset point) =>

@@ -77,6 +77,7 @@ class SurfaceRenderer {
   final AvatarVolume _volume;
   final FragmentShader _body, _capsule;
   _SurfaceRaster? _bodyRaster;
+  ({Object key, Image image})? _retainedGlass;
   Image? _glassSockets;
   List<String>? _glassSocketShape;
   final _glassEyeTiles = <String, FluffySocket>{};
@@ -127,6 +128,7 @@ class SurfaceRenderer {
   void body(Canvas canvas,
       {required List<Path> eyes,
       Rect? materialViewport,
+      double materialViewportPixelRatio = 1,
       List<Rect>? socketBounds,
       Uint8List? Function(int, Rect)? socketCoverage,
       Offset socketOffset = Offset.zero,
@@ -156,12 +158,31 @@ class SurfaceRenderer {
       ink: ink,
       eyes: eyes,
       materialViewport: materialViewport,
+      materialViewportPixelRatio: materialViewportPixelRatio,
       socketBounds: socketBounds,
       socketCoverage: socketCoverage,
       socketOffset: socketOffset,
       plainPill: plainPill,
       eyeScale: eyeScale,
     );
+  }
+
+  Image retainGlassFrame(Object key, int side, void Function(Canvas) paint) {
+    final previous = _retainedGlass;
+    if (previous?.key == key) return previous!.image;
+
+    final recorder = PictureRecorder();
+    Picture? picture;
+    try {
+      paint(Canvas(recorder));
+      picture = recorder.endRecording();
+      final image = picture.toImageSync(side, side);
+      previous?.image.dispose();
+      _retainedGlass = (key: key, image: image);
+      return image;
+    } finally {
+      (picture ?? recorder.endRecording()).dispose();
+    }
   }
 
   bool get highQuality => _atlas.key.$2;
@@ -265,6 +286,7 @@ class SurfaceRenderer {
     bool plainPill = false,
     _CapsuleKey? capsuleKey,
     Rect? materialViewport,
+    double materialViewportPixelRatio = 1,
   }) {
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final sprite =
@@ -396,8 +418,8 @@ class SurfaceRenderer {
             bounds,
             materialViewport,
             Paint()
-              ..color =
-                  Color.from(alpha: color.a, red: 1, green: 1, blue: 1))) {
+              ..color = Color.from(alpha: color.a, red: 1, green: 1, blue: 1),
+            pixelRatio: materialViewportPixelRatio)) {
       return;
     }
     _drawRaster(canvas, image, bounds, color.a);
@@ -537,6 +559,7 @@ class SurfaceRenderer {
   void dispose() {
     _dye?.image.dispose();
     _bodyRaster?.image.dispose();
+    _retainedGlass?.image.dispose();
     _glassSockets?.dispose();
     _glassEyeTiles.clear();
     _body.dispose();

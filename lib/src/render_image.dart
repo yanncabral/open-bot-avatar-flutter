@@ -326,7 +326,7 @@ Future<Image> renderAvatarImage({
         materialViewport =
             Rect.fromLTWH(0, 0, pixelSize.toDouble(), pixelSize.toDouble());
       } else {
-        final silhouette = FlatCanvasFrame.capture(
+        materialViewport = FlatCanvasFrame.materialViewport(
             AvatarPainter(
                 geometry: geometry,
                 frame: frame,
@@ -335,10 +335,8 @@ Future<Image> renderAvatarImage({
                 color: color,
                 eyeColor: eyeColor),
             logicalSize,
-            ribbonsOnly: true);
-        final fit = silhouette.layout(density, pixelOrigin, materialMargin: 3);
-        materialViewport = Rect.fromLTWH(fit.left.toDouble(),
-            fit.top.toDouble(), fit.side.toDouble(), fit.side.toDouble());
+            density,
+            pixelOrigin);
       }
     }
     final picture = _paintFrame(

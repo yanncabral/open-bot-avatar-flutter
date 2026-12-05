@@ -481,6 +481,8 @@ class AvatarPainter extends CustomPainter {
     double side,
   })? _liveView;
 
+  ({Object key, Rect viewport})? _retainedGlassViewport;
+
   static double scaleForBody(AvatarPose pose) {
     final marks = pose.marks;
     final totalWeight = marks.fold(0.0, (sum, entry) => sum + entry.weight);
@@ -605,6 +607,33 @@ class AvatarPainter extends CustomPainter {
               density,
               pixelPhase)
           : null;
+      if (!kIsWeb &&
+          compositeRoot &&
+          material == AvatarMaterial.glass &&
+          renderedSurface != null &&
+          canvas is! _SvgCanvas &&
+          _paintRetainedGlass(canvas, renderedSurface, project, eyePose, pose,
+              bounds, side, density, pixelPhase)) {
+        canvas.restore();
+        return;
+      }
+      var glassViewport = materialViewport;
+      var viewportPixelRatio = 1.0;
+      if (!kIsWeb &&
+          retainLiveView &&
+          !current.still &&
+          !compositeRoot &&
+          material == AvatarMaterial.glass &&
+          customMaterial == null &&
+          renderedSurface != null &&
+          canvas is! _SvgCanvas) {
+        final transform = canvas.getTransform();
+        final pixelOrigin =
+            Offset(transform[12], transform[13]) * devicePixelRatio;
+        glassViewport =
+            FlatCanvasFrame.materialViewport(this, side, density, pixelOrigin);
+        viewportPixelRatio = devicePixelRatio;
+      }
       final recorder = modelBounds == null ? null : ui.PictureRecorder();
       final bodyCanvas = recorder == null ? canvas : Canvas(recorder);
       bodyCanvas.save();
@@ -626,32 +655,8 @@ class AvatarPainter extends CustomPainter {
         _drawMaterialImage(bodyCanvas, image, opacity: color.a);
       } else if (renderedSurface != null) {
         flatBitmapCache?.clear();
-        final glass = material == AvatarMaterial.glass;
-        final sockets = glass ? geometry.webMaterialSockets(eyePose) : null;
-        renderedSurface.body(bodyCanvas,
-            materialViewport: materialViewport,
-            eyes: geometry
-                .eyeShapes(eyePose, materialSockets: glass, applyGaze: !glass)
-                .toList(),
-            socketBounds: sockets?.map((socket) => socket.bounds).toList() ??
-                (glass
-                    ? geometry.happySocketBounds(eyePose, applyGaze: false)
-                    : null),
-            socketOffset:
-                glass ? geometry.eyeOffset(eyePose.gaze) : Offset.zero,
-            socketCoverage: sockets == null
-                ? null
-                : (index, _) =>
-                    AvatarGeometry.materialSocketAlpha(sockets[index]),
-            plainPill: glass && eyePose.arc <= 0 && eyePose.slit <= 0,
-            eyeScale: geometry.eyeScale,
-            color: color,
-            ink: eyeColor,
-            pixelsPerUnit: density,
-            cy: project.cy,
-            sy: project.sy,
-            cp: project.cp,
-            sp: project.sp);
+        _paintSurface(bodyCanvas, renderedSurface, project, eyePose, density,
+            viewport: glassViewport, viewportPixelRatio: viewportPixelRatio);
       } else {
         _flatVolume(
             bodyCanvas,
@@ -687,6 +692,84 @@ class AvatarPainter extends CustomPainter {
     _marks(canvas, current, bounds, density);
     if (svgRoot) svg!._endFrameTransform();
     canvas.restore();
+  }
+
+  void _paintSurface(Canvas canvas, SurfaceRenderer surface,
+      _Projection project, AvatarPose eyePose, double density,
+      {Rect? viewport, double viewportPixelRatio = 1}) {
+    final glass = material == AvatarMaterial.glass;
+    final sockets = glass ? geometry.webMaterialSockets(eyePose) : null;
+    surface.body(canvas,
+        materialViewport: viewport,
+        materialViewportPixelRatio: viewportPixelRatio,
+        eyes: geometry
+            .eyeShapes(eyePose, materialSockets: glass, applyGaze: !glass)
+            .toList(),
+        socketBounds: sockets?.map((socket) => socket.bounds).toList() ??
+            (glass
+                ? geometry.happySocketBounds(eyePose, applyGaze: false)
+                : null),
+        socketOffset: glass ? geometry.eyeOffset(eyePose.gaze) : Offset.zero,
+        socketCoverage: sockets == null
+            ? null
+            : (index, _) => AvatarGeometry.materialSocketAlpha(sockets[index]),
+        plainPill: glass && eyePose.arc <= 0 && eyePose.slit <= 0,
+        eyeScale: geometry.eyeScale,
+        color: color,
+        ink: eyeColor,
+        pixelsPerUnit: density,
+        cy: project.cy,
+        sy: project.sy,
+        cp: project.cp,
+        sp: project.sp);
+  }
+
+  bool _paintRetainedGlass(
+      Canvas canvas,
+      SurfaceRenderer surface,
+      _Projection project,
+      AvatarPose eyePose,
+      AvatarPose pose,
+      Rect bounds,
+      double side,
+      double density,
+      Offset pixelPhase) {
+    final viewKey = (
+      project.cy,
+      project.sy,
+      project.cp,
+      project.sp,
+      geometry.eyeShapeInputs(eyePose),
+      side,
+      density,
+      pixelPhase,
+    );
+    final previous = _retainedGlassViewport;
+    final viewport = previous?.key == viewKey
+        ? previous!.viewport
+        : FlatCanvasFrame.materialViewport(this, side, density, pixelPhase,
+            retainedView: eyePose);
+    _retainedGlassViewport = (key: viewKey, viewport: viewport);
+    final pixels = viewport.width.toInt();
+    if (pixels <= 0 || pixels > 4096) return false;
+    // Canvas2D clips and samples the texture before the DOM applies the root.
+    // Reuse that fitted bitmap when only lift, roll, or squash has changed.
+    final origin = viewport.topLeft - pixelPhase;
+    final layer = surface.retainGlassFrame((viewKey, color, eyeColor), pixels,
+        (layerCanvas) {
+      layerCanvas
+        ..translate(-origin.dx, -origin.dy)
+        ..scale(density);
+      _paintSurface(layerCanvas, surface, project, eyePose, density,
+          viewport: Offset.zero & viewport.size);
+    });
+    canvas.save();
+    _applyBitmapRoot(canvas, bounds, pose, side);
+    canvas
+      ..scale(1 / density)
+      ..drawImage(layer, origin, Paint()..filterQuality = FilterQuality.low)
+      ..restore();
+    return true;
   }
 
   static void _applyRoot(Canvas canvas, Rect bounds, AvatarPose pose) {

@@ -114,6 +114,16 @@ class FlatCanvasFrame {
     }
   }
 
+  static Rect materialViewport(
+      AvatarPainter painter, double side, double density, Offset pixelOrigin,
+      {AvatarPose? retainedView}) {
+    final silhouette =
+        capture(painter, side, retainedView: retainedView, ribbonsOnly: true);
+    final fit = silhouette.layout(density, pixelOrigin, materialMargin: 3);
+    return Rect.fromLTWH(fit.left.toDouble(), fit.top.toDouble(),
+        fit.side.toDouble(), fit.side.toDouble());
+  }
+
   final List<ui.Image> _images;
 
   bool get hasImages => _images.isNotEmpty;

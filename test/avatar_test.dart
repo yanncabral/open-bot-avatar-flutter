@@ -203,6 +203,80 @@ void main() {
     expect(browser.hasTexture, isFalse);
   }, skip: !kIsWeb);
 
+  for (final (ratio, renderOverlay, x, y, reference) in [
+    (1.0, false, 43, 80, [100, 129, 160, 188]),
+    (2.0, false, 74, 154, [35, 45, 57, 71]),
+    (1.0, true, 22, 13, [145, 153, 156, 156]),
+  ]) {
+    testWidgets(
+        'native glass widget samples its fitted frame at ${ratio}x '
+        'with overlay $renderOverlay', (tester) async {
+      tester.view.devicePixelRatio = ratio;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final definition =
+          avatarGallery.firstWhere((avatar) => avatar.id == 'shield');
+      final pose = computeAvatarPose(
+          avatarId: definition.id,
+          state: AvatarState.working,
+          view: (yaw: .65, pitch: .26),
+          time: .5,
+          stateAge: .5);
+      if (renderOverlay) {
+        // Enter the overlay branch without drawing a ribbon over the sample.
+        pose
+          ..ribbons = .75
+          ..sweep = 0;
+      }
+      final controller = AvatarController(
+          state: AvatarStateDefinition(
+              id: 'glass-sampling', builder: (_) => pose));
+      addTearDown(controller.dispose);
+      final host = GlobalKey();
+      await tester.pumpWidget(Center(
+        child: TickerMode(
+          enabled: false,
+          child: RepaintBoundary(
+            key: host,
+            child: OpenBotAvatar(
+              definition: definition,
+              controller: controller,
+              size: 96,
+              material: AvatarMaterial.glass,
+              color: avatarGalleryColors[definition.id]!,
+              reducedMotion: false,
+            ),
+          ),
+        ),
+      ));
+      await tester.runAsync(() async {
+        AvatarPainter painter() =>
+            tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+                as AvatarPainter;
+        final clock = Stopwatch()..start();
+        while (painter().surface == null && clock.elapsed < _coatTimeout) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+        expect(painter().surface, isNotNull);
+        final boundary =
+            host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: ratio);
+        try {
+          final bytes = (await image.toByteData())!;
+          final pixel = 4 * (y * image.width + x);
+          // Upstream e10afe4, using the retained or unretained Canvas2D pose.
+          for (var channel = 0; channel < reference.length; channel++) {
+            expect(
+                bytes.getUint8(pixel + channel), closeTo(reference[channel], 2),
+                reason: 'channel $channel');
+          }
+        } finally {
+          image.dispose();
+        }
+      });
+    }, skip: kIsWeb);
+  }
+
   for (final material in [AvatarMaterial.glass, AvatarMaterial.fluffy]) {
     testWidgets('the Web ${material.name} widget composes current ribbons',
         (tester) async {
