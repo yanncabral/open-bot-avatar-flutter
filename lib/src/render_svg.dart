@@ -644,8 +644,7 @@ String _happyArcPath(Offset center, double width, double height) {
       '${_sceneRounded(center.dx + half)} $base';
 }
 
-String _svgRibbonCoordinate(double value) =>
-    _svgNumber((value * 100 + .5).floor() / 100);
+String _svgRibbonCoordinate(double value) => _sceneRounded(value);
 
 String _svgRibbonPolygon(List<Offset> points) {
   final data = StringBuffer();

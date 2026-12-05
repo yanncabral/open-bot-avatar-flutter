@@ -225,9 +225,10 @@ void _validateOutline(
 }
 
 String _validationCoordinate(double value) =>
-    _validationNumber(_roundSvgNumber(value * 10) / 10);
+    _validationNumber(roundSvgNumber(value * 10) / 10);
 
-double _roundSvgNumber(double value) {
+/// Matches the reference renderer's Math.round.
+double roundSvgNumber(double value) {
   final lower = value.floorToDouble();
   // Compare the fraction before rounding. Adding 0.5 can itself round the
   // double to an integer when the input sits one step below a half.

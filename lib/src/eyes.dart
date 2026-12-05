@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'definition.dart' show roundSvgNumber;
+
 double eyeOpening(double width, double height, double blink, double squint) {
   final opening = height * math.max(.09, (1 - blink) * (1 - .4 * squint));
   return math.max(width * .55, opening.isFinite ? opening : height);
@@ -57,7 +59,7 @@ Path eyeShape(double w, double h, double open, double arc, double slit,
 }
 
 // Match the reference SVG coordinate precision and rounding.
-double eyePathCoordinate(double value) => (100 * value + .5).floor() / 100;
+double eyePathCoordinate(double value) => roundSvgNumber(value * 100) / 100;
 
 /// The Scene pill starts as a rounded CSS box and scales with the eyelids.
 RRect sceneEyePill(
@@ -66,7 +68,7 @@ RRect sceneEyePill(
   final top = eyePathCoordinate(center.dy - height / 2);
   final w = eyePathCoordinate(width);
   final h = eyePathCoordinate(height);
-  final scale = (10000 * open / height + .5).floor() / 10000;
+  final scale = roundSvgNumber(10000 * open / height) / 10000;
   final shift = eyePathCoordinate((height - open) * .18);
   final radius = math.min(w, h) / 2;
   return RRect.fromRectAndRadius(

@@ -948,25 +948,23 @@ class AvatarPainter extends CustomPainter {
     final tx = x - (a * x + c * y);
     final ty = y - (b * x + d * y) + pose.lift;
     final logicalScale = side / 100;
-    double round(double value, double scale) =>
-        (value * scale + .5).floorToDouble() / scale;
     // The original applies a CSS matrix to the already-rendered bitmap.
     // Its linear terms have four decimals and translations have two in pixels.
     canvas.transform(Float64List.fromList([
-      round(a, 10000),
-      round(b, 10000),
+      _sceneRound(a, 10000),
+      _sceneRound(b, 10000),
       0,
       0,
-      round(c, 10000),
-      round(d, 10000),
+      _sceneRound(c, 10000),
+      _sceneRound(d, 10000),
       0,
       0,
       0,
       0,
       1,
       0,
-      round(tx * logicalScale, 100) / logicalScale,
-      round(ty * logicalScale, 100) / logicalScale,
+      _sceneRound(tx * logicalScale, 100) / logicalScale,
+      _sceneRound(ty * logicalScale, 100) / logicalScale,
       0,
       1,
     ]));

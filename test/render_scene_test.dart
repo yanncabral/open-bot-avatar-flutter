@@ -380,6 +380,21 @@ void main() {
     }
   });
 
+  test('CSS scene transform rounds values immediately below a midpoint', () {
+    // Upstream Math.round at both CSS transform precisions.
+    final frame = buildAvatarSceneFrame(
+      definition: getAvatarExample('mug')!,
+      pose: AvatarPose(
+        yaw: .00004999999999999999,
+        pitch: .00005,
+        roll: .004999999999999999,
+        lift: -.005000000000000001,
+      ),
+    );
+    expect(frame.motion, 'translate(0,-0.01cqw) rotate(0deg) scale(1,1)');
+    expect(frame.view, 'rotateX(0.0001rad) rotateY(0rad)');
+  });
+
   test('CSS mark transforms use reference matrix precision', () {
     final mark = AvatarMarkDefinition(
         id: 'rotated-dot',

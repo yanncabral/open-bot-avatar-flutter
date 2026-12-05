@@ -5,6 +5,7 @@
 - Validate typed definitions when mounting or updating the avatar widget.
 - Reuse the validated definition and canonical outline when importing an avatar for display or export.
 - Match upstream JSON validation for empty paths and SVG coordinates immediately below a rounding midpoint.
+- Apply the same midpoint rounding to SVG coordinates and Scene transforms.
 - Share native subpixel coverage between the flat body and custom capsule marks during transitions.
 - Match Canvas2D edge sampling for native animated custom capsule marks after they replace the body.
 - Match native custom capsule thumbnails to the reference SVG's edge samples.

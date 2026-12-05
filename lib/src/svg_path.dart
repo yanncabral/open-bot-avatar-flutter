@@ -310,7 +310,7 @@ String _pathNumber(double value) {
   if (!scaled.isFinite) {
     throw const FormatException('Path number cannot be normalized.');
   }
-  final rounded = _roundSvgNumber(scaled) / 100;
+  final rounded = roundSvgNumber(scaled) / 100;
   if (rounded == 0) return '0';
   if (rounded.abs() >= 1e21) return rounded.toString();
   return rounded.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
