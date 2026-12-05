@@ -3,6 +3,7 @@
 - Expose strict validators for built-in state and mood values and names.
 - Validate typed definitions before exporting SVG, vector frames, or CSS scenes.
 - Validate typed definitions when mounting or updating the avatar widget.
+- Reuse the validated definition and canonical outline when importing an avatar for display or export.
 - Share native subpixel coverage between the flat body and custom capsule marks during transitions.
 - Match Canvas2D edge sampling for native animated custom capsule marks after they replace the body.
 - Match native custom capsule thumbnails to the reference SVG's edge samples.

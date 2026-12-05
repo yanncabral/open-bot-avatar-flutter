@@ -47,10 +47,11 @@ class AvatarDefinition {
 
 /// Result of checking an imported definition.
 class AvatarValidation {
-  const AvatarValidation._(this.value, this.errors);
+  const AvatarValidation._(this.value, this.errors, [this._normalizedPath]);
 
   final AvatarDefinition? value;
   final List<String> errors;
+  final String? _normalizedPath;
   bool get ok => value != null;
 }
 
@@ -59,6 +60,10 @@ final _typedDefinitions = Expando<AvatarValidation>();
 /// Validates an immutable typed definition once for the rendering entry points.
 AvatarValidation validateTypedAvatar(AvatarDefinition definition) =>
     _typedDefinitions[definition] ??= validateAvatar(definition.toJson());
+
+/// Canonical path already computed when the definition was validated.
+String? validatedAvatarPath(AvatarDefinition definition) =>
+    _typedDefinitions[definition]?._normalizedPath;
 
 // Use the reference's ECMAScript whitespace set. Dart's String.trim also
 // strips U+0085, which counts toward the upstream name length.
@@ -143,12 +148,13 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
     errors.add('eyes must be an object { x, y, spacing, scale }');
   }
 
+  String? normalized;
   if (data != null) {
     try {
       final polygons = <List<Offset>>[];
       final canonical = StringBuffer();
       parseAvatarPath(data, canonical: canonical);
-      final normalized = canonical.toString();
+      normalized = canonical.toString();
       parseAvatarPath(normalized, polygons: polygons);
       if (normalizePath) data = normalized;
       _validateOutline(
@@ -162,8 +168,11 @@ AvatarValidation validateAvatar(Object? input, {bool normalizePath = false}) {
   if (errors.isNotEmpty || id is! String || data == null || eyes == null) {
     return AvatarValidation._(null, List.unmodifiable(errors));
   }
-  return AvatarValidation._(
-      AvatarDefinition(id: id, name: name, path: data, eyes: eyes), const []);
+  final definition =
+      AvatarDefinition(id: id, name: name, path: data, eyes: eyes);
+  final validation = AvatarValidation._(definition, const [], normalized);
+  _typedDefinitions[definition] = validation;
+  return validation;
 }
 
 void _checkFields(Map<Object?, Object?> object, String prefix,

@@ -97,7 +97,8 @@ class AvatarGeometry {
       : sourcePath = definition.path,
         eyes = definition.eyes,
         seed = avatarSeed(definition.id) {
-    // The reference validates and rounds the source before building geometry.
+    // Reuse the exact canonical path computed by the version 1 validator.
+    _normalizedSource = validatedAvatarPath(definition) ?? _normalizeSource();
     path = parseAvatarPath(_normalizedSource,
         polygons: _polygons, reversedContours: _reversedContours);
     var scale = eyes.scale;
@@ -111,11 +112,14 @@ class AvatarGeometry {
   }
 
   final String sourcePath;
-  late final String _normalizedSource = () {
+  late final String _normalizedSource;
+
+  String _normalizeSource() {
     final canonical = StringBuffer();
     parseAvatarPath(sourcePath, canonical: canonical);
     return canonical.toString();
-  }();
+  }
+
   late final _svgSource = _canonicalSvgPath(_normalizedSource);
   late final _svgContours = RegExp('M[^M]*')
       .allMatches(_svgSource)
