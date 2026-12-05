@@ -428,7 +428,9 @@ void main() {
       final boundary =
           host.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final matched = await tester.runAsync(() async {
-        final deadline = DateTime.now().add(_coatTimeout);
+        // A cold WebGL shader compile can exceed the usual coat deadline
+        // when Chrome runs the older JS engine with SwiftShader.
+        final deadline = DateTime.now().add(const Duration(seconds: 90));
         while (!currentPainter().flatCanvasLive!.hasTexture &&
             DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
