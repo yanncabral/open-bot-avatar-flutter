@@ -62,6 +62,31 @@ void main() {
       }
     }
   });
+  test('tiny material bodies retain fractional coverage in transitions',
+      () async {
+    // SwiftShader Canvas2D coverage while the coat gives way to a mark.
+    for (final (id, material, state, x, y, alpha) in [
+      ('controller', AvatarMaterial.fluffy, AvatarState.thinking, 47, 48, 158),
+      ('watering-can', AvatarMaterial.glass, AvatarState.blocked, 48, 55, 118),
+    ]) {
+      final image = await renderAvatarImage(
+        definition: getAvatarExample(id)!,
+        material: material,
+        state: state,
+        time: 2.6,
+        stateAge: 2.6,
+        motionBlend: const AvatarMotionBlend(
+            state: AvatarState.working, stateAge: 2.6, progress: .52),
+        view: (yaw: .65, pitch: .26),
+        size: 96,
+      );
+      addTearDown(image.dispose);
+      final data = (await image.toByteData())!;
+      expect(data.getUint8(4 * (y * 96 + x) + 3), closeTo(alpha, 8),
+          reason: '${material.name} alpha at ($x, $y)');
+    }
+  });
+
   test('native flat body and marks share coverage during a transition',
       () async {
     // Alpha from the Canvas2D reference at DPR 1, from upstream e10afe4.

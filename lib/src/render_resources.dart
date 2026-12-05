@@ -80,11 +80,49 @@ bool drawMaterialQuad(
   final a = matrix[0] * pixelRatio, b = matrix[1] * pixelRatio;
   final c = matrix[4] * pixelRatio, d = matrix[5] * pixelRatio;
   final e = matrix[12] * pixelRatio, f = matrix[13] * pixelRatio;
+  final determinant = a * d - b * c;
+  if (determinant.abs() < 1e-12) return false;
+  // Image quads can turn a nearly vanished coat into a fully covered pixel.
+  // Keep area coverage when the projected texture shrinks to a few pixels.
+  final area = determinant.abs() * bounds.width * bounds.height;
+  if (area < 5) {
+    final shader = ImageShader(
+        image,
+        TileMode.clamp,
+        TileMode.clamp,
+        Float64List.fromList([
+          bounds.width / image.width,
+          0,
+          0,
+          0,
+          0,
+          bounds.height / image.height,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          bounds.left,
+          bounds.top,
+          0,
+          1,
+        ]),
+        filterQuality: FilterQuality.low);
+    try {
+      canvas.drawRect(
+          bounds,
+          paint
+            ..shader = shader
+            ..isAntiAlias = true);
+    } finally {
+      shader.dispose();
+    }
+    return true;
+  }
   // Canvas2D samples axis-aligned image rectangles without snapping their
   // texture coordinates, including when the rectangle crosses the viewport.
   if (b == 0 && c == 0) return false;
-  final determinant = a * d - b * c;
-  if (determinant.abs() < 1e-12) return false;
   Offset project(Offset point) =>
       Offset(a * point.dx + c * point.dy + e, b * point.dx + d * point.dy + f);
   Offset unproject(Offset point) {

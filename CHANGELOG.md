@@ -20,6 +20,7 @@
 - Match live Canvas2D texture coverage to Web exports on older Skwasm versions.
 - Apply fractional native export clips once to the completed frame.
 - Preserve fractional texture coordinates for axis-aligned clipped material images.
+- Preserve fractional coverage as native glass and fluffy bodies shrink into state marks.
 
 
 ## 0.7.12
